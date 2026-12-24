@@ -23,7 +23,9 @@ import Common
 import FoundationExtensions
 import UIKit
 import Combine
-import Core
+import AppTelemetry
+import BrowserPrivacy
+import EmbeddedPrivacyConfiguration
 import DDGSync
 import PrivacyDashboard
 import Persistence
@@ -337,10 +339,6 @@ class AutofillLoginListViewModel: ObservableObject {
         return viewState == .showItems
                && !isEditing
                && syncPromoManager.shouldPresentPromoFor(.passwords, count: accountsCount)
-    }
-
-    func syncPromoDesign() -> SyncPromoManager.Design {
-        syncPromoManager.designFor(.passwords)
     }
 
     func dismissSyncPromo() {

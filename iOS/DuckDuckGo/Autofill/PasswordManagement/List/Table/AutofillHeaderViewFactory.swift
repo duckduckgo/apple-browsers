@@ -20,7 +20,7 @@
 import Foundation
 import UIKit
 import SwiftUI
-import Core
+import AppTelemetry
 import PixelKit
 
 protocol AutofillHeaderViewDelegate: AnyObject {
@@ -41,7 +41,7 @@ final class AutofillHeaderViewFactory: AutofillHeaderViewFactoryProtocol {
     private let pixelFiring: (any PixelKitFiring)?
     
     enum ViewType {
-        case syncPromo(SyncPromoManager.Touchpoint, SyncPromoManager.Design)
+        case syncPromo(SyncPromoManager.Touchpoint)
         case syncAnotherDevicePromo
         case survey(AutofillSurveyManager.AutofillSurvey)
         case importPromo
@@ -55,8 +55,8 @@ final class AutofillHeaderViewFactory: AutofillHeaderViewFactoryProtocol {
     
     func makeHeaderView(for type: ViewType) -> UIViewController {
         switch type {
-        case .syncPromo(let touchpointType, let design):
-            return makeSyncPromoView(touchpointType: touchpointType, design: design)
+        case .syncPromo(let touchpointType):
+            return makeSyncPromoView(touchpointType: touchpointType)
         case .syncAnotherDevicePromo:
             return makeSyncAnotherDevicePromoView()
         case .survey(let survey):
@@ -68,15 +68,14 @@ final class AutofillHeaderViewFactory: AutofillHeaderViewFactoryProtocol {
         }
     }
     
-    private func makeSyncPromoView(touchpointType: SyncPromoManager.Touchpoint, design: SyncPromoManager.Design) -> UIHostingController<SyncPromoView> {
+    private func makeSyncPromoView(touchpointType: SyncPromoManager.Touchpoint) -> UIHostingController<SyncPromoView> {
         let headerView = SyncPromoView(viewModel: SyncPromoViewModel(
             touchpointType: touchpointType,
-            design: design,
             primaryButtonAction: { [weak delegate] in
-                delegate?.handlePrimaryAction(for: .syncPromo(touchpointType, design))
+                delegate?.handlePrimaryAction(for: .syncPromo(touchpointType))
             },
             dismissButtonAction: { [weak delegate] in
-                delegate?.handleDismissAction(for: .syncPromo(touchpointType, design))
+                delegate?.handleDismissAction(for: .syncPromo(touchpointType))
             }
         ))
         

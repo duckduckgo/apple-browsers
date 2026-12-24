@@ -23,7 +23,8 @@ from xml.parsers.expat import ExpatError
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'translation-pr-checks'))
 from check_marker_consistency import marker_issues
-from translation_rules import SPECIFIER_TYPES, link_problem, placeholder_problem, tag_problem
+from translation_rules import (SPECIFIER_TYPES, argument_problem, bind_substitutions, binding_problem, declared_argument,
+                               link_problem, placeholder_problem, specifier_problem, specifiers, tag_problem)
 from localization_utils import get_merge_base
 
 LOCALIZATION_EXTENSIONS = ('.strings', '.stringsdict', '.xcstrings')
@@ -48,6 +49,7 @@ class Finding:
     locale: str
     translation: str = ''
     english: str = ''
+    previous: str = ''
 
 
 def value_type(value: str) -> str:
@@ -76,6 +78,19 @@ def plural_group(path: Path_) -> Optional[Path_]:
         if part in PLURAL_CATEGORIES:
             return path[:index] + path[index + 1:]
     return None
+
+
+def variable_positions(path: Path_, english: Dict[Path_, str]) -> Set[int]:
+    """Return the argument positions of the plural variable a variant belongs to, read from the English format key, or
+    {1} for anything else. A stringsdict variant's path starts with its variable, an xcstrings one with its
+    substitution. A variable used twice formats its variant once for each of its arguments."""
+    if path[:1] == ('substitutions',) and len(path) > 1:
+        variable = path[1]
+    elif len(path) == 2 and is_plural(path):
+        variable = path[0]
+    else:
+        return {1}
+    return next((positions for value in english.values() if (positions := specifiers(value)[1].get(variable))), {1})
 
 
 def english_counterparts(path: Path_, english: Dict[Path_, str]) -> Tuple[List[str], str]:
@@ -156,10 +171,25 @@ def xcstrings_translations(content: Optional[str]) -> Tuple[Set[str], Dict[Tuple
         if not isinstance(localizations, dict):
             raise ValueError(f'{key} has no localizations dictionary')
         for locale, localization in localizations.items():
-            values = {path: value for path, value in leaves(localization).items() if path[-1] == 'value'}
+            values = {path: bind_substitutions(value, localization) for path, value in leaves(localization).items()
+                      if path[-1] == 'value'}
+            substitutions = localization.get('substitutions') if isinstance(localization, dict) else None
+            for name, substitution in (substitutions.items() if isinstance(substitutions, dict) else []):
+                if isinstance(substitution, dict):
+                    values[('substitutions', name, 'argNum')] = str(substitution.get('argNum'))
+                    values[('substitutions', name, 'formatSpecifier')] = str(substitution.get('formatSpecifier', 'd'))
             if values:
                 translations[(key, locale)] = values
     return set(strings), translations
+
+
+def xcstrings_states(content: Optional[str]) -> Dict[Tuple[str, str], Dict[Path_, str]]:
+    """The state of every translated value of a string catalog, by (key, locale) and the value's path."""
+    strings = json.loads(content).get('strings', {}) if content else {}
+    return {(key, locale): {path[:-1] + ('value',): state for path, state in leaves(localization).items()
+                            if path[-1] == 'state'}
+            for key, entry in strings.items() if isinstance(entry, dict)
+            for locale, localization in entry.get('localizations', {}).items()}
 
 
 def check_value(file: str, key: str, locale: str, path: Path_, translation: str, previous: Optional[str],
@@ -170,13 +200,28 @@ def check_value(file: str, key: str, locale: str, path: Path_, translation: str,
     def finding(needs_fix: bool, problem: str) -> Finding:
         return Finding(needs_fix, problem, file, key, locale, translation, english_text)
 
+    if len(path) == 3 and path[0] == 'substitutions' and path[2] in ('argNum', 'formatSpecifier'):
+        english_value = english.get(path)
+        if english_value is None:
+            return []
+        check_field = argument_problem if path[2] == 'argNum' else specifier_problem
+        problem = check_field(path[1], translation, english_value)
+        return [Finding(True, problem, file, key, locale, translation, english_value)] if problem else []
+    if path[:1] == ('substitutions',) and is_plural(path):
+        argument = english.get(('substitutions', path[1], 'argNum'), '')
+        declared = declared_argument(int(argument) if argument.isdigit() else None,
+                                     english.get(('substitutions', path[1], 'formatSpecifier')))
+        english_specifiers = english_specifiers + [declared] if declared else english_specifiers
+
     if path[-1] == 'NSStringFormatValueTypeKey':
         return [] if not english_text or value_type(translation) == value_type(english_text) else [finding(True, 'Plural value type differs from English')]
     if not translation.strip():
         return [finding(False, 'Empty translation')] if english_text.strip() else []
 
     findings = []
-    problem = placeholder_problem(translation, english_specifiers, is_plural(path))
+    problem = next((problem for position in sorted(variable_positions(path, english))
+                    if (problem := placeholder_problem(translation, english_specifiers, is_plural(path), position)
+                        or binding_problem(translation, english_specifiers, position))), None)
     if problem:
         findings.append(finding(True, problem))
     findings.extend(finding(True, problem) for problem in (link_problem(translation, english_text),
@@ -184,8 +229,9 @@ def check_value(file: str, key: str, locale: str, path: Path_, translation: str,
     findings.extend(finding(False, f'Bold markers: {issue}') for issue in marker_issues(english_text, translation))
     if previous and previous != english_text and translation == english_text and len(re.findall(r'\w{2,}', translation)) >= 3:
         findings.append(finding(False, 'Translation replaced by the English text'))
-    elif previous and len(translation.strip()) < len(previous.strip()) // 2:
-        findings.append(Finding(False, 'Less than half its previous length', file, key, locale, translation, previous))
+    elif previous and 2 * len(translation.strip()) < min(len(previous.strip()), len(english_text.strip())):
+        findings.append(Finding(False, 'Less than half its previous and English length', file, key, locale, translation,
+                                english_text, previous))
     return findings
 
 
@@ -258,8 +304,10 @@ def check_xcstrings_file(path: str, read_head: Reader, read_base: Reader) -> Lis
         return [Finding(True, "File doesn't parse", path, '', '')]
     try:
         _, previous = xcstrings_translations(read_base(path))
+        previous_states = xcstrings_states(read_base(path))
     except ValueError:
-        previous = {}
+        previous, previous_states = {}, {}
+    states = xcstrings_states(read_head(path))
 
     findings = []
     if read_base(path) is not None:
@@ -269,9 +317,16 @@ def check_xcstrings_file(path: str, read_head: Reader, read_base: Reader) -> Lis
         if locale == 'en':
             continue
         english = previous.get((key, 'en')) or current.get((key, 'en')) or {('stringUnit', 'value'): key}
+        rebound = {path[1] for path, value in values.items() if len(path) == 3 and path[0] == 'substitutions'
+                   and path[2] in ('argNum', 'formatSpecifier') and previous.get((key, locale), {}).get(path) != value}
+        approved = {value_path for value_path, state in states.get((key, locale), {}).items()
+                    if state == 'translated' and previous_states.get((key, locale), {}).get(value_path) not in (None, 'translated')}
+        if approved or any(previous.get((key, locale), {}).get(value_path) != value for value_path, value in values.items()):
+            rebound |= {value_path[1] for value_path in values if value_path[:1] == ('substitutions',)}
         for value_path, translation in values.items():
             before = previous.get((key, locale), {}).get(value_path)
-            if before != translation:
+            if before != translation or value_path in approved \
+                    or (value_path[:1] == ('substitutions',) and value_path[1] in rebound):
                 findings.extend(check_value(path, key, locale, value_path, translation, before, english))
     for key, locale in previous:
         if locale != 'en' and key in keys and (key, locale) not in current:
@@ -311,7 +366,8 @@ def table(findings: List[Finding]) -> List[str]:
     rows = ['| Problem | Locale | Key | Translation | English or previous |', '| --- | --- | --- | --- | --- |']
     for finding in findings[:MAX_ROWS]:
         key = cell(finding.key, 60) or cell(finding.file.rsplit('/', 1)[-1], 60)
-        rows.append(f'| {finding.problem} | {finding.locale} | {key} | {cell(finding.translation)} | {cell(finding.english)} |')
+        english = cell(finding.english) + (f'<br>Previous: {cell(finding.previous)}' if finding.previous else '')
+        rows.append(f'| {finding.problem} | {finding.locale} | {key} | {cell(finding.translation)} | {english} |')
     if len(findings) > MAX_ROWS:
         rows.append(f'\n…and {len(findings) - MAX_ROWS} more. The workflow log lists them all.')
     return rows
@@ -349,7 +405,8 @@ def comment(findings: List[Finding], run_url: str) -> str:
               'deleted, and files other than `.strings`, '
               '`.stringsdict` and `.xcstrings`.',
               '- **Warnings:** bold `**` markers that differ from English, empty or removed translations, '
-              'translations replaced by the English text, translations less than half their previous length, and '
+              'translations replaced by the English text, translations less than half the length of both their previous '
+              'translation and English, and '
               'English that differs from the release branch\'s.',
               '',
               "Translation quality isn't checked: Smartling's translators own it.",
@@ -370,7 +427,8 @@ def main():
     findings = check(changed_files(merge_base), git_reader('HEAD'), git_reader(merge_base))
     for finding in findings:
         print(f"{'❌' if finding.needs_fix else '⚠️'} {finding.problem}: {finding.file} {finding.key} "
-              f"[{finding.locale}] {finding.translation!r} vs {finding.english!r}")
+              f"[{finding.locale}] {finding.translation!r} vs {finding.english!r}"
+              + (f" (previous {finding.previous!r})" if finding.previous else ''))
     result = verdict(findings)
     print(f'Verdict: {result}')
 

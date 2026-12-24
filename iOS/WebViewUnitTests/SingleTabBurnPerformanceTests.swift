@@ -19,7 +19,8 @@
 
 import XCTest
 import WebKit
-@testable import Core
+@testable import BrowserPrivacy
+@testable import BrowserUtilities
 @testable import DuckDuckGo
 @_spi(Testing) import Persistence
 import WKAbstractions

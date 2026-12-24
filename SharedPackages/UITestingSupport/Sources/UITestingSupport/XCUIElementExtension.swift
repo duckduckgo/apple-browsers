@@ -16,6 +16,7 @@
 //  limitations under the License.
 //
 
+import CoreGraphics
 import XCTest
 
 public extension XCUIElement {
@@ -66,5 +67,138 @@ public extension XCUIElement {
         }
 
         XCTFail("Element was not revealed: \(element)", file: file, line: line)
+    }
+
+    /// Scrolls in the direction needed to reveal an offscreen element in this container.
+    func scrollVerticallyToReveal(_ element: XCUIElement,
+                                  timeout: TimeInterval = UITestTimeouts.navigation,
+                                  file: StaticString = #filePath,
+                                  line: UInt = #line) {
+        let deadline = Date().addingTimeInterval(timeout)
+        guard waitForExistence(timeout: deadline.timeIntervalSinceNow) else {
+            XCTFail("Scrollable container did not appear: \(self)", file: file, line: line)
+            return
+        }
+
+        var searchUpward = true
+        var searchSweepLength = 3
+        var searchSwipesRemaining = 3
+        func swipeInExpandingSearchPattern() {
+            if searchUpward {
+                swipeUp()
+            } else {
+                swipeDown()
+            }
+            searchSwipesRemaining -= 1
+            if searchSwipesRemaining == 0 {
+                searchUpward.toggle()
+                searchSweepLength = min(searchSweepLength * 2, 256)
+                searchSwipesRemaining = searchSweepLength
+            }
+        }
+
+        while Date() < deadline {
+            guard element.exists else {
+                if Date() >= deadline { break }
+                swipeInExpandingSearchPattern()
+                continue
+            }
+            if element.isHittable {
+                return
+            }
+
+            let elementFrame = element.frame
+            let containerFrame = frame
+            let hasUsableFrames = elementFrame.width > 0 && elementFrame.height > 0 &&
+                containerFrame.width > 0 && containerFrame.height > 0
+
+            if Date() >= deadline { break }
+            if hasUsableFrames {
+                // Scroll toward the viewport center, including rows covered by edge overlays.
+                if elementFrame.midY < containerFrame.midY {
+                    swipeDown()
+                } else {
+                    swipeUp()
+                }
+            } else {
+                swipeInExpandingSearchPattern()
+            }
+        }
+
+        // The last swipe can finish after the deadline and reveal the target.
+        if element.exists && element.isHittable {
+            return
+        }
+        XCTFail("Element was not revealed: \(element)", file: file, line: line)
+    }
+
+    private func waitForTextEntry(file: StaticString, line: UInt) -> Bool {
+        guard wait(
+            for: NSPredicate(format: "isHittable == true AND isEnabled == true"),
+            timeout: UITestTimeouts.elementExistence) else {
+            XCTFail("Text-entry element did not become tappable.", file: file, line: line)
+            return false
+        }
+        return true
+    }
+
+    /// Focuses the element, enters text, and optionally presses Return.
+    func enterText(_ text: String,
+                   pressReturn: Bool = false,
+                   file: StaticString = #filePath,
+                   line: UInt = #line) {
+        guard waitForTextEntry(file: file, line: line) else { return }
+        tap()
+        typeText(text)
+        if pressReturn {
+            typeText("\n")
+        }
+    }
+
+    /// Replaces the current contents of a text-entry element by deleting backward from its insertion point.
+    ///
+    /// By default this uses the element's string value to determine how many characters to delete and assumes
+    /// tapping the element places the insertion point after that value. Secure fields are supported when their
+    /// masked value has the same character count as the current text. For a multiline field, callers can provide
+    /// its known current text and a normalized tap offset that places the insertion point at the visual end.
+    /// Fields that transform their displayed value as text is entered are not supported.
+    /// Non-secure values are verified before pressing Return; secure values require a caller's outcome assertion.
+    func replaceText(with text: String,
+                     currentText: String? = nil,
+                     normalizedTapOffset: CGVector? = nil,
+                     pressReturn: Bool = false,
+                     file: StaticString = #filePath,
+                     line: UInt = #line) {
+        guard waitForTextEntry(file: file, line: line) else { return }
+        let supportedElementTypes: [XCUIElement.ElementType] = [.textField, .secureTextField, .searchField, .textView]
+        guard supportedElementTypes.contains(elementType) else {
+            XCTFail("Element does not support text replacement.", file: file, line: line)
+            return
+        }
+
+        if let normalizedTapOffset {
+            coordinate(withNormalizedOffset: normalizedTapOffset).tap()
+        } else {
+            tap()
+        }
+
+        guard let textToDelete = currentText ?? value as? String else {
+            XCTFail("Text-entry element did not expose a string value.", file: file, line: line)
+            return
+        }
+
+        typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: textToDelete.count))
+        typeText(text)
+        if elementType != .secureTextField {
+            guard wait(
+                for: NSPredicate(format: "value == %@", text),
+                timeout: UITestTimeouts.elementExistence) else {
+                XCTFail("Text-entry element did not contain the replacement text.", file: file, line: line)
+                return
+            }
+        }
+        if pressReturn {
+            typeText("\n")
+        }
     }
 }

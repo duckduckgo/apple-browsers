@@ -97,8 +97,12 @@ public final class DismissableSyncDeviceButtonModel: ObservableObject {
     }
 
     func syncButtonAction() {
+        syncButtonAction(entryPoint: nil)
+    }
+
+    func syncButtonAction(entryPoint: SyncSetupEntryPoint?) {
         promo.syncSetupStarted()
-        syncLauncher?.startDeviceSyncFlow(source: source.pixelSource, completion: nil)
+        syncLauncher?.startDeviceSyncFlow(source: source.pixelSource, entryPoint: entryPoint, completion: nil)
         pixelFiring?.fire(SyncPromoPixelKitEvent.syncPromoConfirmed, options: .parameters(["source": source.pixelSource.rawValue]))
     }
 

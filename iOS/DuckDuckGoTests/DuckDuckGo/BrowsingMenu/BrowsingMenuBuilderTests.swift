@@ -20,9 +20,13 @@
 import AVFoundation
 import Bookmarks
 import BrowserServicesKitTestsUtils
-import Core
+import AppStatistics
+import AppTelemetry
+import BrowserDataMigration
+import Combine
 import CoreLocation
 @_spi(Testing) import Persistence
+@_spi(Testing) import PixelKit
 import PrivacyDashboard
 @testable import SitePermissions
 @_spi(Testing) import Subscription
@@ -81,7 +85,7 @@ final class BrowsingMenuBuilderTests: XCTestCase {
     }
 
     @MainActor
-    func testVPNPaywallOriginMatchesMenuInBothAIChatLayoutsAndPresentations() throws {
+    func testVPNPaywallAndPixelOriginsMatchMenuInBothAIChatLayoutsAndPresentations() throws {
         let dependencies = try XCTUnwrap(AppDependencyProvider.shared as? AppDependencyProvider)
         let originalSubscriptionManager = dependencies.subscriptionManager
         let subscriptionManager = SubscriptionManagerMock()
@@ -99,10 +103,13 @@ final class BrowsingMenuBuilderTests: XCTestCase {
         for idiom in [UIUserInterfaceIdiom.phone, .pad] {
             MockUIDevice.mockUserInterfaceIdiom = idiom
             let featureFlagger = MockFeatureFlagger(enabledFeatureFlags: [.vpnMenuItem])
-            let sut = TabViewController.fake(featureFlagger: featureFlagger)
-            XCTAssertEqual(sut.unifiedToggleInputFeature.isAvailable, idiom == .phone)
 
             for eligibleForFreeTrial in [false, true] {
+                let pixels = PixelKitMock()
+                let sut = TabViewController.fake(featureFlagger: featureFlagger, pixelFiring: pixels)
+                let tabDelegate = MockTabDelegate()
+                sut.delegate = tabDelegate
+                XCTAssertEqual(sut.unifiedToggleInputFeature.isAvailable, idiom == .phone)
                 subscriptionManager.isEligibleForFreeTrialResult = eligibleForFreeTrial
                 var actions: [(origin: String, action: () -> Void)] = []
                 let legacyMenus = [
@@ -129,17 +136,29 @@ final class BrowsingMenuBuilderTests: XCTestCase {
                     actions.append((origin, entry.action))
                 }
 
-                for (origin, action) in actions {
-                    let notificationExpectation = expectation(forNotification: .settingsDeepLinkNotification, object: nil) { notification in
-                        guard let deepLink = notification.object as? SettingsViewModel.SettingsDeepLinkSection,
-                              case .subscriptionFlow(let components) = deepLink else {
-                            return false
-                        }
-                        return components?.queryItems?.filter { $0.name == "origin" }.map(\.value) == [origin]
+                XCTAssertEqual(
+                    pixels.actualFireCalls.filter { $0.pixel.name == Pixel.Event.subscriptionEntryAppMenuImpression.name },
+                    actions.map {
+                        ExpectedFireCall(pixel: Pixel.Event.subscriptionEntryAppMenuImpression,
+                                         frequency: .standard,
+                                         additionalParameters: ["origin": $0.origin])
                     }
+                )
+                XCTAssertFalse(pixels.actualFireCalls.contains { $0.pixel.name == Pixel.Event.subscriptionEntryAppMenuSubscriptionClick.name })
+
+                for (origin, action) in actions {
                     action()
-                    wait(for: [notificationExpectation], timeout: 1.0)
+                    XCTAssertEqual(tabDelegate.requestedVPNOrigins.last?.rawValue, origin)
                 }
+
+                XCTAssertEqual(
+                    pixels.actualFireCalls.filter { $0.pixel.name == Pixel.Event.subscriptionEntryAppMenuSubscriptionClick.name },
+                    actions.map {
+                        ExpectedFireCall(pixel: Pixel.Event.subscriptionEntryAppMenuSubscriptionClick,
+                                         frequency: .standard,
+                                         additionalParameters: ["origin": $0.origin])
+                    }
+                )
             }
         }
     }
@@ -529,7 +548,7 @@ final class BrowsingMenuBuilderTests: XCTestCase {
         for urlString in ["https://example.com", "https://duckduckgo.com/?q=catfood", "https://duck.ai"] {
             let url = URL(string: urlString)!
             let sut = TabViewController.fake(
-                customWebView: { SitePermissionsMenuURLWebView(url: url, configuration: $0) },
+                customWebView: { MenuTestWebView(url: url, configuration: $0) },
                 link: Link(title: nil, url: url)
             )
             sut.error.isHidden = false
@@ -562,6 +581,145 @@ final class BrowsingMenuBuilderTests: XCTestCase {
 
         sut.url = URL(string: "https://example.com")!
         assertReportBrokenSiteEntry(isPresent: true, on: sut)
+    }
+
+    @MainActor
+    func testHideToolbarFollowsFlagChangesAndIsIPhoneOnlyInBothMenus() throws {
+        let originalIdiom = MockUIDevice.mockUserInterfaceIdiom
+        UIDevice.swizzleCurrent()
+        defer {
+            MockUIDevice.mockUserInterfaceIdiom = originalIdiom
+            UIDevice.unswizzleCurrent()
+        }
+        MockUIDevice.mockUserInterfaceIdiom = .phone
+        let url = URL(string: "https://example.com")!
+        let featureFlagger = MockFeatureFlagger(enabledFeatureFlags: [])
+        let pixelKit = PixelKitMock()
+        let tab = TabViewController.fake(featureFlagger: featureFlagger, link: Link(title: nil, url: url), pixelFiring: pixelKit)
+        let delegate = MockTabDelegate()
+        tab.delegate = delegate
+        tab.url = url
+
+        func legacyEntries() -> [BrowsingMenuEntry] {
+            tab.buildBrowsingMenu(with: MockMenuBookmarksInteractor(), clearTabsAndData: {})
+        }
+
+        func sheetEntries(context: BrowsingMenuContext = .website) -> [BrowsingMenuModel.Entry] {
+            tab.buildSheetBrowsingMenu(
+                context: context,
+                with: MockMenuBookmarksInteractor(),
+                browsingMenuSheetCapability: BrowsingMenuSheetDefaultCapability(),
+                clearTabsAndData: {}
+            )?.sections.flatMap(\.items) ?? []
+        }
+
+        XCTAssertFalse(legacyEntries().contains { $0.name == "Hide Toolbars" })
+        XCTAssertFalse(sheetEntries().contains { $0.name == "Hide Toolbars" })
+
+        featureFlagger.enabledFeatureFlags = [.hideToolbarsMenuItem]
+        featureFlagger.triggerUpdate()
+
+        let legacyNames = legacyEntries().compactMap(\.name)
+        let legacyReportIndex = try XCTUnwrap(legacyNames.firstIndex(of: "Report Broken Site"))
+        let legacyHideIndex = try XCTUnwrap(legacyNames.firstIndex(of: "Hide Toolbars"))
+        XCTAssertEqual(legacyHideIndex, legacyReportIndex + 1)
+
+        let sheet = sheetEntries()
+        let sheetReportIndex = try XCTUnwrap(sheet.firstIndex { $0.name == "Report Broken Site" })
+        let sheetHideIndex = try XCTUnwrap(sheet.firstIndex { $0.name == "Hide Toolbars" })
+        XCTAssertEqual(sheetHideIndex, sheetReportIndex + 1)
+        XCTAssertFalse(sheetEntries(context: .newTabPage).contains { $0.name == "Hide Toolbars" })
+        XCTAssertFalse(sheetEntries(context: .aiChatTab).contains { $0.name == "Hide Toolbars" })
+
+        let action = sheet[sheetHideIndex].action
+        let pixelName = "browsing_menu_hide_toolbar"
+        action()
+        XCTAssertEqual(delegate.hideToolbarRequestCount, 1)
+        XCTAssertFalse(pixelKit.actualFireCalls.contains { $0.pixel.name == pixelName })
+
+        delegate.acceptsHideToolbarRequest = true
+        action()
+        let hideCalls = pixelKit.actualFireCalls.filter { $0.pixel.name == pixelName }
+        XCTAssertEqual(delegate.hideToolbarRequestCount, 2)
+        XCTAssertEqual(hideCalls, [ExpectedFireCall(pixel: BrowsingMenuPixel.hideToolbar, frequency: .standard)])
+
+        MockUIDevice.mockUserInterfaceIdiom = .pad
+        XCTAssertFalse(legacyEntries().contains { $0.name == "Hide Toolbars" })
+        XCTAssertFalse(sheetEntries().contains { $0.name == "Hide Toolbars" })
+        action()
+        XCTAssertEqual(delegate.hideToolbarRequestCount, 2)
+        XCTAssertEqual(pixelKit.actualFireCalls.filter { $0.pixel.name == pixelName }, hideCalls)
+
+        MockUIDevice.mockUserInterfaceIdiom = .phone
+        featureFlagger.enabledFeatureFlags = []
+        featureFlagger.triggerUpdate()
+
+        action()
+        XCTAssertEqual(delegate.hideToolbarRequestCount, 2)
+        XCTAssertEqual(pixelKit.actualFireCalls.filter { $0.pixel.name == pixelName }, hideCalls)
+        XCTAssertFalse(legacyEntries().contains { $0.name == "Hide Toolbars" })
+        XCTAssertFalse(sheetEntries().contains { $0.name == "Hide Toolbars" })
+    }
+
+    @MainActor
+    func testHideToolbarDotClearsAfterMenuClosesOrDocumentNavigation() throws {
+        let originalIdiom = MockUIDevice.mockUserInterfaceIdiom
+        UIDevice.swizzleCurrent()
+        defer {
+            MockUIDevice.mockUserInterfaceIdiom = originalIdiom
+            UIDevice.unswizzleCurrent()
+        }
+        MockUIDevice.mockUserInterfaceIdiom = .phone
+        let url = URL(string: "https://example.com")!
+        let tab = TabViewController.fake(
+            customWebView: { MenuTestWebView(url: url, configuration: $0) },
+            featureFlagger: MockFeatureFlagger(enabledFeatureFlags: [.hideToolbarsMenuItem]),
+            link: Link(title: nil, url: url)
+        )
+        let webView = try XCTUnwrap(tab.webView as? MenuTestWebView)
+        tab.webView(webView, didCommit: nil)
+
+        assertHideToolbarDot(false, on: tab)
+
+        tab.toolbarMenuTipDidPresent()
+        assertHideToolbarDot(true, on: tab)
+        tab.didLaunchBrowsingMenu()
+        assertHideToolbarDot(true, on: tab)
+        tab.browsingMenuDidClose()
+        XCTAssertFalse(tab.showsHideToolbarMenuDot)
+        tab.didLaunchBrowsingMenu()
+        assertHideToolbarDot(false, on: tab)
+
+        tab.toolbarMenuTipDidPresent()
+        assertHideToolbarDot(true, on: tab)
+        let fragmentURL = URL(string: "https://example.com/#section")!
+        let didNavigate = expectation(description: "Tab shows the new fragment")
+        let observation = tab.urlPublisher.filter { $0 == fragmentURL }.first().sink { _ in didNavigate.fulfill() }
+        webView.currentURL = fragmentURL
+        wait(for: [didNavigate], timeout: 2)
+        observation.cancel()
+        assertHideToolbarDot(true, on: tab)
+
+        tab.webView(webView, didStartProvisionalNavigation: nil)
+        tab.webView(webView, didCommit: nil)
+        assertHideToolbarDot(false, on: tab)
+    }
+
+    @MainActor
+    private func assertHideToolbarDot(_ expected: Bool, on tab: TabViewController,
+                                      file: StaticString = #filePath, line: UInt = #line) {
+        let bookmarks = MockMenuBookmarksInteractor()
+        let legacyEntry = tab.buildBrowsingMenu(with: bookmarks, clearTabsAndData: {})
+            .first { $0.name == UserText.actionHideToolbar }
+        let sheet = tab.buildSheetBrowsingMenu(
+            context: .website,
+            with: bookmarks,
+            browsingMenuSheetCapability: BrowsingMenuSheetDefaultCapability(),
+            clearTabsAndData: {}
+        )
+        let sheetEntry = sheet?.sections.flatMap(\.items).first { $0.name == UserText.actionHideToolbar }
+        XCTAssertEqual(BrowsingMenuModel.Entry(legacyEntry)?.showNotificationDot, expected, "Popup menu", file: file, line: line)
+        XCTAssertEqual(sheetEntry?.showNotificationDot, expected, "Sheet menu", file: file, line: line)
     }
 
     // MARK: - Privacy Protection toggle SERP gating
@@ -728,7 +886,7 @@ final class BrowsingMenuBuilderTests: XCTestCase {
         }
 
         let sut = TabViewController.fake(
-            customWebView: { SitePermissionsMenuURLWebView(url: url, configuration: $0) },
+            customWebView: { MenuTestWebView(url: url, configuration: $0) },
             featureFlagger: MockFeatureFlagger(),
             sitePermissionsEnabled: featureEnabled,
             link: Link(title: nil, url: url),
@@ -855,6 +1013,7 @@ private final class MockBrowsingMenuEntryBuilder: BrowsingMenuEntryBuilding {
     func makeReloadEntry() -> BrowsingMenuEntry? { nil }
     func makeToggleProtectionEntry() -> BrowsingMenuEntry? { nil }
     func makeReportBrokenSiteEntry() -> BrowsingMenuEntry? { nil }
+    func makeHideToolbarEntry() -> BrowsingMenuEntry? { nil }
     func makeClearDataEntry(clearTabsAndData: @escaping () -> Void) -> BrowsingMenuEntry { .named("Delete Tabs and Data") }
     func makeUseNewDuckAddressEntry() -> BrowsingMenuEntry? { nil }
     func makeKeepSignInEntry() -> BrowsingMenuEntry? { nil }
@@ -896,12 +1055,15 @@ private final class DeniedLocationManager: CLLocationManager {
     }
 }
 
-private final class SitePermissionsMenuURLWebView: WKWebView {
+private final class MenuTestWebView: WKWebView {
 
-    private let fixedURL: URL
+    var currentURL: URL {
+        willSet { willChangeValue(forKey: #keyPath(WKWebView.url)) }
+        didSet { didChangeValue(forKey: #keyPath(WKWebView.url)) }
+    }
 
     init(url: URL, configuration: WKWebViewConfiguration) {
-        fixedURL = url
+        currentURL = url
         super.init(frame: .zero, configuration: configuration)
     }
 
@@ -911,6 +1073,6 @@ private final class SitePermissionsMenuURLWebView: WKWebView {
     }
 
     override var url: URL? {
-        fixedURL
+        currentURL
     }
 }

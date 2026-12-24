@@ -96,6 +96,9 @@ final class AutofillPreferencesModel: ObservableObject {
 
     @Published private(set) var showSyncPromo: Bool = false
 
+    /// The password manager extension offer to show at the top of the pane, if any.
+    @Published private(set) var extensionsPromoOffer: PasswordManagerPromoOffer?
+
     /// Whether a password manager extension has taken autofill over from DuckDuckGo. Read-only here.
     @Published private(set) var isManagedByExtension: Bool = false
 
@@ -168,6 +171,7 @@ final class AutofillPreferencesModel: ObservableObject {
         bitwardenManager: BWManagement? = Application.appDelegate.bitwardenManager,
         neverPromptWebsitesManager: AutofillNeverPromptWebsitesManager = AutofillNeverPromptWebsitesManager.shared,
         syncPromoManager: SyncPromoManaging = Application.appDelegate.syncSetupAutofillPromoManager,
+        extensionsPromo: ExtensionsPromoDelegate? = nil,
         notificationCenter: NotificationCenter = .default,
         areWebExtensionsSupported: Bool = PasswordManager.areWebExtensionsSupported,
         isSandboxed: Bool = NSApp.isSandboxed
@@ -179,6 +183,7 @@ final class AutofillPreferencesModel: ObservableObject {
         self.bitwardenManager = bitwardenManager
         self.neverPromptWebsitesManager = neverPromptWebsitesManager
         self.syncPromoManager = syncPromoManager
+        self.extensionsPromo = extensionsPromo ?? Application.appDelegate.extensionsPasswordSettingsPromoDelegate
 
         isAutoLockEnabled = persistor.isAutoLockEnabled
         autoLockThreshold = persistor.autoLockThreshold
@@ -198,6 +203,9 @@ final class AutofillPreferencesModel: ObservableObject {
                 }
             }
 
+        self.extensionsPromo.visibleOfferPublisher
+            .assign(to: &$extensionsPromoOffer)
+
         userSettingsCancellable = notificationCenter.publisher(for: .autofillUserSettingsDidChange)
             .receive(on: DispatchQueue.main)
             .sink { [weak self] _ in
@@ -215,19 +223,40 @@ final class AutofillPreferencesModel: ObservableObject {
     private let neverPromptWebsitesManager: AutofillNeverPromptWebsitesManager
     private let syncPromoManager: SyncPromoManaging
     private var syncPromoCancellable: AnyCancellable?
+    private let extensionsPromo: ExtensionsPromoDelegate
     private var userSettingsCancellable: AnyCancellable?
     let areWebExtensionsSupported: Bool
     private let isSandboxed: Bool
     lazy var syncPromoViewModel: SyncPromoViewModel = SyncPromoViewModel(touchpointType: .autofill,
                                                                          primaryButtonAction: { [weak self] in
-        self?.syncPromoManager.goToSyncSettings(for: .autofill)
+        self?.syncPromoManager.goToSyncSettings(for: .autofillSettings)
     },
                                                                          dismissButtonAction: { [weak self] in
         self?.syncPromoManager.promoDismissed()
     })
 
+    @MainActor
     func viewDidAppear() {
+        // Before the trigger, so the promo queue sees the current offer.
+        extensionsPromo.refreshOffer()
         NotificationCenter.default.post(name: .autofillSettingsOpened, object: nil)
+    }
+
+    // MARK: - Extensions Promo
+
+    @MainActor
+    func dismissExtensionsPromo() {
+        extensionsPromo.dismiss()
+    }
+
+    @MainActor
+    func reportExtensionsPromoShown() {
+        extensionsPromo.reportShown()
+    }
+
+    @MainActor
+    func reportExtensionsPromoClicked() {
+        extensionsPromo.reportClicked()
     }
 
     // MARK: - Password Manager

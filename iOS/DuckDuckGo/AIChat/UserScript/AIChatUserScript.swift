@@ -17,6 +17,7 @@
 //  limitations under the License.
 //
 
+import AppStatistics
 import Common
 import FoundationExtensions
 import UserScript
@@ -686,6 +687,11 @@ final class AIChatUserScript: NSObject, Subfeature {
 
     var canDispatchBridgeMessages: Bool {
         webView != nil && broker != nil
+    }
+
+    @MainActor
+    func setBrowserMenuAttachmentChatProvider(_ provider: @escaping () -> Bool) {
+        handler.isBrowserMenuAttachmentChat = provider
     }
 
     @MainActor

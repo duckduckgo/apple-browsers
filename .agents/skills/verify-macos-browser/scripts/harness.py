@@ -4,8 +4,11 @@ A proof is a short Python file written for one change, saved with its evidence, 
 claim; it defines `run(mac)` and may set `FLAGS = {"caseName": True}` (FeatureFlag cases to pin), `LIVE = ["duck.ai"]`
 (live services it depends on: any other non-local host the app loaded is flagged in the report) and
 `AUTOMATION = True` (start the AutomationServer for `url()` and `navigate()`, and collect the hosts the app loaded;
-it turns off popup blocking and the quit survey, so never use it to verify either) and `CONDITIONS` (what screenshots
-depend on: set before the proof, undone after it; see CONDITION_KEYS).
+it turns off popup blocking and the quit survey, so never use it to verify either), `CONDITIONS` (what screenshots
+depend on: set before the proof, undone after it; see CONDITION_KEYS), `CONFIGURATION = "Debug"` (build Debug, not
+CI, for a feature whose map asks for it; see SKILL.md, Signing), `DEFAULTS = {"key": True}` (app user defaults
+written before launch, for state the app reads only at launch and no flag or setting reaches) and `ONBOARDING = True`
+(keep the Welcome flow a fresh profile opens with, instead of skipping it before the proof).
 
 Every action goes through verify.sh, the low-level layer. The harness keeps one run record (the checks in the order
 they ran, problems, warnings, notes, unverified items, the phase reached); the verdict and report.md come from it alone.
@@ -44,6 +47,7 @@ FIXTURE = os.path.join(SKILL, "fixture")
 LOCAL_HOSTS = ("127.0.0.1", "localhost", "::1")
 SSH_OPTS = ("-o", "BatchMode=yes", "-o", "ConnectTimeout=5", "-o", "ServerAliveInterval=15")   # as verify.sh
 BASE_OUTCOMES = ("fail", "pass", "unchanged")
+DEFAULT_TYPES = {bool: "bool", int: "int", str: "string"}   # a proof's DEFAULTS value -> `defaults write -<type>`
 sys.path.insert(0, SCRIPTS)
 import vhelp  # noqa: E402
 
@@ -52,6 +56,7 @@ FLAGS = {}          # FeatureFlag cases to pin, e.g. {"someFlag": True}; every f
 LIVE = []           # live services this proof depends on, e.g. ["duck.ai"]
 AUTOMATION = False  # True for url()/navigate(); turns off popup blocking and the quit survey
 CONDITIONS = {}     # what screenshots depend on, e.g. dict(appearance="dark", window=(40, 60, 1280, 800), language="en")
+CONFIGURATION = "CI"  # "Debug" only when the feature's map asks for it
 
 
 def run(mac):
@@ -128,6 +133,12 @@ class _Stop(BaseException):
 
 
 # ---------------------------------------------------------------- the run record and its verdict
+class _Miss(str):
+    """A read that doesn't satisfy a check yet: falsy, so eventually() keeps polling, and shown as its last value."""
+    def __bool__(self):
+        return False
+
+
 class Record:
     def __init__(self):
         self.checks = []        # (name, ok, detail, what the base build should do) in the order they ran
@@ -189,6 +200,10 @@ def label(rec):
     return "PASS", 2 if rec.problems else 0
 
 
+def claim_heading(verdict):
+    return "## Verified" if verdict == "PASS" else f"## Not verified ({verdict})"
+
+
 def _line(text):
     """Multi-line command output on one Markdown line."""
     return " ".join(str(text).split())
@@ -213,7 +228,7 @@ def report(doc, rec, manifest, evidence):
         recording = link(VIDEO) + (f" ({rec.video['seconds']:.1f} s)" if rec.video.get("seconds") else "")
     else:
         recording = "(none: see Problems)" if rec.video.get("error") else "(none: the proof never started)"
-    lines = [f"# Proof: {doc.splitlines()[0]}", "", "## Verified", "", doc, "", "## Evidence", "",
+    lines = [f"# Proof: {doc.splitlines()[0]}", "", claim_heading(verdict), "", doc, "", "## Evidence", "",
              "Paths are relative to this report.", "",
              f"- Recording: {recording}",
              f"- Screenshots: {', '.join(shots) or '(none)'}",
@@ -250,7 +265,8 @@ def report(doc, rec, manifest, evidence):
     lines += ["", "## Details", "",
               f"- Revision: `{(m.get('revision') or '?')[:12]}`"
               + {True: " (uncommitted changes)", False: " (clean)"}.get(m.get("dirty"), ""),
-              f"- App build: .debug.dylib {_short(hashes.get(dylib))}; running: {_short(running.get(dylib))}"
+              f"- App build: {m.get('configuration') or '?'} configuration, .debug.dylib {_short(hashes.get(dylib))}; "
+              f"running: {_short(running.get(dylib))}"
               + (" (same binary, checked by doctor)" if dylib and running.get(dylib) == hashes.get(dylib) else ""),
               f"- Target: {target}",
               f"- Pinned flags: {', '.join(m.get('flags') or []) or '(none)'}",
@@ -289,6 +305,7 @@ class Mac:
         self._marked = False
         self._fixture = None
         self.undo = []           # (what, verify.sh args) per condition set: run last first after the proof, always
+        self._shielded = False
         if automation:
             rec.hosts = set()
 
@@ -296,7 +313,7 @@ class Mac:
         """Run `verify.sh <command> <topic> args`; return (exit code, output). Logged to transcript.jsonl."""
         t0 = time.time()
         p = subprocess.run([VERIFY_SH, command, self.topic, *map(str, args)], cwd=self.checkout, text=True,
-                           stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                           stdout=subprocess.PIPE, stderr=subprocess.STDOUT, start_new_session=self._shielded,
                            env={**os.environ, "VERIFY_WORKTREE": self.checkout, "VERIFY_RUN_DIR": self.evidence,
                                 "VERIFY_OWNER_PID": str(os.getpid())})
         with open(os.path.join(self.evidence, "transcript.jsonl"), "a") as f:
@@ -331,9 +348,54 @@ class Mac:
         a disabled or off-window target is refused."""
         return self._act(f"press({target!r})", "press", target, *([f"nth={nth}"] if nth is not None else []))
 
-    def click(self, target, nth=None):
-        """A real mouse click at the element's center."""
-        return self._act(f"click({target!r})", "clickel", target, *([f"nth={nth}"] if nth is not None else []))
+    def click(self, target, nth=None, mods="", button="left"):
+        """A real mouse click at the element's center, holding mods ("cmd+shift"), with the left, right or middle
+        button: button="right" opens a context menu."""
+        held = mods.split("+") if mods else []
+        if any(m not in MODIFIERS for m in held) or button not in ("left", "right", "middle"):
+            raise self._error(f"click({target!r}): mods are {MODIFIERS} joined by +, button is left, right or middle")
+        what = (f"click({target!r}" + (f", mods={mods!r}" if mods else "")
+                + (f", button={button!r}" if button != "left" else "") + ")")
+        return self._act(what, "clickel", target, *([f"nth={nth}"] if nth is not None else []),
+                         *([f"mods={mods}"] if mods else []), *([f"button={button}"] if button != "left" else []))
+
+    def hover(self, target, nth=None):
+        """Move the real pointer to the element's center without clicking: opens a menu item's submenu when the item
+        has its own action, which a click would run instead."""
+        return self._act(f"hover({target!r})", "hover", target, *([f"nth={nth}"] if nth is not None else []))
+
+    def drag(self, target, nth=None, to=None, to_nth=None, by=None):
+        """A real mouse drag from the element's center to another element's center (to=, to_nth=) or by (dx, dy)
+        points (by=): a tab onto another window's tab bar, or out of the bar to tear it off."""
+        if (to is None) == (by is None):
+            raise self._error(f"drag({target!r}): pass either to= or by=")
+        dest = ["--to", to, *([f"nth={to_nth}"] if to_nth is not None else [])] if to is not None \
+            else ["--by", str(by[0]), str(by[1])]
+        what = f"drag({target!r}, " + (f"to={to!r})" if to is not None else f"by={tuple(by)!r})")
+        return self._act(what, "drag", target, *([f"nth={nth}"] if nth is not None else []), *dest)
+
+    def activate(self):
+        """Setup only: bring the app back to the front after another app took it (a page the app opened in the default
+        browser, say), as a user clicking its window would. It never stands in for the action under proof."""
+        return self._act("activate()", "activate")
+
+    def end_recording(self, why):
+        if self.rec.video is None or "error" in self.rec.video or "ended" in self.rec.video:
+            return
+        pending = []
+        old = {s: signal.signal(s, lambda signum, _frame: pending.append(signum)) for s in (signal.SIGINT, signal.SIGTERM)}
+        self._shielded = True
+        try:
+            _record(self, self.rec, "stop")
+        finally:
+            self._shielded = False
+            for s, h in old.items():
+                signal.signal(s, h)
+        if "error" not in self.rec.video:
+            self.rec.video["ended"] = why
+            self.rec.notes.append(f"the recording ends early: {why}")
+        if pending:
+            raise _Stop(signal.Signals(pending[0]).name)
 
     def type(self, text):
         """Typed into the focused text element; refused when nothing that takes text has keyboard focus."""
@@ -345,6 +407,17 @@ class Mac:
         if key not in KEYS or any(m not in MODIFIERS for m in mods):
             raise self._error(f"key({combo!r}): unknown key or modifier (keys: {sorted(KEYS)}, modifiers: {MODIFIERS})")
         return self._act(f"key({combo!r})", "key", KEYS[key], *mods)
+
+    def relaunch(self, force=False):
+        """Quit the app (DuckDuckGo > Quit; force=True kills it, as a crash) and open the same build with the same
+        launch settings and its data kept. The pixel stream follows the new process: mark() again before the next action
+        under test. Returns the new pid."""
+        out = self._do("relaunch", *(["--force"] if force else []))
+        m = re.search(r"^relaunched pid=(\d+) old=(\d+) quit=(.*)$", out, re.M)
+        if not m:
+            raise self._error(f"relaunch: unexpected output: {out[-600:]}")
+        self.rec.notes.append(f"relaunched: {m[3]} quit pid {m[2]}, new pid {m[1]}")
+        return int(m[1])
 
     # read -------------------------------------------------------------------
     def find(self, target):
@@ -419,6 +492,23 @@ class Mac:
     def expect_tab_count(self, n, timeout=8):
         return self.eventually(f"{n} tab(s) open", lambda: self.tab_count() == n, timeout)
 
+    def vpn(self):
+        """The system's DuckDuckGo VPN state and default route: "vpn=connected route=utun4". Not what the app shows."""
+        return self._do("vpn").strip()
+
+    def expect_vpn(self, on, timeout=30):
+        """The VPN connected and carrying all traffic (on), or off (disconnected, or never set up here)."""
+        def state():
+            read = self.vpn()
+            parts = dict(p.split("=", 1) for p in read.split() if "=" in p)
+            through = parts.get("route", "").startswith("utun")
+            ok = parts.get("vpn") == "connected" and through if on else parts.get("vpn") in ("disconnected", "none") and not through
+            if ok:
+                return read
+            return _Miss(read + (" (no DuckDuckGo VPN configuration here: VM-SETUP.md step 7)" if on and parts.get("vpn") == "none" else ""))
+        what = "DuckDuckGo VPN connected, traffic through utun" if on else "DuckDuckGo VPN off, traffic not through utun"
+        return self.eventually(what, state, timeout)
+
     def expect_url_contains(self, text, timeout=8):
         return self.eventually(f"URL contains {text!r}", lambda: text in self.url(), timeout)
 
@@ -474,9 +564,10 @@ class Mac:
         self.rec.tokens.append((token, prefix))
         return token
 
-    def fixture_url(self, token):
-        """The skill's fixture page showing `token`, served for this run only at 127.0.0.1, for the app on this Mac
-        or in the VM. It links to target.html."""
+    def fixture_url(self, token, page="index.html"):
+        """The skill's fixture `page` showing `token`, served for this run only at 127.0.0.1, for the app on this Mac
+        or in the VM. index.html links to target.html; permissions.html asks for location, microphone, camera and
+        notifications."""
         if not self._fixture:
             vm_file = os.path.join(self.evidence, "vm")
             vm = open(vm_file).read().strip() if os.path.exists(vm_file) else None
@@ -486,7 +577,7 @@ class Mac:
                 raise self._error(f"fixture pages not served: {e}")
             self.rec.notes.append(f"fixture pages served at 127.0.0.1:{self._fixture.port} for this run"
                                   + (f" (in {vm} through an ssh reverse tunnel to its loopback)" if vm else ""))
-        return f"http://127.0.0.1:{self._fixture.port}/index.html?token={urllib.parse.quote(token)}"
+        return f"http://127.0.0.1:{self._fixture.port}/{page}?token={urllib.parse.quote(token)}"
 
     # setup only -------------------------------------------------------------
     def navigate(self, url):
@@ -596,7 +687,15 @@ def load(path, checkout=ROOT):
         problems.append("LIVE must be a list of service names")
     if not isinstance(getattr(mod, "AUTOMATION", False), bool):
         problems.append("AUTOMATION must be True or False")
+    if not isinstance(getattr(mod, "ONBOARDING", False), bool):
+        problems.append("ONBOARDING must be True or False")
+    if getattr(mod, "CONFIGURATION", "CI") not in ("CI", "Debug"):
+        problems.append('CONFIGURATION must be "CI" or "Debug"')
     problems += condition_problems(getattr(mod, "CONDITIONS", {}))
+    defaults = getattr(mod, "DEFAULTS", {})
+    if not isinstance(defaults, dict) or not all(isinstance(k, str) and k and type(v) in DEFAULT_TYPES
+                                                 for k, v in defaults.items()):
+        problems.append("DEFAULTS must map user defaults keys to True/False, a whole number or a string")
     return mod, problems
 
 
@@ -754,7 +853,14 @@ def run_one(mod, proof, evidence, topic, target, video, checkout, rerun, shown_d
             rec.notes.append(f"FLAGS: {name} is not defined on the base revision, so this run doesn't pin it")
         for name, on in flags.items():
             mac._do("flag", name, "on" if on else "off")
+        for key, value in getattr(mod, "DEFAULTS", {}).items():   # verify.sh remembers each one for cleanup
+            mac._do("set-default", key, DEFAULT_TYPES[type(value)], str(value).lower() if type(value) is bool else value)
+            rec.notes.append(f"DEFAULTS: {key} = {value!r}, written before launch")
+        if getattr(mod, "ONBOARDING", False):
+            rec.notes.append("ONBOARDING: the Welcome flow is kept, not skipped")
         mac._do("build", checkout, *(["--automation"] if mac.automation else []),
+                *(["--keep-onboarding"] if getattr(mod, "ONBOARDING", False) else []),
+                "--configuration", getattr(mod, "CONFIGURATION", "CI"),
                 "--language", conditions.get("language", "en"), "--locale", conditions.get("locale", "en_US"))
         doctor = mac._do("doctor")
         running = json.loads(re.search(r"^running_hashes=(.*)$", doctor, re.M).group(1))
@@ -836,6 +942,28 @@ def undo_conditions(mac, rec):
             rec.problems.append(f"{what} not undone (exit {code}): {_line(out[-300:])}")
 
 
+def turn_vpn_off(mac, rec, timeout=30):
+    """A VM run that ends with the VPN on (a VPN proof stopped halfway) turns it off in the popover before cleanup quits
+    the app. Only the app can: with on demand set, the VPN stays connected after `scutil --nc stop`, and every later
+    run in the VM would start with it on."""
+    if "vpn=connect" not in mac._sh("vpn")[1]:
+        return
+    shown = lambda target: mac._sh("ax", "find", target)[1].strip()
+    button, switch, sheet = "NavigationBarViewController.vpnButton", "TunnelControllerView.vpnToggle", "Turn off VPN"
+    pressed = []
+    for target in ([] if shown(switch) else [button]) + ([] if shown(sheet) else [switch]) + [sheet]:
+        code, out = mac._sh("ax", "press", target)
+        pressed.append(f"{target}: {'ok' if not code else _line(out[-200:])}")
+    end = time.time() + timeout
+    while "vpn=connect" in (state := mac._sh("vpn")[1]) and time.time() < end:
+        time.sleep(1)
+    if "vpn=connect" in state:
+        rec.problems.append(f"the VPN was on at the end of the proof, and the popover didn't turn it off ({state}; "
+                            f"{', '.join(pressed)})")
+    else:
+        rec.warnings.append("the VPN was on at the end of the proof: the harness turned it off in the popover")
+
+
 def _record(mac, rec, step):
     """Start or stop the screen recording. A recording that fails is a Problem, never a failed check."""
     code, out = mac._sh("record", step)
@@ -862,7 +990,7 @@ def _finish(mac, rec, evidence):
         code, out = mac._sh("shot", "final") if rec.app_running else (1, "app not running")
         if code:
             rec.problems.append(f"final screenshot not taken: {out[-300:]}")
-        if rec.video is not None and "error" not in rec.video:
+        if rec.video is not None and "error" not in rec.video and "ended" not in rec.video:
             _record(mac, rec, "stop")   # after the final screenshot, so the video ends on the final state
         if rec.hosts is not None and rec.app_running:
             mac._sweep_hosts()
@@ -871,6 +999,8 @@ def _finish(mac, rec, evidence):
         code, out = mac._sh("logs")
         if code:
             rec.problems.append(f"log.txt not written: {out[-300:]}")
+        if rec.app_running and os.path.exists(os.path.join(evidence, "vm")):
+            turn_vpn_off(mac, rec)
     undo_conditions(mac, rec)   # after the final screenshot and recording; before cleanup quits the app and frees the VM
     if mac._fixture:   # before cleanup releases the VM
         rec.problems += mac._fixture.stop()

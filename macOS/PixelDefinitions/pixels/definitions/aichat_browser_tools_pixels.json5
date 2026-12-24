@@ -44,6 +44,27 @@
                 "key": "result_count",
                 "description": "How many items a successful list_open_tabs, search_history, search_downloads or search_bookmarks call returned. Absent for other tools and failed calls",
                 "enum": ["0", "1-5", "6-20", "21_plus"]
+            },
+            {
+                "key": "unavailable_reason",
+                "description": "Why the call was unavailable. Present only when result is unavailable: duckai_tab = the target tab is Duck.ai, non_web_tab = the target tab isn't an http(s) page (Settings, new tab page, a file), excluded_page = a web page page context leaves out (DuckDuckGo homepage, PDF), suspended = the tab had no live web view, page_timeout = the page didn't load or its content wasn't collected in time, script_error = the page-context script failed or its result didn't decode, page_unreadable = the page could not be read for another reason, feature_off = the tool or its feature was off or turned off during the call, no_window = the chat's window was not found, store_unavailable = history, bookmarks or downloads could not be read, open_failed = the new tab could not be opened, find_bar_open = the find bar was open in the tab, own_tab = the call would close the chat's own tab, invalid_output = the tool's result was missing fields or could not be encoded, other = any other reason",
+                "enum": [
+                    "duckai_tab",
+                    "non_web_tab",
+                    "excluded_page",
+                    "suspended",
+                    "page_timeout",
+                    "script_error",
+                    "page_unreadable",
+                    "feature_off",
+                    "no_window",
+                    "store_unavailable",
+                    "open_failed",
+                    "find_bar_open",
+                    "own_tab",
+                    "invalid_output",
+                    "other"
+                ]
             }
         ]
     },

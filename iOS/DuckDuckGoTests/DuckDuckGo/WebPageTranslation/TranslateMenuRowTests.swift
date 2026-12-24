@@ -28,25 +28,33 @@ final class TranslateMenuRowTests: XCTestCase {
 
     func testIdleOffersToTranslateIntoTheTargetLanguage() {
         XCTAssertEqual(TranslateMenuRow.content(for: offer, state: .idle, locale: locale),
-                       TranslateMenuRow.Content(name: "Translate Page (English)", isEnabled: true, showsDot: false))
+                       TranslateMenuRow.Content(name: "Translate Page",
+                                                detail: "English",
+                                                accessibilityLabel: "Translate Page (English)",
+                                                isEnabled: true))
+    }
+
+    func testThePopupMenuKeepsTheLanguageInTheName() {
+        XCTAssertEqual(TranslateMenuRow.content(for: offer, state: .idle, locale: locale, languageInDetail: false),
+                       TranslateMenuRow.Content(name: "Translate Page (English)", isEnabled: true))
     }
 
     func testTheLanguageStartsWithACapital() {
         let spanish = TranslateMenuRow.content(for: TranslationOffer(source: "en", target: "es", pairID: "en-es", downloadBytes: 1),
                                                state: .idle,
                                                locale: Locale(identifier: "es"))
-        XCTAssertTrue(spanish.name.hasSuffix("(Español)"), spanish.name)
+        XCTAssertEqual(spanish.detail, "Español")
     }
 
     func testTranslatingIsDisabled() {
         XCTAssertEqual(TranslateMenuRow.content(for: offer, state: .translating, locale: locale),
-                       TranslateMenuRow.Content(name: "Translating…", isEnabled: false, showsDot: false))
+                       TranslateMenuRow.Content(name: "Translating…", isEnabled: false))
     }
 
     func testATranslatedPageOffersTheOriginal() {
         for state in [PageTranslationSession.State.partiallyTranslated, .fullyTranslated] {
             XCTAssertEqual(TranslateMenuRow.content(for: offer, state: state, locale: locale),
-                           TranslateMenuRow.Content(name: "Show Original Page", isEnabled: true, showsDot: true))
+                           TranslateMenuRow.Content(name: "Show Original Page", isEnabled: true))
         }
     }
 }

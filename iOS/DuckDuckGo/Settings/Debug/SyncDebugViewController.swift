@@ -19,7 +19,9 @@
 
 import UIKit
 import BackgroundTasks
-import Core
+import AppEnvironment
+import BrowserDataMigration
+import BrowserUtilities
 import Persistence
 import Bookmarks
 import DDGSync
@@ -99,14 +101,14 @@ class SyncDebugViewController: UITableViewController {
 
     var syncCancellable: Cancellable?
 
-    init?(coder: NSCoder,
-          sync: DDGSyncing,
-          bookmarksDatabase: CoreDataDatabase) {
+    init(sync: DDGSyncing,
+         bookmarksDatabase: CoreDataDatabase) {
 
         self.sync = sync
         self.bookmarksDatabase = bookmarksDatabase
 
-        super.init(coder: coder)
+        super.init(style: .insetGrouped)
+        title = "Sync"
 
         syncCancellable = sync.isSyncInProgressPublisher.receive(on: DispatchQueue.main).sink { [weak self] progress in
             if progress == false {
@@ -115,8 +117,9 @@ class SyncDebugViewController: UITableViewController {
         }
     }
 
+    @available(*, unavailable)
     required init?(coder: NSCoder) {
-        fatalError("Not implemented")
+        fatalError("init(coder:) has not been implemented")
     }
 
     override func viewDidLoad() {
@@ -134,8 +137,12 @@ class SyncDebugViewController: UITableViewController {
     }
 
     override func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
-        let cell = tableView.dequeueReusableCell(withIdentifier: "Cell", for: indexPath)
+        let cell = tableView.dequeueReusableCell(withIdentifier: "Cell")
+            ?? UITableViewCell(style: .subtitle, reuseIdentifier: "Cell")
+        cell.detailTextLabel?.font = .systemFont(ofSize: 12)
+        cell.detailTextLabel?.textColor = .label
 
+        cell.accessibilityIdentifier = nil
         cell.textLabel?.text = nil
         cell.detailTextLabel?.text = nil
         cell.accessoryType = .none
@@ -155,6 +162,7 @@ class SyncDebugViewController: UITableViewController {
             case .resetFaviconsFetcherOnboardingDialog:
                 cell.textLabel?.text = "Reset Favicons Fetcher onboarding dialog"
             case .some(.getRecoveryCode):
+                cell.accessibilityIdentifier = "Debug.Sync.CopyRecoveryCode"
                 cell.textLabel?.text = "Paste and Copy Recovery Code"
             case .resetSyncAnotherDevicePrompt:
                 cell.textLabel?.text = "Reset Sync Another Device prompt"
@@ -655,6 +663,7 @@ class SyncDebugViewController: UITableViewController {
         let alertController = UIAlertController(title: "Paste and Copy Recovery Code", message: nil, preferredStyle: .alert)
 
         alertController.addTextField { textField in
+            textField.accessibilityIdentifier = "Debug.Sync.RecoveryCode"
             textField.placeholder = "Enter recovery code here"
         }
 
@@ -664,6 +673,7 @@ class SyncDebugViewController: UITableViewController {
                 UIPasteboard.general.string = text
             }
         }
+        copyAction.accessibilityIdentifier = "Debug.Sync.ConfirmCopy"
         alertController.addAction(copyAction)
 
         // Add a "Cancel" action

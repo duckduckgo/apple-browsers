@@ -17,9 +17,12 @@
 //  limitations under the License.
 //
 
+import UIKit
 import Foundation
-import Core
+import AppEnvironment
+import BrowserPrivacy
 import Configuration
+import EmbeddedPrivacyConfiguration
 import BackgroundTasks
 
 public extension NSNotification.Name {
@@ -42,7 +45,10 @@ final class RemoteConfigurationService {
         )
 
         // Runs on every cold launch, including one that goes straight to background, so the override is set before any refresh.
-        let argument = UserDefaults.app.string(forKey: PrivacyConfigurationOverrideArgument.launchArgumentKey)
+        // Feature states set for this launch take the place of a config URL, so the URL's config isn't downloaded.
+        let argument = AppPrivacyConfigurationDataProvider.overridesFeatureStates
+            ? nil
+            : UserDefaults.app.string(forKey: PrivacyConfigurationOverrideArgument.launchArgumentKey)
         handler.handle(argument: argument) {
             try await AppDependencyProvider.shared.configurationManager.fetchPrivacyConfiguration()
         }

@@ -18,7 +18,7 @@
 //
 
 import XCTest
-@testable import Core
+@testable import AppStatistics
 import PixelKit
 
 /// Pins PixelKit's default naming on iOS to what the legacy `Pixel` produced, so a pixel written

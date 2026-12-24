@@ -19,9 +19,7 @@
 import AppKit
 import CommonObjCExtensions
 import DesignResourcesKitIcons
-import FeatureFlags_macOS
 import Foundation
-import PrivacyConfig
 import WebKit
 
 enum PermissionType: Hashable {
@@ -87,13 +85,9 @@ enum PermissionType: Hashable {
 extension PermissionType {
 
     /// Duck.ai's native voice flow overrides microphone decisions at read time, so permission
-    /// editors hide that row while the override is active. The saved decision is kept for rollback.
-    func isUserEditable(forDomain domain: String, nativeVoiceFlowEnabled: Bool) -> Bool {
-        !isBrowserTool && !(self == .microphone && domain == URL.duckAi.host && nativeVoiceFlowEnabled)
-    }
-
-    func isUserEditable(forDomain domain: String, featureFlagger: FeatureFlagger) -> Bool {
-        isUserEditable(forDomain: domain, nativeVoiceFlowEnabled: featureFlagger.isFeatureOn(.aiChatNativeVoicePermissionFlow))
+    /// editors hide that row. The saved decision is left untouched.
+    func isUserEditable(forDomain domain: String) -> Bool {
+        !isBrowserTool && !(self == .microphone && domain == URL.duckAi.host)
     }
 
     static var permissionsUpdatedExternally: [PermissionType] {
@@ -198,8 +192,8 @@ extension PermissionType {
     /// authorization flow) so we can light up the warning UI without changing the prompt flow.
     ///
     /// `.microphone` is *not* included here — duck.ai's mic warning is surfaced via a synthetic
-    /// row built by `PermissionCenterViewModel` and gated behind `aiChatNativeVoicePermissionFlow`,
-    /// so non-duck.ai mic rows keep their previous Permission Center behavior.
+    /// row built by `PermissionCenterViewModel`, so non-duck.ai mic rows keep their previous
+    /// Permission Center behavior.
     var surfacesSystemDisabledWarning: Bool {
         switch self {
         case .geolocation, .notification:

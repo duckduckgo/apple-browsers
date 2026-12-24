@@ -17,24 +17,27 @@
 //  limitations under the License.
 //
 
-import Core
 import BrowserServicesKit
 import WKAbstractions
 import WebKit
+import OfflineGames
 
 struct WebsiteDataFireWorker: FireExecutorWorker {
     private let websiteDataManager: WebsiteDataManaging
     private let dataStore: (any DDGWebsiteDataStore)?
     private let idManager: DataStoreIDManaging
+    private let offlineGamesSavedData: OfflineGamesSavedData
     private let dataClearingWideEventService: DataClearingWideEventService?
     
     init(websiteDataManager: WebsiteDataManaging,
          dataStore: (any DDGWebsiteDataStore)?,
          idManager: DataStoreIDManaging = DataStoreIDManager.shared,
+         offlineGamesSavedData: OfflineGamesSavedData = OfflineGamesSavedData(),
          dataClearingWideEventService: DataClearingWideEventService?) {
         self.websiteDataManager = websiteDataManager
         self.dataStore = dataStore
         self.idManager = idManager
+        self.offlineGamesSavedData = offlineGamesSavedData
         self.dataClearingWideEventService = dataClearingWideEventService
     }
 
@@ -63,6 +66,8 @@ struct WebsiteDataFireWorker: FireExecutorWorker {
         // A running cleanup keeps the old store in use, and WebKit can't remove a store that's in use.
         await websiteDataManager.cancelMemoryCacheCleanup(isFireMode: true)
         idManager.invalidateCurrentFireModeID()
+        // What the games saved lives outside the WebKit store, so removing the store would leave it.
+        idManager.pendingRemovalFireModeIDs.forEach(offlineGamesSavedData.erase(dataStoreIdentifier:))
         return await removeAllPendingFireModeDataStores()
     }
 

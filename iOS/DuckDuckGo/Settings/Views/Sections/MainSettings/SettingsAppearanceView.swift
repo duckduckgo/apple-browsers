@@ -17,7 +17,7 @@
 //  limitations under the License.
 //
 
-import Core
+import AppTelemetry
 import SwiftUI
 import DesignResourcesKit
 import DesignResourcesKitIcons
@@ -94,6 +94,8 @@ struct SettingsAppearanceView: View {
                 addressBarPositionSetting()
 
                 showFullSiteAddressSetting()
+
+                showHomeButtonOnIPadSetting()
 
                 showReloadButtonSetting()
 
@@ -219,6 +221,14 @@ struct SettingsAppearanceView: View {
             SettingsPickerCellView(label: UserText.settingsAddressBarPosition,
                                    options: AddressBarPosition.allCases,
                                    selectedOption: viewModel.addressBarPositionBinding)
+        }
+    }
+
+    @ViewBuilder
+    func showHomeButtonOnIPadSetting() -> some View {
+        if viewModel.isHomeButtonOnIPadSettingAvailable {
+            SettingsCellView(label: UserText.settingsShowHomeButton,
+                             accessory: .toggle(isOn: viewModel.showHomeButtonOnIPadBinding))
         }
     }
 

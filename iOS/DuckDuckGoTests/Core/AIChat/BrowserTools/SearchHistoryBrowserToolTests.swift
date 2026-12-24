@@ -18,7 +18,9 @@
 //
 
 import AIChat
-@testable import Core
+@testable import AppEnvironment
+@testable import AppStatistics
+@testable import BrowserDataMigration
 import FeatureFlags_iOS
 @testable import History
 import XCTest
@@ -170,7 +172,7 @@ final class SearchHistoryBrowserToolTests: XCTestCase {
         scope.revoke()
         let revoked = await tool.execute(arguments: nil, context: context())
         XCTAssertEqual(fire, .failure(.unavailable))
-        XCTAssertEqual(revoked, .failure(.unavailable))
+        XCTAssertEqual(revoked, .failure(.unavailableBecause(.storeUnavailable)))
         XCTAssertEqual(history.reads, 0)
     }
 

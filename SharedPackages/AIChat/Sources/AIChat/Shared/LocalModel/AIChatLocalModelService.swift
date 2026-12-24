@@ -63,6 +63,14 @@ public enum AIChatLocalModelAccessRequest: Equatable, Sendable {
     case connect(AIChatLocalModelInfo)
     /// A model that has to be downloaded first.
     case install(AIChatLocalModelInfo, bytes: Int64)
+
+    /// The engine the prompt offers.
+    public var engineKind: AIChatLocalModelEngineKind {
+        switch self {
+        case .connect: return .appleIntelligence
+        case .install: return .llama
+        }
+    }
 }
 
 /// The engines that can run local summaries.
@@ -305,25 +313,41 @@ public final class AIChatLocalModelService: AIChatLocalModelServing {
         setPageSummariesModel(.duckAI)
     }
 
-    /// The user's own choice. Sends `selected` only when the choice changes, so the prompt and
-    /// Settings count a change once even when both happen.
+    /// The user's own choice of Apple Intelligence or the cloud.
     public func select(_ model: AIChatPageSummariesModel, source: AIChatLocalModelPixel.SelectionSource) {
         guard storage.pageSummariesModel != model else { return }
-        setPageSummariesModel(model)
-        instrumentation?.fire(.selected(model, source: source))
+        reportSelectionChange(source: source) {
+            setPageSummariesModel(model)
+        }
     }
 
-    /// Starts or retries the downloadable model's download.
-    public func installDownloadableModel() {
-        downloadableModel?.installer.install()
+    /// Starts or retries the downloadable model's download, for the user.
+    public func installDownloadableModel(source: AIChatLocalModelPixel.SelectionSource) {
+        reportSelectionChange(source: source) {
+            downloadableModel?.installer.install()
+        }
     }
 
-    /// Stops a download in progress and deletes what was downloaded.
-    public func cancelDownloadableModelInstall() {
-        downloadableModel?.installer.cancel()
+    /// Stops a download in progress and deletes what was downloaded, for the user.
+    public func cancelDownloadableModelInstall(source: AIChatLocalModelPixel.SelectionSource) {
+        reportSelectionChange(source: source) {
+            downloadableModel?.installer.cancel()
+        }
     }
 
-    /// Ends runs, frees the model's memory, then deletes it.
+    /// Uninstall in Settings. Sends `removed` only when the model had finished downloading.
+    public func uninstallDownloadableModel(source: AIChatLocalModelPixel.SelectionSource) {
+        guard let downloadableModel else { return }
+        reportSelectionChange(source: source) {
+            let installedModel = downloadableModel.installer.state.isInstalled ? downloadableModel.installer.spec.info : nil
+            uninstallDownloadableModel()
+            if let installedModel {
+                instrumentation?.fire(.removed(model: installedModel))
+            }
+        }
+    }
+
+    /// Ends runs, frees the model's memory, then deletes it. Sends no pixels, for the debug menu.
     public func uninstallDownloadableModel() {
         guard let downloadableModel else { return }
         if activeEngineKind == .llama {
@@ -340,6 +364,30 @@ public final class AIChatLocalModelService: AIChatLocalModelServing {
         await downloadableModel?.engine.shutDown()
     }
 
+    /// Who writes page summaries. A failed download keeps the choice, so Try Again isn't a second opt-in.
+    private var selection: AIChatLocalModelPixel.Selection {
+        switch activeEngineKind {
+        case .appleIntelligence:
+            return storage.pageSummariesModel == .appleIntelligence ? .local(.appleIntelligence) : .cloud
+        case .llama:
+            switch downloadableModel?.installer.state ?? .notInstalled {
+            case .notInstalled: return .cloud
+            case .downloading, .installed, .failed: return .local(.llama)
+            }
+        }
+    }
+
+    /// Sends `selected` only when the action changes who writes summaries, so the prompt and
+    /// Settings count a change once even when both happen.
+    private func reportSelectionChange(source: AIChatLocalModelPixel.SelectionSource, during action: () -> Void) {
+        let before = selection
+        action()
+        let after = selection
+        if after != before {
+            instrumentation?.fire(.selected(after, source: source))
+        }
+    }
+
     private func setPageSummariesModel(_ model: AIChatPageSummariesModel) {
         // The storage publisher fires during the write and the push reads `storage` again. Writing
         // through the stored property would overlap the two accesses and trap; the copy writes to
@@ -353,6 +401,11 @@ public final class AIChatLocalModelService: AIChatLocalModelServing {
     public func config() -> AIChatLocalModelConfig? {
         refreshAvailability()
         guard let state = currentState else { return nil }
+        // Duck.ai asks for the config as its page loads, so the daily pixel counts the people who
+        // open Duck.ai and what their device can run.
+        instrumentation?.fire(.availability(engine: state == .unsupported ? nil : activeEngineKind,
+                                            systemModel: availability,
+                                            physicalMemory: ProcessInfo.processInfo.physicalMemory))
         return AIChatLocalModelConfig(state: state, tasks: Self.supportedTasks, model: model)
     }
 
@@ -377,10 +430,7 @@ public final class AIChatLocalModelService: AIChatLocalModelServing {
         runQueue.enqueue(request, ownerID: pageID) { [weak self] chunk in
             self?.pushRunChunk(chunk, toPage: pageID)
         }
-        // The pixels only know the cloud and Apple Intelligence, so a downloaded model's run would count as a cloud one.
-        if activeEngineKind == .appleIntelligence {
-            instrumentation?.fire(.runStarted(engine: storage.pageSummariesModel, task: request.task))
-        }
+        instrumentation?.fire(.runStarted(engine: activeEngineKind, model: model, task: request.task))
         return AIChatLocalRunStartReply(model: model)
     }
 
@@ -425,7 +475,7 @@ public final class AIChatLocalModelService: AIChatLocalModelServing {
             guard let downloadableModel else { throw AIChatLocalModelRequestError.unavailable }
             let result = await ask(.install(model, bytes: downloadableModel.installer.spec.bytes))
             guard result == .allowed else { return result }
-            downloadableModel.installer.install()
+            installDownloadableModel(source: .duckAIPromo)
             return .installing
         }
     }
@@ -439,10 +489,9 @@ public final class AIChatLocalModelService: AIChatLocalModelServing {
         reportState()
     }
 
-    /// Not while the downloaded model is the engine: `selected` would say cloud for someone using it.
     private func reportState() {
-        guard let state = currentState, activeEngineKind == .appleIntelligence else { return }
-        instrumentation?.fire(.state(selected: storage.pageSummariesModel, state: state, availability: availability))
+        guard let state = currentState else { return }
+        instrumentation?.fire(.state(selected: selection, state: state, availability: availability))
     }
 
     // MARK: - Pushes

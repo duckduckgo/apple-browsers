@@ -89,7 +89,7 @@ public final class SearchHistoryBrowserTool: BrowserTool {
         }
         if let start, let end, start > end { return .failure(.invalidArguments) }
 
-        guard let visits = historyVisits(context) else { return .failure(.unavailable) }
+        guard let visits = historyVisits(context) else { return .failure(.unavailableBecause(.storeUnavailable)) }
         let results = Self.search(visits: visits, query: query, start: start, end: end, limit: limit)
         return .success(["results": .array(results.map { result in
             [
@@ -187,7 +187,7 @@ public final class SearchHistoryBrowserTool: BrowserTool {
     }()
 
     public func clientToolResult(from value: JSONValue) -> BrowserToolResult {
-        guard let results = value["results"]?.arrayValue else { return .failure(.unavailable) }
+        guard let results = value["results"]?.arrayValue else { return .failure(.unavailableBecause(.invalidOutput)) }
         return .success(["results": .array(results.map { result in
             var fields = result.objectValue ?? [:]
             fields["title"] = BrowserToolOutputLimits.clip(fields["title"], to: BrowserToolOutputLimits.title)

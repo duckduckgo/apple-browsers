@@ -231,6 +231,8 @@ final class WebExtensionBackgroundPagePatcherTests: XCTestCase {
             "719.background.js": "// 719.background.js",
             "chunk.pass-core.main.js": #""use strict";(globalThis.webpackChunkapp=globalThis.webpackChunkapp||[]).push([["pass-core.main"],{1(e){}}]);"#,
             "chunk.zip.js": "/*! For license information please see LICENSES.txt */\n(globalThis.webpackChunkapp=globalThis.webpackChunkapp||[]).push([[\"zip\"],{}]);",
+            // Proton Pass 1.45.0 checks the global with `Array.isArray` instead of `||`.
+            "chunk.pass-ui.js": #""use strict";(Array.isArray(globalThis.webpackChunkapp)?globalThis.webpackChunkapp:globalThis.webpackChunkapp=[]).push([["pass-ui"],{2(e){}}]);"#,
             "vendor.js": "// Built by webpack\n'use strict';\n(self[\"webpackChunk_app\"] = self[\"webpackChunk_app\"] || []).push([[42], {}]);",
             // A worker entry: a webpack runtime, not a chunk.
             "chunk.crypto-worker.js": #"(()=>{"use strict";var e={};(l=globalThis.webpackChunkapp=globalThis.webpackChunkapp||[]).push.bind(l)})();"#,
@@ -244,11 +246,12 @@ final class WebExtensionBackgroundPagePatcherTests: XCTestCase {
         assertScriptSources(["/\(WebExtensionImportScriptsShim.filename)",
                              "/719.background.js",
                              "/chunk.pass-core.main.js",
+                             "/chunk.pass-ui.js",
                              "/chunk.zip.js",
                              "/vendor.js",
                              "/background.js"],
                             appearInOrderIn: backgroundPage)
-        XCTAssertEqual(scriptTagCount(in: backgroundPage), 6, backgroundPage)
+        XCTAssertEqual(scriptTagCount(in: backgroundPage), 7, backgroundPage)
     }
 
     func testWhenANumberedChunkIsAlsoAWebpackChunk_ThenItIsPreloadedOnce() throws {

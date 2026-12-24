@@ -17,7 +17,8 @@
 //  limitations under the License.
 //
 
-import Core
+import AppTelemetry
+import BrowserDataMigration
 import Common
 import FoundationExtensions
 import DDGSync
@@ -84,6 +85,13 @@ struct FireRequest {
         // Note: this case is not currently invoked in production code paths.
         case normalMode
         case all
+
+        var clearsSharedContent: Bool {
+            switch self {
+            case .all, .normalMode, .fireMode: return true
+            case .tab: return false
+            }
+        }
     }
     
     enum Source: String {
@@ -149,7 +157,6 @@ class FireExecutor: FireExecuting {
     private let favicons: FaviconManaging
     private let historyManager: HistoryManaging
     private let fireModeCapability: FireModeCapable
-    private let dataClearingCapability: DataClearingCapable
     private let appSettings: AppSettings
     private let aiChatSyncCleaner: AIChatSyncCleaning
     let pixelsReporter: any DataClearingInstrumentation
@@ -159,6 +166,7 @@ class FireExecutor: FireExecuting {
     private let idManager: DataStoreIDManaging
     private let fireModeStorageController: FireModeNativeStorageController?
     private let clearAppSwitcherSnapshots: @MainActor () async -> Void
+    private let sharedContentClearing: AIChatSharedContentClearing
 
     weak var delegate: FireExecutorDelegate?
     private(set) var burnInProgress = false
@@ -172,6 +180,7 @@ class FireExecutor: FireExecuting {
     @MainActor
     init(tabManager: TabManaging,
          downloadManager: DownloadManaging = AppDependencyProvider.shared.downloadManager,
+         downloadMetadataStore: DownloadMetadataStore? = nil,
          websiteDataManager: WebsiteDataManaging,
          daxDialogsManager: DaxDialogsManaging,
          syncService: DDGSyncing,
@@ -199,8 +208,10 @@ class FireExecutor: FireExecuting {
          backgroundTask: FireBackgroundTasking = FireBackgroundTask(),
          clearAppSwitcherSnapshots: @escaping @MainActor () async -> Void = {
              await AppSwitcherSnapshotCleaner().clearSnapshots()
-         }) {
+         },
+         sharedContentClearing: AIChatSharedContentClearing = AIChatSharedContentClearer()) {
         self.backgroundTask = backgroundTask
+        self.sharedContentClearing = sharedContentClearing
         self.tabManager = tabManager
         self.downloadManager = downloadManager
         self.favicons = favicons
@@ -208,7 +219,6 @@ class FireExecutor: FireExecuting {
         self.idManager = idManager
         self.dataStoreWarmupWorker = dataStoreWarmupWorker
         self.fireModeCapability = FireModeCapability.create()
-        self.dataClearingCapability = DataClearingCapability.create(using: featureFlagger)
         self.historyCleanerProvider = historyCleanerProvider ??
         { dataStore, isFireMode in
             let nativeHandler: DuckAiNativeStorageHandling? = isFireMode
@@ -253,6 +263,7 @@ class FireExecutor: FireExecuting {
                                   dataClearingWideEventService: dataClearingWideEventService),
             HistoryFireWorker(historyManager: historyManager,
                               dataClearingWideEventService: dataClearingWideEventService),
+            DownloadMetadataFireWorker(store: downloadMetadataStore),
             PrivacyStatsFireWorker(privacyStats: privacyStats,
                                    dataClearingWideEventService: dataClearingWideEventService),
             ContextualChatFireWorker(appSettings: appSettings,
@@ -366,6 +377,10 @@ class FireExecutor: FireExecuting {
         }
 
         await runAsWideEventStep(.clearAppSwitcherSnapshots, clearAppSwitcherSnapshots)
+
+        if shouldBurnData || request.options.contains(.aiChats), request.scope.clearsSharedContent {
+            sharedContentClearing.clear(for: request.trigger)
+        }
 
         // Notify delegate that we finished
         await didFinishBurning(fireRequest: request)
@@ -526,11 +541,13 @@ class FireExecutor: FireExecuting {
             dataClearingWideEventService?.start(.clearFaviconCache)
             let faviconResult = favicons.clearCache(.tabs)
             dataClearingWideEventService?.update(.clearFaviconCache, result: faviconResult)
+            favicons.forgetFailedFaviconLoads()
         case .fireMode:
             tabManager.prepareCurrentTabForDataClearing(browsingMode: .fire)
             dataClearingWideEventService?.start(.clearTabs)
             let removeAllResult = tabManager.removeAll(browsingMode: .fire)
             dataClearingWideEventService?.update(.clearTabs, result: removeAllResult)
+            favicons.forgetFailedFaviconLoads()
         case .normalMode:
             tabManager.prepareCurrentTabForDataClearing(browsingMode: .normal)
             dataClearingWideEventService?.start(.clearTabs)
@@ -568,8 +585,7 @@ class FireExecutor: FireExecuting {
             return .navigateToHomepage
         }
 
-        let mustOpenNewChat = dataClearingCapability.isFireButtonRefinementsEnabled && viewModel.tab.isAITab
-        return mustOpenNewChat ? .openNewChat : .navigateToHomepage
+        return viewModel.tab.isAITab ? .openNewChat : .navigateToHomepage
     }
 
     // MARK: - Clear Data Helpers

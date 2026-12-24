@@ -18,15 +18,20 @@
 //
 
 import AIChat
+import BrowserPrivacy
 import BrowserServicesKit
 import Configuration
 import DDGSync
+import EmbeddedPrivacyConfiguration
 import Foundation
 import Testing
 import LaunchProfile
 @_spi(Testing) import Persistence
 import PrivacyConfig
-@testable import Core
+@testable import AppEnvironment
+@testable import AppStatistics
+@testable import BrowserUtilities
+import InstallStatistics
 @testable import DuckDuckGo
 @testable import FeatureFlags_iOS
 
@@ -42,6 +47,7 @@ final class IOSLaunchSettingsTests {
                                                        fireStore: InMemoryThrowingKeyValueStore(),
                                                        legacyStore: UserDefaults(suiteName: suiteName)!)
     private let appSettings = AppSettingsMock()
+    private let domainsProtectionStore = DomainsProtectionUserDefaultsStore(suiteName: suiteName)
     private let keyValueStore = InMemoryThrowingKeyValueStore()
     private let defaults = UserDefaults(suiteName: suiteName)!
     private let appConfigurationDefaults = UserDefaults(suiteName: appConfigurationSuiteName)!
@@ -65,7 +71,8 @@ final class IOSLaunchSettingsTests {
             appConfigurationDefaults: appConfigurationDefaults,
             aiChatDebugSettings: AIChatDebugSettings(userDefault: defaults),
             statistics: StatisticsUserDefaults(groupName: Self.suiteName),
-            appKeyValueStore: { InMemoryThrowingKeyValueStore() }
+            appKeyValueStore: { InMemoryThrowingKeyValueStore() },
+            domainsProtectionStore: domainsProtectionStore
         ))
         return settings.apply(try LaunchProfile(json: Data(json.utf8)))
     }
@@ -138,6 +145,36 @@ final class IOSLaunchSettingsTests {
         #expect(!invalid.isSuccess)
         #expect(valid.isSuccess)
         #expect(launchArguments == ["privacyConfigURL": "http://localhost:8080/ios-config.json"])
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test(.timeLimit(.minutes(1)))
+    func protectedDomainsRemovesOnlyTheRequestedExceptions() throws {
+        domainsProtectionStore.disableProtection(forDomain: "fixture.test")
+        domainsProtectionStore.disableProtection(forDomain: "unrelated.test")
+
+        let outcome = try apply(#"{"debug.trackingProtection.protectedDomains": ["fixture.test"]}"#)
+
+        #expect(outcome.isSuccess)
+        #expect(domainsProtectionStore.unprotectedDomains == ["unrelated.test"])
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test(.timeLimit(.minutes(1)))
+    func privacyConfigFeaturesBecomeALaunchArgumentThatChangesTheBundledConfig() throws {
+        let unknownFeature = try apply(#"{"internalUser": true, "privacyConfig": {"features": {"notAFeature": "disabled"}}}"#)
+        let unknownState = try apply(#"{"internalUser": true, "privacyConfig": {"features": {"toggleReports": "enabeld"}}}"#)
+        #expect(!unknownFeature.isSuccess)
+        #expect(!unknownState.isSuccess)
+        #expect(launchArguments.isEmpty)
+
+        let valid = try apply(#"{"internalUser": true, "privacyConfig": {"features": {"toggleReports": "disabled"}}}"#)
+        #expect(valid.isSuccess)
+
+        let json = try #require(launchArguments[AppPrivacyConfigurationDataProvider.featureStatesLaunchArgument])
+        let states = try JSONDecoder().decode([String: String].self, from: Data(json.utf8))
+        let config = try PrivacyConfigurationData(data: AppPrivacyConfigurationDataProvider.bundledConfig(applying: states))
+        #expect(config.features[PrivacyFeature.toggleReports.rawValue]?.state == "disabled")
     }
 
     @available(iOS 16, macOS 13, *)
@@ -240,6 +277,33 @@ final class IOSLaunchSettingsTests {
 
     @available(iOS 16, macOS 13, *)
     @Test(.timeLimit(.minutes(1)))
+    func showHomeButtonOnIPadCanBeTurnedOn() throws {
+        let outcome = try apply(#"{"settings.showHomeButtonOnIPad": true}"#)
+
+        #expect(outcome.isSuccess)
+        #expect(appSettings.showHomeButtonOnIPad)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test(.timeLimit(.minutes(1)))
+    func keyboardOnNewTabUpdatesKeyboardSettings() throws {
+        let outcome = try apply(#"{"settings.keyboard.onNewTab": false}"#)
+
+        #expect(outcome.isSuccess)
+        #expect(!KeyboardSettings(defaults: defaults).onNewTab)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test(.timeLimit(.minutes(1)))
+    func disableAnimationsIsALaunchArgumentForOneLaunch() throws {
+        let outcome = try apply(#"{"debug.disableAnimations": true}"#)
+
+        #expect(outcome.isSuccess)
+        #expect(launchArguments == [LaunchOptionsHandler.disableAnimations: "true"])
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test(.timeLimit(.minutes(1)))
     func duckAISettingsAreReadBackByAIChatSettings() throws {
         let outcome = try apply(#"""
         {"duckAI": {"enabled": true, "addressBar": false, "searchInput": true, "tabSwitcher": false, "defaultOmnibarMode": "duckAI",
@@ -276,10 +340,21 @@ final class IOSLaunchSettingsTests {
 
     @available(iOS 16, macOS 13, *)
     @Test(.timeLimit(.minutes(1)))
+    func canResetToolbarRevealTipFromLaunchProfile() throws {
+        #expect(!ToolbarRevealTipPresenter.isResetRequested(in: defaults))
+
+        let outcome = try apply(#"{"debug.resetToolbarRevealTip": true}"#)
+
+        #expect(outcome.isSuccess)
+        #expect(ToolbarRevealTipPresenter.isResetRequested(in: defaults))
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test(.timeLimit(.minutes(1)))
     func debugMenuOptionsAreReadBackByTheApp() throws {
         let outcome = try apply(#"""
         {"internalUser": true,
-         "debug": {"onboarding": {"userType": "returningUser", "flowType": "duckAI"},
+         "debug": {"onboarding": {"userType": "returningUser", "flowType": "duckAI", "forceRestorePromptEligible": true},
                    "duckAI": {"customURL": "http://localhost:8080/chat"},
                    "idleReturnThresholdSeconds": 5,
                    "syncEnvironment": "Development",
@@ -290,6 +365,7 @@ final class IOSLaunchSettingsTests {
         #expect(outcome.isSuccess)
         #expect(appSettings.onboardingUserType == .returningUser)
         #expect(appSettings.onboardingFlowType == .duckAI)
+        #expect(appSettings.onboardingForceRestorePromptEligible)
         #expect(AIChatDebugSettings(userDefault: defaults).customURL == "http://localhost:8080/chat")
         let idleReturnOverrides: some KeyedStoring<IdleReturnDebugOverridesKeys> = defaults.keyedStoring()
         #expect(idleReturnOverrides.thresholdSecondsOverride == 5)

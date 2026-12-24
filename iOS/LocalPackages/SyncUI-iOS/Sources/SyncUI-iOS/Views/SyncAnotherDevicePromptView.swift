@@ -34,12 +34,12 @@ struct SyncAnotherDevicePromptView: View {
                         .aspectRatio(contentMode: .fit)
                         .frame(width: 128, height: 96)
 
-                    Text(model.isImprovedPairingFlowEnabled ? UserText.simplifiedSyncAnotherDeviceImprovedTitle : UserText.simplifiedSyncAnotherDeviceTitle)
+                    Text(UserText.simplifiedSyncAnotherDeviceImprovedTitle)
                         .daxTitle1()
                         .multilineTextAlignment(.center)
                         .padding(.vertical, 24)
 
-                    Text(model.isImprovedPairingFlowEnabled ? UserText.simplifiedSyncAnotherDeviceImprovedBody : UserText.simplifiedSyncAnotherDeviceBody)
+                    Text(UserText.simplifiedSyncAnotherDeviceImprovedBody)
                         .daxBodyRegular()
                         .multilineTextAlignment(.center)
                         .fixedSize(horizontal: false, vertical: true)
@@ -59,6 +59,7 @@ struct SyncAnotherDevicePromptView: View {
                         }
                     }
                     .buttonStyle(PrimaryButtonStyle())
+                    .accessibilityIdentifier("Sync.Account.ConnectAnotherDevice")
                     .disabled(model.isAnotherDevicePromptInteractionDisabled)
 
                     Button {
@@ -72,6 +73,7 @@ struct SyncAnotherDevicePromptView: View {
                         }
                     }
                     .buttonStyle(SecondaryFillButtonStyle())
+                    .accessibilityIdentifier("Sync.Account.ThisDeviceOnly")
                     .disabled(model.isAnotherDevicePromptInteractionDisabled)
                 }
                 .padding(.bottom, 20)
@@ -102,12 +104,11 @@ struct SyncAnotherDevicePromptView: View {
 #if DEBUG
 
 private extension SyncSettingsViewModel {
-    static func previewModel(isConnecting: Bool = false, isImprovedPairingFlowEnabled: Bool = false) -> SyncSettingsViewModel {
+    static func previewModel(isConnecting: Bool = false) -> SyncSettingsViewModel {
         let model = SyncSettingsViewModel(
             isOnDevEnvironment: { false },
             switchToProdEnvironment: {},
-            autoRestoreProvider: SyncAutoRestorePreviewProvider.disabled,
-            isImprovedPairingFlowEnabled: isImprovedPairingFlowEnabled
+            autoRestoreProvider: SyncAutoRestorePreviewProvider.disabled
         )
         model.isSyncEnabled = true
         model.devices = [.init(id: "1", name: "Dave’s iPhone", type: "phone", isThisDevice: true)]
@@ -118,10 +119,6 @@ private extension SyncSettingsViewModel {
 
 #Preview("Default") {
     SyncAnotherDevicePromptView(model: .previewModel())
-}
-
-#Preview("Improved Pairing Flow") {
-    SyncAnotherDevicePromptView(model: .previewModel(isImprovedPairingFlowEnabled: true))
 }
 
 #Preview("Connecting") {

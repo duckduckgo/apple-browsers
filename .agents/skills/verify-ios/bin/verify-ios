@@ -9,12 +9,12 @@ import argparse, contextlib, json, os, shutil, sys, time
 
 sys.dont_write_bytecode = True   # keep __pycache__ out of the repo's skill directory
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "lib"))
-from verify_ios import env, harness, reap  # noqa: E402
+from verify_ios import env, harness, reap, usage  # noqa: E402
 from verify_ios.device import Device, fixture, info  # noqa: E402
 from verify_ios.env import Busy, Failed, RuntimeUnavailable, Unsupported  # noqa: E402
 
 # Commands that drive or change one device: they hold its lock, so they're refused (exit 75) while a proof runs.
-DRIVING = {"setup", "launch", "reset", "terminate", "cleanup", "tap", "long-press", "type", "clear", "key", "swipe",
+DRIVING = {"setup", "launch", "reset", "terminate", "home", "activate", "open-link", "cleanup", "tap", "long-press", "type", "clear", "key", "swipe",
            "scroll-to", "alert", "web"}
 # Commands that change shared build products hold every target lock.
 LOCK_ALL = {"build"}
@@ -57,6 +57,10 @@ def build_parser():
     a.add_argument("--fresh", action="store_true", help="uninstall first (clears app data)")
     for c in ("doctor", "reset", "terminate"):
         sp.add_parser(c)
+    sp.add_parser("home", help="press Home: the app goes to the background")
+    sp.add_parser("activate", help="bring the app back from the background without relaunching it")
+    a = sp.add_parser("open-link", help="open a URL from outside the app, as a tapped link does (simctl openurl)")
+    a.add_argument("url")
     a = sp.add_parser("cleanup", help="stop what this worktree started, by recorded process identity")
     a.add_argument("--all", action="store_true", help="all targets and the fixture server")
     a.add_argument("--fixture", action="store_true", help="also stop the fixture server")
@@ -78,6 +82,7 @@ def build_parser():
     a.add_argument("--timeout", type=float, default=5)
     a = sp.add_parser("tap")
     a.add_argument("locator")
+    a.add_argument("--at", help="x,y inside the element, each 0-1 from its top left (default: its centre)")
     a = sp.add_parser("long-press")
     a.add_argument("locator")
     a.add_argument("--ms", type=int, default=800)
@@ -105,6 +110,8 @@ def build_parser():
     a.add_argument("what", choices=["screenshot", "logs"])
     a.add_argument("--name")
     a.add_argument("--since")
+    a = sp.add_parser("telemetry", help="show the anonymous usage pixels sent (and queued), or turn them off/on")
+    a.add_argument("sub", nargs="?", default="show", choices=["show", "off", "on"])
     return p
 
 
@@ -119,6 +126,9 @@ def device_selection(value):
 def dispatch(args):
     if args.cmd == "info":
         return info()
+    if args.cmd == "telemetry":
+        t = usage.tel()   # the shared package in .agents/apple-verify-trace (usage.py)
+        return t.show() if args.sub == "show" else t.set_enabled(args.sub == "on")
     if args.cmd == "selftest":
         from verify_ios import selftest
         evidence_dir = harness.evidence_root(evidence_dir=args.evidence_dir) if args.evidence_dir else None
@@ -185,8 +195,10 @@ def run_command(args):
         return d.build(app=not args.runner_only, runner=not args.app_only)
     if c == "launch":
         return d.launch(fresh=args.fresh)
-    if c in ("doctor", "reset", "terminate"):
+    if c in ("doctor", "reset", "terminate", "home", "activate"):
         return getattr(d, c)()
+    if c == "open-link":
+        return d.open_link(args.url)
     if c == "cleanup":
         out = dict(removed=[], evidenceKept=env.EVIDENCE)
         for dev in devices:
@@ -207,7 +219,7 @@ def run_command(args):
     if c == "wait":
         return d.wait(args.locator, args.state, args.timeout)
     if c == "tap":
-        return d.tap(args.locator)
+        return d.tap(args.locator, [float(v) for v in args.at.split(",")] if args.at else None)
     if c == "long-press":
         return d.long_press(args.locator, args.ms)
     if c == "type":
@@ -263,6 +275,9 @@ def main():
         reaped = [dict(problems=[f"reaping failed: {type(e).__name__}: {e}"])]
     if reaped:
         print(f"verify-ios: reaped {json.dumps(reaped)}", file=sys.stderr)
+    usage.REAPED = sum(1 for r in reaped if r.get("deleted")) if reaped else 0
+    usage.start(args.cmd)   # closes and sends flows idle > 2 h; never raises
+    pre = usage.before(args)
     try:
         out = dispatch(args) or {}
         out["ok"] = True
@@ -281,6 +296,7 @@ def main():
     if reaped:
         out["reaped"] = reaped
     out["ms"] = int((time.time() - t0) * 1000)
+    usage.finished(args, code, out, time.time() - t0, pre)   # usage pixels; never raises
     if args.evidence:
         os.makedirs(args.evidence, exist_ok=True)
         with open(os.path.join(args.evidence, "transcript.jsonl"), "a") as f:

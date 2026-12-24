@@ -167,7 +167,7 @@ class BarsAnimator {
         transitionProgress = ratio
         // Always a target, never a decision: the speed limit tracks an unhurried drag exactly and
         // paces out anything faster.
-        delegate?.setBarsVisibility(1.0 - ratio, animated: true, animationDuration: nil)
+        delegate?.setBarsVisibility(1.0 - ratio, animated: true, animationDuration: nil, hideTrigger: ratio == 1 ? .scroll : nil)
     }
 
     private func revealedAndScrolling(in scrollView: UIScrollView) {
@@ -333,7 +333,7 @@ class BarsAnimator {
             } else {
                 let isAboveExtendedBottomBounceArea = scrollView.contentOffset.y < scrollView.contentOffsetYAtBottom - bottomBounceMargin
                 if barsState == .transitioning || isAboveExtendedBottomBounceArea {
-                    hideBars(animated: true)
+                    hideBars(animated: true, trigger: .scroll)
                 }
             }
             return
@@ -345,7 +345,7 @@ class BarsAnimator {
 
         case .transitioning:
             if transitionProgress > 0.5 {
-                hideBars(animated: true)
+                hideBars(animated: true, trigger: .scroll)
             } else {
                 revealBars(animated: true)
             }
@@ -359,13 +359,13 @@ class BarsAnimator {
         delegate?.setBarsVisibility(1, animated: animated, animationDuration: animationDuration)
     }
 
-    func hideBars(animated: Bool, animationDuration: CGFloat? = nil) {
+    func hideBars(animated: Bool, animationDuration: CGFloat? = nil, trigger: BrowserChromeHideTrigger? = nil) {
         guard barsState != .hidden else { return }
 
         barsState = .hidden
         transitionProgress = 1.0
 
-        delegate?.setBarsVisibility(0, animated: animated, animationDuration: animationDuration)
+        delegate?.setBarsVisibility(0, animated: animated, animationDuration: animationDuration, hideTrigger: trigger)
     }
 
 }

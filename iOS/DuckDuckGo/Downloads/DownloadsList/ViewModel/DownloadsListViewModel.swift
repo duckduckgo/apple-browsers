@@ -21,7 +21,7 @@ import SwiftUI
 import Combine
 import Common
 import FoundationExtensions
-import Core
+import AppTelemetry
 import os.log
 import PixelKit
 

@@ -19,7 +19,8 @@
 
 import AIChat
 import BrowserServicesKitTestsUtils
-import Core
+import AppStatistics
+import AppTelemetry
 import Persistence
 @_spi(Testing) import PixelKit
 import UIKit
@@ -93,6 +94,31 @@ final class UTIPixelReporterTests: XCTestCase {
             XCTAssertEqual(call?.frequency, .dailyAndCount)
         }
         XCTAssertEqual(pixelKitMock.actualFireCalls.count, 2)
+    }
+
+    func testWhenAPageContextErrorIsShownThenItIsReportedWithTheDesktopValues() {
+        let expected: [(PageContextAttachFailure, Int, UnifiedToggleInputPixelSurface, [String: String])] = [
+            (.unreadable(.timeout), 1, .contextualChat,
+             ["surface": "contextual_chat", "error": "cant_read_page", "reason": "timeout", "tab_count": "one"]),
+            (.unreadable(.scriptError), 3, .addressBar,
+             ["surface": "address_bar", "error": "cant_read_page", "reason": "deserialize_failed", "tab_count": "some"]),
+            (.tooLarge, 4, .duckAI,
+             ["surface": "duck_ai", "error": "file_too_large", "reason": "document_too_large", "tab_count": "many"])
+        ]
+        for (failure, tabCount, surface, parameters) in expected {
+            makeReporter { self.context(surface: surface) }.reportPageContextErrorShown(failure, tabCount: tabCount)
+            let call = pixelKitMock.actualFireCalls.last
+            XCTAssertEqual(call?.pixel.name, "aichat_unified_input_page_context_error_shown")
+            XCTAssertEqual(call?.pixel.parameters, parameters, "\(failure)")
+            XCTAssertEqual(call?.frequency, .dailyAndCount)
+        }
+    }
+
+    func testWhenAUserReadOutcomeIsMappedThenOnlyTheSizeCeilingIsTooLarge() {
+        XCTAssertEqual(PageContextAttachFailure(.prevented(PageContextExtractionOutcome.documentTooLargeCategory)), .tooLarge)
+        XCTAssertEqual(PageContextAttachFailure(.failure(.emptyContent)), .unreadable(.emptyContent))
+        XCTAssertEqual(PageContextAttachFailure(.prevented(PageContextExtractionOutcome.internalPageCategory)), .unreadable(.deserializeFailed))
+        XCTAssertEqual(PageContextAttachFailure(nil), .unreadable(.deserializeFailed))
     }
 
     func testWhenTabsAreSentThenCountUsesPrivacyBuckets() {

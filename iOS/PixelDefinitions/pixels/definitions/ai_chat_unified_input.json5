@@ -128,6 +128,13 @@
             }
         ]
     },
+    "m_aichat_ntp_input_chats_button_tapped": {
+        "description": "Fires when the user taps the chats button in the top bar of the focused browser input, shown on a portrait iPhone while Duck.ai is selected in the focused input, with the address bar at the top or bottom, on the New Tab Page or a page (unifiedToggleInputDuckAIAtBottomForTopBar). Opens the Duck.ai chats, as the Duck.ai chat header's chats button does; that button fires m_aichat_omnibar_sidebar_button_tapped instead. Same name as on Android.",
+        "owners": ["jaceklyp"],
+        "triggers": ["user_interaction"],
+        "suffixes": ["daily_count", "platform", "form_factor"],
+        "parameters": ["appVersion"]
+    },
     "m_aichat_unified_input_attach_menu_shown": {
         "description": "Fires when the user opens the attach (+) menu in the Unified Toggle Input or the iPad address bar. Not fired when the attach button is disabled or has no menu.",
         "owners": ["aataraxiaa"],
@@ -153,7 +160,7 @@
         ]
     },
     "m_aichat_unified_input_image_attached": {
-        "description": "Fires when the user attaches an image (camera, photo library, or paste) in the Unified Toggle Input.",
+        "description": "Fires when the user attaches an image (camera, photo library, paste, or the system share sheet) in the Unified Toggle Input.",
         "owners": ["pikorddg", "aataraxiaa"],
         "triggers": ["user_interaction"],
         "suffixes": ["daily_count", "platform", "form_factor"],
@@ -163,9 +170,9 @@
             "simplified_prompt_box",
             {
                 "key": "source",
-                "description": "Source of the attached image.",
+                "description": "Source of the attached image. share_sheet: an image shared to Duck.ai from the system share sheet.",
                 "type": "string",
-                "enum": ["camera", "photo_library", "paste"]
+                "enum": ["camera", "photo_library", "paste", "share_sheet"]
             }
         ]
     },
@@ -227,7 +234,7 @@
         ]
     },
     "m_aichat_unified_input_file_attached": {
-        "description": "Fires when the user attaches a file (file picker or paste) in the Unified Toggle Input (post-validation).",
+        "description": "Fires when the user attaches a file (file picker, paste or the share sheet) in the Unified Toggle Input (post-validation).",
         "owners": ["pikorddg", "aataraxiaa"],
         "triggers": ["user_interaction"],
         "suffixes": ["daily_count", "platform", "form_factor"],
@@ -237,9 +244,9 @@
             "simplified_prompt_box",
             {
                 "key": "source",
-                "description": "Source of the attached file.",
+                "description": "Source of the attached file. share_sheet: a PDF shared to Duck.ai from the system share sheet.",
                 "type": "string",
-                "enum": ["file_picker", "paste"]
+                "enum": ["file_picker", "paste", "share_sheet"]
             },
             {
                 "key": "entry_point",
@@ -272,9 +279,9 @@
             },
             {
                 "key": "source",
-                "description": "Source of the rejected file.",
+                "description": "Source of the rejected file. share_sheet: a PDF shared to Duck.ai from the system share sheet.",
                 "type": "string",
-                "enum": ["file_picker", "paste"]
+                "enum": ["file_picker", "paste", "share_sheet"]
             },
             {
                 "key": "entry_point",
@@ -314,35 +321,35 @@
     "aichat_edit_prompt_opened": {
         "description": "Fires when the frontend requests to edit a previously sent message and the Unified Toggle Input enters edit mode.",
         "owners": ["SabrinaTardio"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["platform", "form_factor"],
         "parameters": ["appVersion", "unified_input_surface"]
     },
     "aichat_edit_prompt_submitted": {
         "description": "Fires when the user submits an edited message from the Unified Toggle Input.",
         "owners": ["SabrinaTardio"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["platform", "form_factor"],
         "parameters": ["appVersion", "unified_input_surface"]
     },
     "aichat_edit_prompt_cancelled": {
         "description": "Fires when the user leaves edit mode in the Unified Toggle Input without submitting (cancel button or sheet dismissal).",
         "owners": ["SabrinaTardio"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["platform", "form_factor"],
         "parameters": ["appVersion", "unified_input_surface"]
     },
     "aichat_edit_prompt_image_removed": {
         "description": "Fires when the user removes an image attachment while editing a previously sent message in the Unified Toggle Input. Fired in addition to the generic image removed pixel.",
         "owners": ["SabrinaTardio"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["daily_count", "platform", "form_factor"],
         "parameters": ["appVersion", "unified_input_surface"]
     },
     "aichat_edit_prompt_file_removed": {
         "description": "Fires when the user removes a file attachment while editing a previously sent message in the Unified Toggle Input. Fired in addition to the generic file removed pixel.",
         "owners": ["SabrinaTardio"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["daily_count", "platform", "form_factor"],
         "parameters": ["appVersion", "unified_input_surface"]
     },
@@ -521,6 +528,10 @@
                     "tab_switcher",
                     "tabs_bar_button",
                     "new_tab_long_press_menu",
+                    "image_long_press",
+                    "link_long_press",
+                    "tab_switcher_long_press",
+                    "tab_switcher_select_mode",
                     "chat_history_new_chat",
                     "chat_history_open_chat",
                     "chat_history_view_all",
@@ -537,6 +548,7 @@
                     "widget_favorite",
                     "widget_lock_screen",
                     "widget_control_center",
+                    "widget_recent_chats",
                     "address_bar_custom_button",
                     "toolbar_custom_button",
                     "onboarding_completion_promo",
@@ -550,6 +562,7 @@
                     "tab_switcher_existing_chat",
                     "tabs_bar_existing_chat",
                     "return_to_chat_card",
+                    "share_sheet",
                     "ddg_homepage"
                 ]
             },
@@ -608,7 +621,7 @@
     "m_aichat_unified_input_query_submitted": {
         "description": "Fires on every Search submission in the unified toggle input and the iPad address bar (typed, a suggestion tapped or picked with the keyboard, an address typed in Duck.ai mode, or the Search DuckDuckGo row in Duck.ai mode). On iPad query_type follows what the address bar loads — the Search-side denominator for m_aichat_unified_input_prompt_submitted. Filter on default_mode being present for any Search-vs-Duck.ai ratio.",
         "owners": ["Bunn"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["daily_count", "platform", "form_factor"],
         "parameters": [
             "appVersion",
@@ -676,7 +689,7 @@
     "aichat_unified_input_create_image_model_switched": {
         "description": "Fires when picking Create Image automatically moves the user onto an image-capable model, because the selected model cannot generate images.",
         "owners": ["pikorddg", "Bunn"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["daily_count", "platform", "form_factor"],
         "parameters": [
             "appVersion",
@@ -700,21 +713,21 @@
                 "key": "entry_point",
                 "description": "Where the user turned Create Image on.",
                 "type": "string",
-                "enum": ["tools_menu", "chat_header_new_image", "new_chat_hint", "sidebar_new_image"]
+                "enum": ["tools_menu", "chat_header_new_image", "new_chat_hint", "sidebar_new_image", "contextual_suggestion"]
             }
         ]
     },
     "aichat_unified_input_create_image_model_switch_notice_dismissed": {
         "description": "Fires when the user closes the footer notice that explains an automatic Create Image model switch.",
         "owners": ["pikorddg", "Bunn"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["daily_count", "platform", "form_factor"],
         "parameters": ["appVersion"]
     },
     "aichat_unified_input_create_image_unavailable": {
         "description": "Fires when Create Image is asked for on a model that cannot generate images and the model list offers nothing to move to.",
         "owners": ["pikorddg", "Bunn"],
-        "triggers": ["other"],
+        "triggers": ["exception"],
         "suffixes": ["daily", "platform", "form_factor"],
         "parameters": ["appVersion"]
     },

@@ -468,6 +468,8 @@ final class TabViewModel: NSObject {
             .duckPlayerTrustedIndicator
         case .url(let url, _, _) where url.isEmailProtection:
             .emailProtectionTrustedIndicator
+        case .url(let url, _, _) where url.isOfflineGames:
+            .offlineGamesTrustedIndicator
         case .aiChat:
             .aiChatTrustedIndicator
         case .webExtensionUrl(let url):
@@ -772,6 +774,8 @@ private extension NSAttributedString {
                                                                                   title: UserText.emailProtectionPreferences)
     static let releaseNotesTrustedIndicator = trustedIndicatorAttributedString(with: NSImage(resource: .releaseNotesIndicator),
                                                                                title: UserText.releaseNotesTitle)
+    static let offlineGamesTrustedIndicator = trustedIndicatorAttributedString(segments: [(NSImage(resource: .homeFavicon), UserText.duckDuckGo),
+                                                                                         (NSImage(resource: .homeFavicon), UserText.offlineGamesTitle)])
     static let aiChatTrustedIndicator = singlePartTrustedIndicatorAttributedString(with: DesignSystemImages.Color.Size16.duckAI,
                                                                                    title: UserText.aiChatAddressBarTrustedIndicator)
 

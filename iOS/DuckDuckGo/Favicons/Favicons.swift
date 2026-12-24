@@ -22,10 +22,12 @@ import Common
 import FoundationExtensions
 import Kingfisher
 import UIKit
-import LinkPresentation
 import WidgetKit
 import os.log
-import Core
+import AppEnvironment
+import AppStatistics
+import BrowserData
+import BrowserPrivacy
 import FaviconCache
 
 protocol FaviconManaging: FaviconProviding, FavoritesFaviconCaching, FaviconStoring {
@@ -37,6 +39,7 @@ protocol FaviconManaging: FaviconProviding, FavoritesFaviconCaching, FaviconStor
     func removeTabFavicon(forCacheKey key: String)
     @discardableResult
     func removeTabFavicons(forDomains domains: [String]) -> Result<Void, Error>
+    func forgetFailedFaviconLoads()
     func loadFavicon(forDomain domain: String?,
                      fromURL url: URL?,
                      intoCache targetCacheType: FaviconsCacheType,
@@ -85,17 +88,14 @@ public class Favicons: FaviconManaging {
     }
 
     let sourcesProvider: FaviconSourcesProvider
-    let downloader: NotFoundCachingDownloader
     let fireproofing: Fireproofing
-
-    let userAgentManager: UserAgentManaging = DefaultUserAgentManager.shared
+    let networkLoader: FaviconNetworkLoader
 
     init(sourcesProvider: FaviconSourcesProvider = DefaultFaviconSourcesProvider(),
-         downloader: NotFoundCachingDownloader = NotFoundCachingDownloader(),
          fireproofing: Fireproofing = UserDefaultsFireproofing()) {
         self.sourcesProvider = sourcesProvider
-        self.downloader = downloader
         self.fireproofing = fireproofing
+        self.networkLoader = FaviconNetworkLoader(sourcesProvider: sourcesProvider)
 
         // Prevents the caches being cleaned up
         NotificationCenter.default.removeObserver(Constants.fireproofCache)
@@ -162,6 +162,10 @@ public class Favicons: FaviconManaging {
         return .success(())
     }
 
+    public func forgetFailedFaviconLoads() {
+        networkLoader.forgetAllFailures()
+    }
+
     private func removeFavicon(forDomain domain: String, fromCache cacheType: FaviconsCacheType) {
         let key = defaultResource(forDomain: domain)?.cacheKey ?? domain
         Constants.caches[cacheType]?.removeImage(forKey: key, fromDisk: true)
@@ -190,6 +194,7 @@ public class Favicons: FaviconManaging {
     
     public func removeTabFavicons(forDomains domains: [String]) -> Result<Void, Error> {
         domains.forEach { removeTabFavicon(forDomain: $0) }
+        networkLoader.forgetFailures(forDomains: domains)
         return .success(())
     }
 
@@ -263,7 +268,7 @@ public class Favicons: FaviconManaging {
             if let image = image {
                 complete(withImage: image)
             } else {
-                self.loadImageFromNetwork(url, domain, complete)
+                self.networkLoader.loadImage(forDomain: domain, preferredURL: url, completion: complete)
             }
 
         }
@@ -272,109 +277,6 @@ public class Favicons: FaviconManaging {
 
     private func scaleDownIfNeeded(image: UIImage, toFit size: CGSize) -> UIImage {
         isValidImage(image, forMaxSize: size) ? image : resizedImage(image, toSize: size)
-    }
-
-    private func loadImageFromNetwork(_ imageUrl: URL?,
-                                      _ domain: String,
-                                      _ completion: @escaping (UIImage?) -> Void) {
-
-      guard downloader.shouldDownload(forDomain: domain) else {
-            completion(nil)
-            return
-        }
-
-        let bestSources = [
-            imageUrl,
-            sourcesProvider.mainSource(forDomain: domain)
-        ].compactMap { $0 }
-
-        let additionalSources = sourcesProvider.additionalSources(forDomain: domain)
-
-        // Try LinkPresentation first, before falling back to standard favicon fetching logic.
-        retrieveLinkPresentationImage(from: domain) {
-            guard let image = $0, image.size.width >= Constants.targetImageSizePoints else {
-                self.retrieveBestImage(bestSources: bestSources, additionalSources: additionalSources, completion: completion)
-                return
-            }
-
-            completion(image)
-        }
-    }
-
-    private func retrieveBestImage(bestSources: [URL], additionalSources: [URL], completion: @escaping (UIImage?) -> Void) {
-        retrieveBestImage(from: bestSources) {
-
-            // Fallback to favicons
-            guard let image = $0 else {
-                self.retrieveBestImage(from: additionalSources) {
-                    completion($0)
-                }
-                return
-            }
-
-            completion(image)
-        }
-    }
-
-    private func retrieveLinkPresentationImage(from domain: String, completion: @escaping (UIImage?) -> Void) {
-        guard let url = URL(string: "https://\(domain)") else {
-            completion(nil)
-            return
-        }
-
-        /// DuckDuckGo Privacy Browser uses built-in functionality from iOS to fetch the highest quality favicons for your bookmarks and favorites.
-        /// This functionality uses a user agent that is different from other network requests made by the app in order to find the best favicon available.
-        let metadataFetcher = LPMetadataProvider()
-        let completion: (LPLinkMetadata?, Error?) -> Void = { metadata, metadataError in
-            guard let iconProvider = metadata?.iconProvider, metadataError == nil else {
-                completion(nil)
-                return
-            }
-
-            iconProvider.loadObject(ofClass: UIImage.self) { potentialImage, _ in
-                completion(potentialImage as? UIImage)
-            }
-        }
-
-        let request = URLRequest.userInitiated(url)
-        metadataFetcher.startFetchingMetadata(for: request, completionHandler: completion)
-    }
-
-    private func retrieveBestImage(from urls: [URL], completion: @escaping (UIImage?) -> Void) {
-        let targetSize = Constants.targetImageSizePoints * UIScreen.main.scale
-        DispatchQueue.global(qos: .background).async {
-            var bestImage: UIImage?
-            for url in urls {
-                guard let image = self.loadImage(url: url) else { continue }
-                if (bestImage?.size.width ?? 0) < image.size.width {
-                    bestImage = image
-                    if image.size.width >= targetSize {
-                        break
-                    }
-                }
-            }
-            completion(bestImage)
-        }
-    }
-    
-    private lazy var session = URLSession(configuration: .ephemeral)
-
-    private func loadImage(url: URL) -> UIImage? {
-        var image: UIImage?
-        var request = URLRequest.userInitiated(url)
-        userAgentManager.update(request: &request, isDesktop: false)
-
-        let group = DispatchGroup()
-        group.enter()
-        let task = session.dataTask(with: request) { data, _, _ in
-            if let data = data {
-                image = UIImage(data: data)
-            }
-            group.leave()
-        }
-        task.resume()
-        _ = group.wait(timeout: .now() + 60.0)
-        return image
     }
 
     public func defaultResource(forDomain domain: String?) -> KF.ImageResource? {
@@ -405,7 +307,6 @@ public class Favicons: FaviconManaging {
         let expiry = KingfisherOptionsInfoItem.diskCacheExpiration(isDebugBuild ? .seconds(60) : .days(7))
 
         return [
-            .downloader(downloader),
             .requestModifier(Constants.requestModifier),
             .targetCache(cache),
             expiry,

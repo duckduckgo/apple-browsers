@@ -41,7 +41,7 @@ protocol NewTabPageSessionInstrumentation: AnyObject {
 
     /// Updates the New Tab page's recorded starting keyboard state to `.up`.
     /// Use when the app shows the keyboard after the page appears, such as when the app opens.
-    /// Does not record a user action. Ignored after user interaction.
+    /// Does not record a user action. Ignored after the first recorded action or a timeout.
     func keyboardRaisedOnArrival()
 
     // MARK: - Actions
@@ -162,8 +162,8 @@ final class DefaultNewTabPageSessionInstrumentation: NewTabPageSessionInstrument
             }
         }
 
-        // Anything left in storage outlived its process. Its timestamps are stale because
-        // live state is held in memory, so a timeout terminal would be a guess.
+        // Anything left in storage outlived its process. We save the arrival keyboard mode,
+        // but action timestamps stay in memory, so we cannot infer a timeout on relaunch.
         //
         // Swept here rather than from `completionDecision`, which the launch cleanup task
         // calls concurrently with view controller construction and would race a new flow.
@@ -188,8 +188,10 @@ final class DefaultNewTabPageSessionInstrumentation: NewTabPageSessionInstrument
 
     func keyboardRaisedOnArrival() {
         lockTerminalIfTimedOut()
-        guard let visit = activeVisit, visit.actionCount == 0 else { return }
+        guard let visit = activeVisit, lockedTerminal == nil,
+              visit.actionCount == 0, visit.launchKeyboardMode == .down else { return }
         visit.launchKeyboardMode = .up
+        wideEvent.updateFlow(visit)
     }
 
     // MARK: - Actions

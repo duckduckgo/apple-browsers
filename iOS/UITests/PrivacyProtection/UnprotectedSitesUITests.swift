@@ -26,8 +26,10 @@ final class UnprotectedSitesUITests: UITestCase {
     private let disableProtection = "Disable Privacy Protection"
     private let enableProtection = "Enable Privacy Protection"
 
-    override var additionalLaunchEnvironment: [String: String] {
-        ["UITEST_DISABLE_ANIMATIONS": "1"]
+    override var additionalLaunchProfile: [String: Any] {
+        ["debug.disableAnimations": true,
+         // No "Site not working?" sheet, so disabling protection takes effect at once.
+         "privacyConfig.features": ["toggleReports": "disabled"]]
     }
 
     func testWhenProtectionIsDisabledForSiteThenItIsListedAndRemovingItRestoresProtection() throws {
@@ -80,18 +82,10 @@ final class UnprotectedSitesUITests: UITestCase {
         return item
     }
 
-    /// Remote config decides whether the "Site not working?" sheet appears, and on slow runners it can appear
-    /// seconds late. Protection turns off, and its 3-second confirmation shows, only after that sheet is answered
-    /// or skipped, so poll for the confirmation and answer the sheet whenever it shows up.
     private func waitForProtectionDisabled(file: StaticString = #filePath, line: UInt = #line) {
-        let dontSend = app.buttons["Don't Send"]
         let confirmation = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Privacy Protection disabled for")).firstMatch
-        let deadline = Date().addingTimeInterval(timeout)
-        while Date() < deadline {
-            if confirmation.exists { return }
-            if dontSend.exists { dontSend.tap() }
-        }
-        XCTFail("Protection was not confirmed as disabled.", file: file, line: line)
+        XCTAssertTrue(confirmation.waitForExistence(timeout: UITestTimeouts.elementExistence),
+                      "Protection was not confirmed as disabled.", file: file, line: line)
     }
 
     private func openUnprotectedSites() {
@@ -111,7 +105,9 @@ final class UnprotectedSitesUITests: UITestCase {
     private func closeSettings() {
         app.navigationBars["Unprotected Sites"].buttons.firstMatch.tap()
         app.navigationBars["Web Tracking Protection"].buttons.firstMatch.tapWhenHittable(in: app)
-        app.navigationBars["Settings"].buttons["Done"].tapWhenHittable(in: app)
+        // iOS 26+ shows the system Close button; earlier versions show Done
+        let dismiss = NSPredicate(format: "label IN %@", ["Close", "Done"])
+        app.navigationBars["Settings"].buttons.matching(dismiss).firstMatch.tapWhenHittable(in: app)
         XCTAssertTrue(app.navigationBars["Settings"].waitForNonExistence(timeout: timeout))
     }
 

@@ -20,7 +20,9 @@
 import AIChat
 import BrowserServicesKit
 import Common
-import Core
+import AppTelemetry
+import BrowserPrivacy
+import EmbeddedPrivacyConfiguration
 import DDGError
 import EventHub
 import Foundation
@@ -80,7 +82,7 @@ final class UserScripts: UserScriptsProvider {
 
     private let privacyConfigurationManager: PrivacyConfigurationManaging
     private let contentScopeProperties: ContentScopeProperties
-    private let isolatedConfigGenerator: ContentScopePrivacyConfigurationJSONGenerator
+    private let isolatedConfigGenerator: BrowserUiLockConfigPatch
     private var pageTranslationSourceCache: String?
 
     init(with sourceProvider: ScriptSourceProviding,
@@ -117,33 +119,30 @@ final class UserScripts: UserScriptsProvider {
         loginFormDetectionScript = sourceProvider.loginDetectionEnabled ? LoginFormDetectionUserScript() : nil
         privacyConfigurationManager = sourceProvider.privacyConfigurationManager
         contentScopeProperties = sourceProvider.contentScopeProperties
-        isolatedConfigGenerator = ContentScopePrivacyConfigurationJSONGenerator(featureFlagger: AppDependencyProvider.shared.featureFlagger,
-                                                                                privacyConfigurationManager: sourceProvider.privacyConfigurationManager,
-                                                                                excludedFeatures: ContentScopePrivacyConfigurationJSONGenerator.defaultExcludedFeatures
-                                                                                    + [PrivacyFeature.aiChatBrowserTools.rawValue])
-        do {
-            let configGenerator = ContentScopePrivacyConfigurationJSONGenerator(featureFlagger: AppDependencyProvider.shared.featureFlagger,
-                                                                                privacyConfigurationManager: sourceProvider.privacyConfigurationManager,
-                                                                                excludedFeatures: [PrivacyFeature.autoconsent.rawValue, PrivacyFeature.eventHub.rawValue,
-                                                                                                   PrivacyFeature.aiChatBrowserTools.rawValue])
-            contentScopeUserScript = try ContentScopeUserScript(sourceProvider.privacyConfigurationManager,
-                                                                properties: sourceProvider.contentScopeProperties,
-                                                                scriptContext: .contentScope(surrogateTrackerData: sourceProvider.trackerProtectionDataSource?.surrogateFilteredTrackerData,
-                                                                                             disableScriptSurrogateInjection: sourceProvider.webExtensionAvailability?.isAppleSurrogateRedirectionEnabled == true),
-                                                                allowedNonisolatedFeatures: [PageContextUserScript.featureName, PrintingSubfeature.featureNameValue, TrackerProtectionSubfeature.featureNameValue,
-                                                                                             SelectionFrameUserScript.featureName],
-                                                                privacyConfigurationJSONGenerator: configGenerator)
-            contentScopeUserScriptIsolated = try ContentScopeUserScript(sourceProvider.privacyConfigurationManager,
-                                                                        properties: sourceProvider.contentScopeProperties,
-                                                                        scriptContext: .contentScopeIsolated,
-                                                                        privacyConfigurationJSONGenerator: isolatedConfigGenerator,
-                                                                        isBlankFrameOptimized: sourceProvider.isBlankFrameOptimizationEnabled)
-        } catch {
-            if let error = error as? UserScriptError {
-                error.fireLoadJSFailedPixelIfNeeded()
-            }
-            fatalError("Failed to initialize ContentScopeUserScript: \(error)")
+        // The shared isolated source already has this patch; this one is for the page translation bundle, generated on demand
+        isolatedConfigGenerator = BrowserUiLockConfigPatch(
+            base: ContentScopePrivacyConfigurationJSONGenerator(privacyConfigurationManager: sourceProvider.privacyConfigurationManager,
+                                                               excludedFeatures: ContentScopePrivacyConfigurationJSONGenerator.defaultExcludedFeatures
+                                                                   + [PrivacyFeature.aiChatBrowserTools.rawValue]),
+            featureFlagger: featureFlagger
+        )
+        // Site permission features run only when their settings are in the configuration, so only a web view that
+        // installs the scripts gets the sources that carry them. Every such web view of an update shares those sources.
+        var sitePermissionsScripts: SitePermissionsScripts = []
+        if mediaCaptureUserScript != nil {
+            sitePermissionsScripts.insert(.mediaCapture)
         }
+        if self.geolocationUserScript != nil {
+            sitePermissionsScripts.insert(.geolocation)
+        }
+        contentScopeUserScript = ContentScopeUserScript(source: sourceProvider.contentScopeSource(sitePermissions: sitePermissionsScripts),
+                                                        allowedNonisolatedFeatures: [PageContextUserScript.featureName,
+                                                                                     PrintingSubfeature.featureNameValue,
+                                                                                     TrackerProtectionSubfeature.featureNameValue,
+                                                                                     SelectionFrameUserScript.featureName,
+                                                                                     MediaCaptureUserScript.featureNameValue,
+                                                                                     GeolocationUserScript.featureNameValue])
+        contentScopeUserScriptIsolated = ContentScopeUserScript(source: sourceProvider.contentScopeIsolatedSource(sitePermissions: sitePermissionsScripts))
         autoconsentUserScript = AutoconsentUserScript(
             config: sourceProvider.privacyConfigurationManager.privacyConfig,
             webExtensionAvailability: sourceProvider.webExtensionAvailability,
@@ -223,6 +222,8 @@ final class UserScripts: UserScriptsProvider {
         contentScopeUserScript.registerSubfeature(delegate: pageContextUserScript)
         contentScopeUserScript.registerSubfeature(delegate: trackerProtectionSubfeature)
         contentScopeUserScript.registerSubfeature(delegate: selectionFrameScript)
+        mediaCaptureUserScript.map { contentScopeUserScript.registerSubfeature(delegate: $0) }
+        self.geolocationUserScript.map { contentScopeUserScript.registerSubfeature(delegate: $0) }
 
         // Special pages - Such as Duck Player
         specialPages = SpecialPagesUserScript()
@@ -260,7 +261,7 @@ final class UserScripts: UserScriptsProvider {
     }
 
     /// C-S-S's `pageTranslation` bundle, injected only when the user translates a page. It messages
-    /// through the isolated script's handler, so it gets that broker's config. Built on first use.
+    /// through the isolated script's handler, so it embeds the isolated script's configuration. Built on first use.
     ///
     /// Running it again in a page that has it does nothing: a page restored from the back-forward
     /// cache, or one whose user scripts were rebuilt, keeps the bundle, and a second copy would
@@ -272,7 +273,6 @@ final class UserScripts: UserScriptsProvider {
         let bundle = try ContentScopeUserScript.generateSource(privacyConfigurationManager,
                                                                properties: contentScopeProperties,
                                                                scriptContext: .pageTranslation,
-                                                               config: contentScopeUserScriptIsolated.broker.messagingConfig(),
                                                                privacyConfigurationJSONGenerator: isolatedConfigGenerator)
         guard !bundle.isEmpty else { throw PageTranslationSourceError.empty }
         // The isolated world's globals are invisible to the page, so the page can't set the marker.
@@ -290,9 +290,6 @@ final class UserScripts: UserScriptsProvider {
     lazy var userScripts: [UserScript] = {
         var scripts: [UserScript?] = [
             findInPageScript,
-            mediaCaptureUserScript,
-            geolocationUserScript?.policyScript,
-            geolocationUserScript,
             autofillUserScript,
             loginFormDetectionScript,
             contentScopeUserScript,
@@ -307,6 +304,11 @@ final class UserScripts: UserScriptsProvider {
         return scripts.compactMap { $0 }
     }()
     
+    /// Scripts that stay in subframes during a reduced termination reload; all others run in the main frame only.
+    var essentialProtections: [UserScript] {
+        [contentScopeUserScript]
+    }
+
     // Initialize DuckPlayer scripts
     private func initializeDuckPlayer() {
         if let duckPlayer {

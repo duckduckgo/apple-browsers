@@ -18,7 +18,6 @@
 //
 
 import SwiftUI
-import Core
 import DesignResourcesKit
 import Onboarding
 
@@ -44,6 +43,7 @@ final class NewTabPageOnboardingCoordinator {
     private let tutorialSettings: TutorialSettings
     private let contextualContentProvider: ContextualOnboardingContentProviding
     private let unifiedToggleInputFeature: UnifiedToggleInputFeatureProviding
+    private let isAddressBarModeToggleShown: @MainActor (UIViewController?) -> Bool
     private var hostingController: UIHostingController<AnyView>?
     private var daxDialogTopConstraint: NSLayoutConstraint?
     private var isShowingDuckAICompletionDialog = false
@@ -61,6 +61,13 @@ final class NewTabPageOnboardingCoordinator {
     private var chromeDelegate: BrowserChromeDelegate? { page?.chromeDelegate }
     private var parent: UIViewController? { page?.parent }
 
+    /// iPad, Duck.ai path ("Try a search" not seen): the address bar opens in Duck.ai mode after the dialog closes.
+    /// iPhone has no address bar toggle, so it opens in Search mode (`nil`).
+    private var duckAIPathTextEntryMode: TextEntryMode? {
+        guard isAddressBarModeToggleShown(parent), !daxDialogsManager.tryAnonymousSearchMessageSeen else { return nil }
+        return .aiChat
+    }
+
     private var activeUnifiedInputSession: (main: MainViewController, coordinator: UnifiedToggleInputCoordinator)? {
         guard let main = parent as? MainViewController,
               let coordinator = main.unifiedToggleInputCoordinator,
@@ -74,7 +81,10 @@ final class NewTabPageOnboardingCoordinator {
          floatingUIManager: FloatingUIManaging,
          tutorialSettings: TutorialSettings = DefaultTutorialSettings(),
          contextualContentProvider: ContextualOnboardingContentProviding = ContextualOnboardingContentProvider(),
-         unifiedToggleInputFeature: UnifiedToggleInputFeatureProviding = UnifiedToggleInputFeature()) {
+         unifiedToggleInputFeature: UnifiedToggleInputFeatureProviding = UnifiedToggleInputFeature(),
+         isAddressBarModeToggleShown: @escaping @MainActor (UIViewController?) -> Bool = {
+             ($0 as? MainViewController)?.aiChatAddressBarExperience.shouldShowModeToggle == true
+         }) {
         self.newTabDialogFactory = newTabDialogFactory
         self.daxDialogsManager = daxDialogsManager
         self.onboardingFlowProvider = onboardingFlowProvider
@@ -82,6 +92,7 @@ final class NewTabPageOnboardingCoordinator {
         self.tutorialSettings = tutorialSettings
         self.contextualContentProvider = contextualContentProvider
         self.unifiedToggleInputFeature = unifiedToggleInputFeature
+        self.isAddressBarModeToggleShown = isAddressBarModeToggleShown
     }
 
     func pageDidAppear() {
@@ -129,18 +140,42 @@ final class NewTabPageOnboardingCoordinator {
         chromeDelegate?.setUnifiedInputContentOverlaySuppressed(suppressed)
     }
 
+    private func beginEditing(animated: Bool, forTextEntryMode textEntryMode: TextEntryMode? = nil) {
+        guard let omniBar = chromeDelegate?.omniBar else { return }
+        if let defaultOmniBar = omniBar as? DefaultOmniBarViewController {
+            // Unified input can take focus after the dialog has finished presenting.
+            defaultOmniBar.beginEditingAutomatically(animated: animated, forTextEntryMode: textEntryMode) { [weak self] didFocus in
+                if didFocus {
+                    self?.reportArrivalFocusIfNeeded()
+                }
+            }
+        } else {
+            omniBar.beginEditing(animated: animated, forTextEntryMode: textEntryMode)
+            reportArrivalFocusIfNeeded()
+        }
+    }
+
+    private func reportArrivalFocusIfNeeded() {
+        guard let page else { return }
+        page.delegate?.newTabPageDidFocusInputAutomatically(page)
+    }
+
     private func launchNewSearch() {
         // If we are displaying a Subscription promotion on a new tab, do not activate search
         guard !daxDialogsManager.isShowingSubscriptionPromotion else { return }
         if let (_, coordinator) = activeUnifiedInputSession {
             // UTI mode: expand the UTI pill so the address bar is ready for a new search.
             coordinator.activateInput()
+            reportArrivalFocusIfNeeded()
         } else {
             // Duck.ai tailored flow surfaces the omnibar in AI-chat mode by default so users land in the
             // experience the onboarding emphasised. Other flows pass `nil` to let the omnibar fall back
             // to its default mode (search).
-            let textEntryMode: TextEntryMode? = onboardingFlowProvider.currentOnboardingFlow == .duckAI ? .aiChat : nil
-            chromeDelegate?.omniBar.beginEditing(animated: true, forTextEntryMode: textEntryMode)
+            // iPad, Duck.ai path: Duck.ai mode too.
+            let textEntryMode: TextEntryMode? = onboardingFlowProvider.currentOnboardingFlow == .duckAI
+                ? .aiChat
+                : duckAIPathTextEntryMode
+            beginEditing(animated: true, forTextEntryMode: textEntryMode)
         }
     }
 
@@ -166,7 +201,7 @@ final class NewTabPageOnboardingCoordinator {
     func showDuckAIOnboardingCompletionWithActiveAddressBar(message: String, textEntryMode: TextEntryMode? = nil) {
         prepareOnboardingContent(for: .duckAICompletion)
         setLogoHidden(true)
-        chromeDelegate?.omniBar.beginEditing(animated: true, forTextEntryMode: textEntryMode)
+        beginEditing(animated: true, forTextEntryMode: textEntryMode)
 
         DispatchQueue.main.async { [weak self] in
             self?.showDuckAIOnboardingCompletionDialog(message: message)
@@ -191,7 +226,7 @@ final class NewTabPageOnboardingCoordinator {
         showNextDaxDialogNew(dialogProvider: daxDialogsManager, factory: newTabDialogFactory)
         if event == .linearOnboardingCompleted {
             // Show keyboard when surfacing the first Dax tip after linear onboarding.
-            chromeDelegate?.omniBar.beginEditing(animated: true)
+            beginEditing(animated: true)
         }
     }
 
@@ -205,7 +240,7 @@ final class NewTabPageOnboardingCoordinator {
         case .linearOnboardingCompleted:
             // Skip branch does not show Dax dialogs. Land the user in a new tab page with the AI-chat-mode address bar prompted.
             if tutorialSettings.hasSkippedOnboarding {
-                chromeDelegate?.omniBar.beginEditing(animated: true, forTextEntryMode: .aiChat)
+                beginEditing(animated: true, forTextEntryMode: .aiChat)
             } else {
                 // Prevent contextual dialogs to show if user does not manually dismiss the end of journey dialog
                 daxDialogsManager.setDialogsPriorFinalSeen()
@@ -339,7 +374,7 @@ final class NewTabPageOnboardingCoordinator {
         // false on the duck.ai suggestion path (openAIChatFromOnboarding never sets it).
         if spec == .final, unifiedToggleInputFeature.isAvailable,
            !daxDialogsManager.tryAnonymousSearchMessageSeen {
-            chromeDelegate?.omniBar.beginEditing(animated: false, forTextEntryMode: .aiChat)
+            beginEditing(animated: false, forTextEntryMode: .aiChat)
         }
 
         let onDismiss: (_ activateSearch: Bool) -> Void = { [weak self] activateSearch in
@@ -383,7 +418,9 @@ final class NewTabPageOnboardingCoordinator {
             }
 
             // Show keyboard when manually dismiss the Dax tips.
-            self?.chromeDelegate?.omniBar.beginEditing(animated: true)
+            // End-of-journey X: same mode as "High five!".
+            let textEntryMode: TextEntryMode? = spec == .final ? self?.duckAIPathTextEntryMode : nil
+            self?.beginEditing(animated: true, forTextEntryMode: textEntryMode)
         }
 
         let daxDialogView = makeDialog(for: spec, factory: factory,
@@ -503,7 +540,7 @@ final class NewTabPageOnboardingCoordinator {
             if let page {
                 page.delegate?.newTabPageDidOpenDuckAIOnboardingPromo(page)
             }
-            chromeDelegate?.omniBar.beginEditing(animated: true, forTextEntryMode: .aiChat)
+            beginEditing(animated: true, forTextEntryMode: .aiChat)
         } else {
             // Skip: mirror the standard final dialog's subscription hand-off.
             let nextSpec = daxDialogsManager.nextHomeScreenMessageNew()

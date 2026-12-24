@@ -18,7 +18,7 @@
 //
 
 import Testing
-@testable import Core
+@testable import AppTelemetry
 @testable import DuckDuckGo
 
 @Suite("Voice Entry Point Pixels")

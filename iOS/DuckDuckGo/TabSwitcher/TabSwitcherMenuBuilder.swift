@@ -18,7 +18,7 @@
 //
 
 import UIKit
-import Core
+import AppTelemetry
 import DesignResourcesKitIcons
 import PixelKit
 
@@ -31,6 +31,7 @@ struct TabSwitcherMultiSelectMenuState {
     let allContainsWebPages: Bool
     var shouldShowSelectionToggleActions = true
     var shouldShowCloseSelectedAction = true
+    let browsingMode: BrowsingMode
 
     var canShowDeselectAll: Bool { shouldShowSelectionToggleActions && selectedCount > 0 && selectedCount == totalCount }
     var canShowSelectAll: Bool { shouldShowSelectionToggleActions && selectedCount < totalCount }
@@ -52,6 +53,7 @@ struct TabSwitcherLongPressMenuState {
     let pressedContainsWebPages: Bool
     let isEditing: Bool
     let title: String
+    let browsingMode: BrowsingMode
 
     var canShare: Bool { pressedContainsWebPages }
     var canAddBookmarks: Bool { pressedContainsWebPages }
@@ -75,14 +77,17 @@ struct TabSwitcherMultiSelectMenuActions {
     var onCloseOther: () -> Void
     var onCloseSelected: () -> Void
     var onBookmarkAll: () -> Void
+    var makeAskDuckAIAction: () -> (() -> Void)? = { nil }
 }
 
 struct TabSwitcherLongPressMenuActions {
     var onShare: () -> Void
     var onBookmark: () -> Void
+    var makeMultiSelectionAskDuckAIAction: () -> (() -> Void)? = { nil }
     var onSelect: () -> Void
     var onClose: () -> Void
     var onCloseOther: () -> Void
+    var onAskDuckAI: (() -> Void)?
 }
 
 struct TabSwitcherEditMenuActions {
@@ -104,12 +109,17 @@ protocol TabSwitcherMenuBuilding {
 
 class DefaultTabSwitcherMenuBuilder: TabSwitcherMenuBuilding {
 
+    private let pixelFiring: PixelFiring?
+
+    init(pixelFiring: PixelFiring? = PixelKit.shared) {
+        self.pixelFiring = pixelFiring
+    }
+
     func multiSelectionMenu(state: TabSwitcherMultiSelectMenuState,
                             actions: TabSwitcherMultiSelectMenuActions) -> UIMenu {
-        let items = multiSelectionMenuItems(state: state, actions: actions)
-        let deferredElement = UIDeferredMenuElement.uncached { completion in
+        let deferredElement = UIDeferredMenuElement.uncached { [self] completion in
             PixelKit.fire(Pixel.Event.tabSwitcherSelectModeMenuClicked)
-            completion(items)
+            completion(multiSelectionMenuItems(state: state, actions: actions))
         }
         return UIMenu(title: "", children: [deferredElement])
     }
@@ -132,7 +142,7 @@ class DefaultTabSwitcherMenuBuilder: TabSwitcherMenuBuilding {
 
     func multiSelectionMenuItems(state: TabSwitcherMultiSelectMenuState,
                                  actions: TabSwitcherMultiSelectMenuActions) -> [UIMenuElement] {
-        return [
+        var items: [UIMenuElement] = [
             UIMenu(title: "", options: .displayInline, children: [
                 state.canShowDeselectAll ? action(UserText.deselectAllTabs,
                                                   DesignSystemImages.Glyphs.Size16.checkCircle,
@@ -172,6 +182,11 @@ class DefaultTabSwitcherMenuBuilder: TabSwitcherMenuBuilding {
                                               accessibilityIdentifier: "TabSwitcher.Menu.BookmarkAll") : nil,
             ].compactMap { $0 }),
         ]
+        if let onAskDuckAI = actions.makeAskDuckAIAction() {
+            let item = askDuckAIAction(surface: .more, browsingMode: state.browsingMode, handler: onAskDuckAI)
+            items.insert(UIMenu(title: "", options: .displayInline, children: [item]), at: 0)
+        }
+        return items
     }
 
     func editMenuItems(actions: TabSwitcherEditMenuActions) -> [UIMenuElement] {
@@ -192,8 +207,10 @@ class DefaultTabSwitcherMenuBuilder: TabSwitcherMenuBuilding {
 
     func longPressMenuItems(state: TabSwitcherLongPressMenuState,
                             actions: TabSwitcherLongPressMenuActions) -> [UIMenuElement] {
+        let onAskDuckAI = state.isEditing ? actions.makeMultiSelectionAskDuckAIAction() : nil
         return [
             UIMenu(title: "", options: .displayInline, children: [
+                onAskDuckAI.map { askDuckAIAction(surface: .selectModeLongPress, browsingMode: state.browsingMode, handler: $0) },
                 state.canShare ? action(UserText.shareLinks(withCount: state.pressedCount),
                                         DesignSystemImages.Glyphs.Size16.shareApple,
                                         actions.onShare) : nil,
@@ -204,6 +221,7 @@ class DefaultTabSwitcherMenuBuilder: TabSwitcherMenuBuilding {
                                          DesignSystemImages.Glyphs.Size16.checkCircle,
                                          actions.onSelect,
                                          accessibilityIdentifier: "TabSwitcher.Menu.SelectTab") : nil,
+                actions.onAskDuckAI.map { askDuckAIAction(surface: .tabLongPress, browsingMode: state.browsingMode, handler: $0) },
             ].compactMap { $0 }),
 
             UIMenu(title: "", options: .displayInline, children: [
@@ -219,6 +237,16 @@ class DefaultTabSwitcherMenuBuilder: TabSwitcherMenuBuilding {
                                                    actions.onCloseOther) : nil,
             ].compactMap { $0 }),
         ].compactMap { $0 }
+    }
+
+    private func askDuckAIAction(surface: TabSwitcherAskDuckAIPixel.Surface,
+                                 browsingMode: BrowsingMode,
+                                 handler: @escaping () -> Void) -> UIAction {
+        pixelFiring?.fire(TabSwitcherAskDuckAIPixel.shown(surface: surface, browsingMode: browsingMode), frequency: .dailyAndCount)
+        return action(UserText.actionAskAIChat, DesignSystemImages.Glyphs.Size16.aiChat, { [pixelFiring] in
+            pixelFiring?.fire(TabSwitcherAskDuckAIPixel.clicked(surface: surface, browsingMode: browsingMode), frequency: .dailyAndCount)
+            handler()
+        }, accessibilityIdentifier: "TabSwitcher.Menu.AskDuckAI")
     }
 
     private func imageForCloseTabs(_ count: Int) -> UIImage {

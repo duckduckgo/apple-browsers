@@ -45,7 +45,7 @@ final class UserText {
 
     static func credentialProviderListSearchNoResultSubtitle(for query: String) -> String {
         let message = NSLocalizedString("credential.provider.list.search.no-results.subtitle", value: "for '%@'", comment: "Subtitle displayed when there are no results on Autofill search, example : No Result (Title) for Duck (Subtitle)")
-        return message.format(arguments: query)
+        return String(format: message, query)
     }
 
     static let credentialProviderListAuthenticationReason = NSLocalizedString("credential.provider.list.auth.reason", value: "Unlock device to access passwords", comment: "Reason for auth when opening screen with list of saved passwords")
@@ -67,7 +67,7 @@ final class UserText {
 
     public static func credentialProviderDetailsLastUpdated(for date: String) -> String {
         let message = NSLocalizedString("credential.provider.list.details.last-updated", value: "Last updated %@", comment: "Message displaying when the login was last updated")
-        return message.format(arguments: date)
+        return String(format: message, date)
     }
 
     public static let credentialProviderDetailsLoginName = NSLocalizedString("credential.provider.list.details.login-name", value: "Title", comment: "Login name label for login details on autofill")
@@ -79,7 +79,7 @@ final class UserText {
 
     public static func credentialProviderDetailsCopyPrompt(for type: String) -> String {
         let message = NSLocalizedString("credential.provider.list.details.copy-prompt", value: "Copy %@", comment: "Menu item text for copying autofill login details")
-        return message.format(arguments: type)
+        return String(format: message, type)
     }
     public static let credentialProviderDetailsShowPassword = NSLocalizedString("credential.provider.list.details.show-password", value: "Show Password", comment: "Accessibility title for a Show Password button displaying actial password instead of *****")
     public static let credentialProviderDetailsHidePassword = NSLocalizedString("credential.provider.list.details.hide-password", value: "Hide Password", comment: "Accessibility title for a Hide Password button replacing displayed password with *****")

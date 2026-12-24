@@ -24,7 +24,7 @@ public enum BookmarksCoreDataError: Error {
 
 public enum BookmarksModelError: Error, Equatable {
 
-    public enum ObjectType: String {
+    public enum ObjectType: String, Sendable {
         case favorite
         case bookmark
     }

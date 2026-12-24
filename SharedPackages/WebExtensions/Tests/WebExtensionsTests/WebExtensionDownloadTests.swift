@@ -144,6 +144,8 @@ final class WebExtensionDownloadIntegrationTests: XCTestCase, WKNavigationDelega
         permissionController = WebExtensionPermissionController(store: WebExtensionPermissionStore(keyValueStore: InMemoryThrowingKeyValueStore()),
                                                                installationStore: InstalledWebExtensionStoringMock(), prompter: DownloadTestPrompter())
         try await permissionController.prepare(context)
+        // WebKit only serves a custom extension scheme registered before the configuration exists.
+        WKWebExtension.MatchPattern.registerCustomURLScheme("safari-web-extension")
         let controllerConfig = WKWebExtensionController.Configuration.nonPersistent()
         let scripts = controllerConfig.webViewConfiguration.userContentController
         scripts.addScriptMessageHandler(handler, contentWorld: .page, name: WebExtensionAPIStubScript.downloadMessageHandlerName)
@@ -155,12 +157,7 @@ final class WebExtensionDownloadIntegrationTests: XCTestCase, WKNavigationDelega
         handler.presentationWindow = { [unowned self] _, _, _ in self.window }
         handler.chooseDestination = { _, _, _ in nil }
         handler.permissionController = { [unowned self] in self.permissionController }
-        let config = try XCTUnwrap(context.webViewConfiguration)
-        view = DownloadTestWebView(frame: .zero, configuration: config)
-        view.navigationDelegate = self
-        loaded = expectation(description: "Extension page loaded")
-        view.load(URLRequest(url: context.baseURL.appendingPathComponent("page.html")))
-        await fulfillment(of: [loaded], timeout: 5)
+        try await loadExtensionPage()
     }
 
     override func tearDown() async throws {
@@ -171,6 +168,26 @@ final class WebExtensionDownloadIntegrationTests: XCTestCase, WKNavigationDelega
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         loaded.fulfill()
+    }
+
+    private func loadExtensionPage() async throws {
+        let config = try XCTUnwrap(context.webViewConfiguration)
+        view = DownloadTestWebView(frame: .zero, configuration: config)
+        view.navigationDelegate = self
+        loaded = expectation(description: "Extension page loaded")
+        view.load(URLRequest(url: context.baseURL.appendingPathComponent("page.html")))
+        await fulfillment(of: [loaded], timeout: 5)
+    }
+
+    private func reloadContext(baseURL: URL) async throws {
+        try webKit.unloadCopyingErrors(context)
+        let identifier = context.uniqueIdentifier
+        context = DownloadTestContext(for: context.webExtension)
+        context.uniqueIdentifier = identifier
+        context.baseURL = baseURL
+        try await permissionController.prepare(context)
+        try webKit.loadCopyingErrors(context)
+        try await loadExtensionPage()
     }
 
     private func grant() async {
@@ -218,6 +235,18 @@ final class WebExtensionDownloadIntegrationTests: XCTestCase, WKNavigationDelega
         XCTAssertNil(properties[kLSQuarantineOriginURLKey as String])
         XCTAssertEqual(getxattr(target.path, "com.apple.metadata:kMDItemWhereFroms", nil, 0, 0, XATTR_NOFOLLOW), -1)
         XCTAssertEqual(errno, ENOATTR)
+    }
+
+    func testDownloadFromASafariWebExtensionPageIsSaved() async throws {
+        try await reloadContext(baseURL: try XCTUnwrap(URL(string: "safari-web-extension://\(UUID().uuidString.lowercased())/")))
+        await grant()
+        let target = directory.appendingPathComponent("chosen.bin")
+        handler.chooseDestination = { _, _, _ in target }
+
+        let result = try await download()
+
+        XCTAssertEqual(result, "saved")
+        XCTAssertEqual(try Data(contentsOf: target), Data([0, 1, 2]))
     }
 
     func testAutomaticDownloadPreservesExistingFileAndReportsTheSavedFilename() async throws {

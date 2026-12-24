@@ -19,7 +19,6 @@
 
 import Foundation
 import Bookmarks
-import Core
 
 final class BrowsingMenuBuilder: BrowsingMenuBuilding {
 
@@ -219,6 +218,7 @@ final class BrowsingMenuBuilder: BrowsingMenuBuilding {
         let otherItems: [BrowsingMenuModel.Entry] = [
             .init(entryBuilder.makeReloadEntry()),
             .init(entryBuilder.makeReportBrokenSiteEntry()),
+            .init(entryBuilder.makeHideToolbarEntry()),
             .init(entryBuilder.makeToggleProtectionEntry()),
             .init(entryBuilder.makeCopyLinkEntry()),
             .init(entryBuilder.makePrintEntry())

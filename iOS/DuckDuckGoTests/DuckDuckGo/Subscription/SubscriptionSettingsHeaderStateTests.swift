@@ -37,7 +37,7 @@ struct SubscriptionSettingsHeaderStateTests {
                                                           hasAnyEntitlements: false)
 
         #expect(state == .expired)
-        #expect(state.headerState(subscriptionDetails: "Expired details") == .expired("Expired details"))
+        #expect(state.headerState(subscriptionDetails: "Expired details", expiringDetails: nil) == .expired("Expired details"))
         #expect(!state.hasActiveSubscription)
         #expect(state.showsDevices)
         #expect(state.showsSubscriptionManagement)
@@ -66,7 +66,7 @@ struct SubscriptionSettingsHeaderStateTests {
                                                           hasAnyEntitlements: false)
 
         #expect(state == .activating)
-        #expect(state.headerState(subscriptionDetails: "") == .activating)
+        #expect(state.headerState(subscriptionDetails: "", expiringDetails: nil) == .activating)
         #expect(!state.hasActiveSubscription)
         #expect(!state.showsDevices)
         #expect(!state.showsSubscriptionManagement)
@@ -89,15 +89,18 @@ struct SubscriptionSettingsHeaderStateTests {
     }
 
     @available(iOS 16, macOS 13, *)
-    @Test("A subscription that no longer auto-renews aligns every active presentation decision", .timeLimit(.minutes(1)))
-    func notAutoRenewableIsExpiringEverywhere() {
-        let subscription = SubscriptionMockFactory.subscription(status: .notAutoRenewable)
+    @Test("A subscription that no longer auto-renews aligns every active presentation decision", .timeLimit(.minutes(1)), arguments: [false, true])
+    func notAutoRenewableIsExpiringEverywhere(isTrial: Bool) {
+        let details = "Your subscription will expire on\nOctober 22, 2026."
+        let subscription = SubscriptionMockFactory.subscription(status: .notAutoRenewable,
+                                                                activeOffers: isTrial ? [DuckDuckGoSubscription.Offer(type: .trial)] : [])
 
         let state = SubscriptionSettingsPresentationState(subscriptionInfo: subscription,
                                                           hasAnyEntitlements: true)
 
         #expect(state == .expiring)
-        #expect(state.headerState(subscriptionDetails: "") == .expiring)
+        #expect(state.headerState(subscriptionDetails: "", expiringDetails: details) == .expiring(details))
+        #expect(state.headerState(subscriptionDetails: "", expiringDetails: nil) == .expiring(nil))
         #expect(state.hasActiveSubscription)
         #expect(state.showsDevices)
         #expect(state.showsSubscriptionManagement)
@@ -113,7 +116,7 @@ struct SubscriptionSettingsHeaderStateTests {
                                                           hasAnyEntitlements: true)
 
         #expect(state == .trial)
-        #expect(state.headerState(subscriptionDetails: "") == .trial)
+        #expect(state.headerState(subscriptionDetails: "", expiringDetails: nil) == .trial)
         #expect(state.hasActiveSubscription)
     }
 

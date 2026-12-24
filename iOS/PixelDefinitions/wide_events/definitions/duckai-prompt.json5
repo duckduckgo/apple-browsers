@@ -4,7 +4,7 @@
         "owners": ["samsymons"],
         "meta": {
             "type": "ios-duckai-prompt",
-            "version": "6.0"
+            "version": "9.0"
         },
         "feature": {
             "name": "duckai-prompt",
@@ -102,6 +102,10 @@
                                     "tab_switcher",
                                     "tabs_bar_button",
                                     "new_tab_long_press_menu",
+                                    "image_long_press",
+                                    "link_long_press",
+                                    "tab_switcher_long_press",
+                                    "tab_switcher_select_mode",
                                     "chat_history_new_chat",
                                     "chat_history_open_chat",
                                     "chat_history_view_all",
@@ -118,6 +122,7 @@
                                     "widget_favorite",
                                     "widget_lock_screen",
                                     "widget_control_center",
+                                    "widget_recent_chats",
                                     "address_bar_custom_button",
                                     "toolbar_custom_button",
                                     "onboarding_completion_promo",
@@ -131,6 +136,7 @@
                                     "tab_switcher_existing_chat",
                                     "tabs_bar_existing_chat",
                                     "return_to_chat_card",
+                                    "share_sheet",
                                     "ddg_homepage",
                                     "unattributed"
                                 ]

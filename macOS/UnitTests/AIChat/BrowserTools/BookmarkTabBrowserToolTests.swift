@@ -68,7 +68,7 @@ final class BookmarkTabBrowserToolTests: XCTestCase {
 
         let result = await tool.execute(arguments: [:], context: context)
 
-        XCTAssertEqual(result, .failure(.unavailable))
+        XCTAssertEqual(result, .failure(.unavailableBecause(.nonWebTab)))
         XCTAssertNil(tool.permissionTarget(arguments: [:], context: context))
         XCTAssertNil(store.saveEntitiesAtIndicesCalledWith)
     }

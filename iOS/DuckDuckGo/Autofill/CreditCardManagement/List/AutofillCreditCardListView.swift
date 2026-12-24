@@ -43,6 +43,7 @@ struct AutofillCreditCardListView: View {
                             } label: {
                                 CreditCardRow(card: card, showDisclosure: true)
                             }
+                            .accessibilityIdentifier("Autofill.CreditCards.Item")
                             .swipeActions(edge: .trailing, allowsFullSwipe: true) {
                                 Button(role: .destructive) {
                                     viewModel.deleteCard(card.creditCard)
@@ -55,6 +56,7 @@ struct AutofillCreditCardListView: View {
                     .listRowBackground(Color(designSystemColor: .surfaceTertiary))
                 }
                 .applyInsetGroupedListStyle()
+                .accessibilityIdentifier("Autofill.CreditCards.List")
             }
         }
     }
@@ -94,6 +96,7 @@ private struct EmptyStateView: View {
                 }
             }
             .buttonStyle(PrimaryButtonStyle(fullWidth: false))
+            .accessibilityIdentifier("Autofill.CreditCards.AddEmptyState")
             .padding(.top, 24)
             
         }

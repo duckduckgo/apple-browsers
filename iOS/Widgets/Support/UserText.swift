@@ -57,7 +57,6 @@ struct UserText {
                                                                   value: "Search Passwords",
                                                                   comment: "Display name for search passwords widget in widget gallery")
 
-
     static let passwordsWidgetGalleryDescription = NSLocalizedString("widget.gallery.passwords.description",
                                                                      value: "Quickly search your saved DuckDuckGo passwords.",
                                                                      comment: "Description of search passwords widget in widget gallery")
@@ -115,7 +114,7 @@ struct UserText {
 
     static func vpnWidgetSnoozingUntil(endDate: String) -> String {
         let localized = NSLocalizedString("widget.vpn.label.snoozing-until", value: "Until %@", comment: "Label for the snooze end date, e.g. 'Until 9:51 AM'")
-        return localized.format(arguments: endDate)
+        return String(format: localized, endDate)
     }
 
     // MARK: - Control Center Widget
@@ -241,86 +240,70 @@ struct UserText {
                                                                   value: "Pick shortcuts to your favorite actions.",
                                                                   comment: "Description of quickActions widget in widget gallery")
 
-    static let quickActionsWidgetEditLeftShortcutLabel = NSLocalizedString("widget.gallery.customshortcuts.edit.left",
-                                                                  value: "Left Shortcut",
-                                                                  comment: "Left label for editing custom shortcuts")
+    // MARK: - Duck.ai Recent Chats
 
-    static let quickActionsWidgetEditRightShortcutLabel = NSLocalizedString("widget.gallery.customshortcuts.edit.right",
-                                                                  value: "Right Shortcut",
-                                                                  comment: "Right label for editing custom shortcuts")
+    static let recentChatsGalleryDisplayName = NSLocalizedString("widget.gallery.duckai.recent-chats.display.name",
+                                        value: "Duck.ai Chats",
+                                        comment: "Display name for the Duck.ai recent chats widget in the widget gallery")
 
-    static let quickActionsWidgetEditShortcutsTitle = NSLocalizedString("widget.gallery.customshortcuts.edit.title",
-                                                                  value: "Configure Shortcuts",
-                                                                  comment: "Title for editing custom shortcuts")
+    static let recentChatsGalleryDescription = NSLocalizedString("widget.gallery.duckai.recent-chats.description",
+                                        value: "Pick up recent Duck.ai conversations.",
+                                        comment: "Description of the Duck.ai recent chats widget in the widget gallery")
 
-    static let quickActionsWidgetEditShortcutsDescription = NSLocalizedString("widget.gallery.customshortcuts.edit.description",
-                                                                  value: "Choose your shortcuts",
-                                                                  comment: "Description for editing custom shortcuts")
+    static let recentChatsTitle = NSLocalizedString("widget.duckai.recent-chats.title",
+                                        value: "Duck.ai",
+                                        comment: "Placeholder in the field of the small Duck.ai recent chats widget, which starts a new chat. Feature name")
 
-    // MARK: - Quick Actions Medium Configuration
-    //
-    // The four NSLocalizedString constants below are not consumed in Swift code.
-    // The MediumConfigurationIntent references the same keys via
-    // `LocalizedStringResource("...")`, which AppIntents requires inline at the
-    // call site. These constants exist so the build phase's `extractLocStrings`
-    // tool picks the keys up and writes them into Localizable.strings.
+    static let recentChatsAskPlaceholder = NSLocalizedString("widget.duckai.recent-chats.ask.placeholder",
+                                        value: "Ask anything privately",
+                                        comment: "Placeholder in the field at the top of the Duck.ai recent chats widget, which starts a new chat")
 
-    static let quickActionsMediumWidgetEditShortcut1Label = NSLocalizedString("widget.gallery.medium.customshortcuts.edit.shortcut1",
-                                                                  value: "Shortcut 1",
-                                                                  comment: "Label for first shortcut slot in medium widget configuration")
+    static let recentChatsUntitledChat = NSLocalizedString("widget.duckai.recent-chats.untitled-chat",
+                                        value: "Untitled chat",
+                                        comment: "Shown in the Duck.ai recent chats widget for a chat that has no title")
 
-    static let quickActionsMediumWidgetEditShortcut2Label = NSLocalizedString("widget.gallery.medium.customshortcuts.edit.shortcut2",
-                                                                  value: "Shortcut 2",
-                                                                  comment: "Label for second shortcut slot in medium widget configuration")
+    static let recentChatsPinned = NSLocalizedString("widget.duckai.recent-chats.pinned",
+                                        value: "Pinned",
+                                        comment: "Accessibility label for the pin icon on a pinned chat in the Duck.ai recent chats widget")
 
-    static let quickActionsMediumWidgetEditShortcut3Label = NSLocalizedString("widget.gallery.medium.customshortcuts.edit.shortcut3",
-                                                                  value: "Shortcut 3",
-                                                                  comment: "Label for third shortcut slot in medium widget configuration")
+    static let recentChatsEmptyMessage = NSLocalizedString("widget.duckai.recent-chats.empty.message",
+                                        value: "Your recent chats will show up here.",
+                                        comment: "Message in the Duck.ai recent chats widget when the user has no chats yet")
 
-    static let quickActionsMediumWidgetEditShortcut4Label = NSLocalizedString("widget.gallery.medium.customshortcuts.edit.shortcut4",
-                                                                  value: "Shortcut 4",
-                                                                  comment: "Label for fourth shortcut slot in medium widget configuration")
+    static let recentChatsDisabledTitle = NSLocalizedString("widget.duckai.recent-chats.disabled.title",
+                                        value: "Duck.ai is turned off",
+                                        comment: "Title in the Duck.ai recent chats widget when the user turned Duck.ai off")
 
-    // MARK: - Shortcut Option Display Representations
-    //
-    // Same pattern as above: ShortcutOption's `caseDisplayRepresentations` and
-    // `typeDisplayRepresentation` reference these keys via `LocalizedStringResource`
-    // inline. These NSLocalizedString constants feed `extractLocStrings`.
+    static let recentChatsDisabledMessage = NSLocalizedString("widget.duckai.recent-chats.disabled.message",
+                                        value: "Turn it on in DuckDuckGo Settings.",
+                                        comment: "Guidance in the Duck.ai recent chats widget when the user turned Duck.ai off")
 
-    static let shortcutOptionTypeName = NSLocalizedString("widget.shortcut.option.type-name",
-                                                          value: "Shortcut Option",
-                                                          comment: "Type name shown in the widget configuration picker for the shortcut option enum")
+    static let recentChatsEditedNow = NSLocalizedString("widget.duckai.recent-chats.edited.now",
+                                        value: "Now",
+                                        comment: "Shown beside a chat in the Duck.ai recent chats widget when it was edited less than a minute ago")
 
-    static let shortcutOptionPasswords = NSLocalizedString("widget.shortcut.option.passwords",
-                                                           value: "Passwords",
-                                                           comment: "Display name shown in the widget configuration picker for the Passwords shortcut option")
+    static let recentChatsSample1 = NSLocalizedString("widget.duckai.recent-chats.sample.1",
+                                        value: "Weekend ideas for Lisbon",
+                                        comment: "Sample chat title shown in the widget gallery preview of the Duck.ai recent chats widget")
 
-    static let shortcutOptionDuckAI = NSLocalizedString("widget.shortcut.option.duck-ai",
-                                                        value: "Duck.ai",
-                                                        comment: "Display name shown in the widget configuration picker for the Duck.ai shortcut option")
+    static let recentChatsSample2 = NSLocalizedString("widget.duckai.recent-chats.sample.2",
+                                        value: "Explain compound interest simply",
+                                        comment: "Sample chat title shown in the widget gallery preview of the Duck.ai recent chats widget")
 
-    static let shortcutOptionDuckAIVoice = NSLocalizedString("widget.shortcut.option.duck-ai-voice",
-                                                             value: "Duck.ai Voice",
-                                                             comment: "Display name shown in the widget configuration picker for the Duck.ai Voice shortcut option")
+    static let recentChatsSample3 = NSLocalizedString("widget.duckai.recent-chats.sample.3",
+                                        value: "Quick dinner with salmon",
+                                        comment: "Sample chat title shown in the widget gallery preview of the Duck.ai recent chats widget")
 
-    static let shortcutOptionVoiceSearch = NSLocalizedString("widget.shortcut.option.voice-search",
-                                                             value: "Voice Search",
-                                                             comment: "Display name shown in the widget configuration picker for the Voice Search shortcut option")
+    static let recentChatsSample4 = NSLocalizedString("widget.duckai.recent-chats.sample.4",
+                                        value: "Polish my cover letter",
+                                        comment: "Sample chat title shown in the widget gallery preview of the Duck.ai recent chats widget")
 
-    static let shortcutOptionFavorites = NSLocalizedString("widget.shortcut.option.favorites",
-                                                           value: "Favorites",
-                                                           comment: "Display name shown in the widget configuration picker for the Favorites shortcut option")
+    static let recentChatsSample5 = NSLocalizedString("widget.duckai.recent-chats.sample.5",
+                                        value: "A 5K training plan",
+                                        comment: "Sample chat title shown in the widget gallery preview of the Duck.ai recent chats widget")
 
-    static let shortcutOptionDuckAddress = NSLocalizedString("widget.shortcut.option.duck-address",
-                                                             value: "Duck Address",
-                                                             comment: "Display name shown in the widget configuration picker for the Duck Address (email protection) shortcut option")
-
-    static let shortcutOptionVPN = NSLocalizedString("widget.shortcut.option.vpn",
-                                                     value: "VPN",
-                                                     comment: "Display name shown in the widget configuration picker for the VPN shortcut option")
-
-    static let shortcutOptionBookmarks = NSLocalizedString("widget.shortcut.option.bookmarks",
-                                                           value: "Bookmarks",
-                                                           comment: "Display name shown in the widget configuration picker for the Bookmarks shortcut option")
+    static let recentChatsSample6 = NSLocalizedString("widget.duckai.recent-chats.sample.6",
+                                        value: "Birthday gift ideas",
+                                        comment: "Sample chat title shown in the widget gallery preview of the Duck.ai recent chats widget")
 
 }

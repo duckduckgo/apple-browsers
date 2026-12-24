@@ -19,7 +19,6 @@
 
 import SwiftUI
 import Subscription
-import Core
 
 /// Closure type for handling subscription selection through the user script handler
 /// Parameters: (productId: String, changeType: String?) where changeType is "upgrade", "downgrade", or nil for new purchase

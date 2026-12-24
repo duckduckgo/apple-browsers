@@ -25,4 +25,6 @@ public protocol OptOutAssistanceObserving: AnyObject {
     func attemptDidCreate(webView: WKWebView)
     func attemptWillRun(_ action: Action)
     func attemptNeedsUser(actionID: String)
+    /// The page reported the user's step done. The next action starts only after the runner's wait between actions.
+    func attemptUserTurnEnded(actionID: String)
 }

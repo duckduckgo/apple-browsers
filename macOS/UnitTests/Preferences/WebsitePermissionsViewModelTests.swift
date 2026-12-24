@@ -17,30 +17,25 @@
 //
 
 import Combine
-import FeatureFlags_macOS
 @_spi(Testing) import PixelKit
-import PrivacyConfig
 import XCTest
 @testable import DuckDuckGo_Privacy_Browser
 
 @MainActor
 final class WebsitePermissionsViewModelTests: XCTestCase {
     private var permissionManager: PermissionManagerMock!
-    private var featureFlagger: MockFeatureFlagger!
     private var defaults: WebsitePermissionDefaultsMock!
     private var pixelFiring: PixelKitMock!
 
     override func setUp() {
         super.setUp()
         permissionManager = PermissionManagerMock()
-        featureFlagger = MockFeatureFlagger(featuresStub: [FeatureFlag.aiChatNativeVoicePermissionFlow.rawValue: false])
         defaults = WebsitePermissionDefaultsMock()
         pixelFiring = PixelKitMock()
     }
 
     override func tearDown() {
         permissionManager = nil
-        featureFlagger = nil
         defaults = nil
         pixelFiring = nil
         super.tearDown()
@@ -137,7 +132,6 @@ final class WebsitePermissionsViewModelTests: XCTestCase {
         permissionManager.setPersistedPermissions(entries)
         let model = WebsitePermissionsViewModel(
             permissionManager: permissionManager,
-            featureFlagger: featureFlagger,
             defaults: defaults,
             pixelFiring: pixelFiring
         )
@@ -346,31 +340,15 @@ final class WebsitePermissionsViewModelTests: XCTestCase {
 
     // MARK: - Duck.ai Native Voice Permissions
 
-    func testWhenNativeVoiceFlowChangesThenDuckAiMicrophoneVisibilityUpdates() {
+    func testWhenDuckAiMicrophoneIsPersistedThenItIsHiddenAndKeptInStorage() {
         let timestamp = Date()
         let entries = [
             WebsitePermissionEntry(domain: "duck.ai", permissionType: .microphone, decision: .deny, lastModified: timestamp),
         ]
         let model = makeRecentsModel(entries, permissionManager: permissionManager)
-        let originalState = model.viewState
-        XCTAssertEqual(originalState.recents.first?.decision, .deny)
-        XCTAssertEqual(originalState.rows.first { $0.category == .microphone }?.count, 1)
-
-        featureFlagger.featuresStub[FeatureFlag.aiChatNativeVoicePermissionFlow.rawValue] = true
-        waitForViewStateUpdate(model) {
-            featureFlagger.triggerUpdate()
-        }
 
         XCTAssertFalse(model.viewState.hasRecents)
         XCTAssertEqual(model.viewState.rows.first { $0.category == .microphone }?.count, 0)
-        XCTAssertEqual(permissionManager.persistedDecision(forDomain: "duck.ai", permissionType: .microphone), .deny)
-
-        featureFlagger.featuresStub[FeatureFlag.aiChatNativeVoicePermissionFlow.rawValue] = false
-        waitForViewStateUpdate(model) {
-            featureFlagger.triggerUpdate()
-        }
-
-        XCTAssertEqual(model.viewState, originalState)
         XCTAssertEqual(permissionManager.persistedDecision(forDomain: "duck.ai", permissionType: .microphone), .deny)
         XCTAssertEqual(permissionManager.savedLastModified["duck.ai"]?[.microphone], timestamp)
         XCTAssertTrue(permissionManager.setPermissionCalls.isEmpty)
@@ -477,7 +455,6 @@ final class WebsitePermissionsViewModelTests: XCTestCase {
         permissionManager.setPersistedPermissions(entries)
         return WebsitePermissionsViewModel(
             permissionManager: permissionManager,
-            featureFlagger: featureFlagger,
             defaults: defaults,
             pixelFiring: pixelFiring
         )

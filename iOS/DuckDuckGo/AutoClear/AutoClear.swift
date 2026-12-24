@@ -19,7 +19,6 @@
 
 import Foundation
 import UIKit
-import Core
 
 protocol AutoClearing {
 
@@ -70,15 +69,12 @@ final class AutoClear: AutoClearing {
     private func shouldClearData(elapsedTime: TimeInterval) -> Bool {
         guard let settings = AutoClearSettingsModel(settings: appSettings) else { return false }
 
-        if ProcessInfo.processInfo.arguments.contains("autoclear-ui-test") {
-            return elapsedTime > 5
-        }
-
         switch settings.timing {
         case .termination:
             return false
         case .delay5min:
-            return elapsedTime > 5 * 60
+            let acceleratesFiveMinuteDelay = ProcessInfo.processInfo.arguments.contains("autoclear-ui-test")
+            return elapsedTime > (acceleratesFiveMinuteDelay ? 5 : 5 * 60)
         case .delay15min:
             return elapsedTime > 15 * 60
         case .delay30min:

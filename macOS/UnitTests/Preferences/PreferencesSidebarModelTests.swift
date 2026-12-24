@@ -42,6 +42,7 @@ final class PreferencesSidebarModelTests: XCTestCase {
     private var mockSubscriptionManager: SubscriptionManagerMock!
     private var pixelFiringMock: PixelKitMock!
     private var mockFeatureFlagger: MockFeatureFlagger!
+    private var mockAIChatFlagger: MockFeatureFlagger!
     private var mockPrivacyConfigurationManager: MockPrivacyConfigurationManager!
     private var mockSyncService: MockDDGSyncing!
     private var mockVPNGatekeeper: DefaultVPNFeatureGatekeeper!
@@ -54,11 +55,12 @@ final class PreferencesSidebarModelTests: XCTestCase {
         testNotificationCenter = NotificationCenter()
         mockDefaultBrowserPreferences = DefaultBrowserPreferences(defaultBrowserProvider: DefaultBrowserProviderMock())
         mockSubscriptionManager = SubscriptionManagerMock()
+        mockAIChatFlagger = MockFeatureFlagger(featuresStub: [:])
         mockAIChatPreferences = AIChatPreferences(
             storage: MockAIChatPreferencesStorage(),
             aiChatMenuConfiguration: MockAIChatConfig(),
             windowControllersManager: WindowControllersManagerMock(),
-            featureFlagger: MockFeatureFlagger()
+            featureFlagger: mockAIChatFlagger
         )
         mockWinBackOfferVisibilityManager = MockWinBackOfferVisibilityManager()
         let startedAt = Date().startOfDay
@@ -99,6 +101,7 @@ final class PreferencesSidebarModelTests: XCTestCase {
         mockSyncService = nil
         mockVPNGatekeeper = nil
         mockAIChatPreferences = nil
+        mockAIChatFlagger = nil
         mockWinBackOfferVisibilityManager = nil
         cancellables.removeAll()
         try super.tearDownWithError()
@@ -558,7 +561,6 @@ final class PreferencesSidebarModelTests: XCTestCase {
     // MARK: Tests for subscribed refresh notification triggers
 
     func testWhenNavigatingBetweenPanesThenPermissionRequestsAreUpdatedAndCleared() {
-        mockFeatureFlagger.featuresStub[FeatureFlag.websitePermissionsSettings.rawValue] = true
         let model = makeWebsitePermissionsSidebarModel()
         model.navigate(to: .websitePermission(.camera))
         model.resetWebsitePermissionRequest()
@@ -578,40 +580,6 @@ final class PreferencesSidebarModelTests: XCTestCase {
 
         XCTAssertEqual(model.selectedPane, .general)
         XCTAssertNil(model.websitePermissionTarget)
-    }
-
-    func testWhenWebsitePermissionsFlagChangesThenAvailabilityAndNavigationUpdateWithoutReopeningSettings() async {
-        mockFeatureFlagger.featuresStub[FeatureFlag.websitePermissionsSettings.rawValue] = false
-        let model = makeWebsitePermissionsSidebarModel()
-        XCTAssertFalse(model.sections.flatMap(\.panes).contains(.websitePermissions))
-        model.selectPane(.general)
-
-        model.navigate(to: .websitePermission(.autoplay))
-
-        XCTAssertEqual(model.selectedPane, .general)
-        XCTAssertNil(model.websitePermissionTarget)
-
-        for isEnabled in [true, false, true] {
-            let updated = expectation(description: "Website Permissions availability becomes \(isEnabled)")
-            let cancellable = model.$sections
-                .dropFirst()
-                .filter { $0.flatMap(\.panes).contains(.websitePermissions) == isEnabled }
-                .prefix(1)
-                .sink { _ in updated.fulfill() }
-
-            mockFeatureFlagger.featuresStub[FeatureFlag.websitePermissionsSettings.rawValue] = isEnabled
-            mockFeatureFlagger.triggerUpdate()
-            await fulfillment(of: [updated], timeout: 1)
-            withExtendedLifetime(cancellable) {}
-
-            if isEnabled {
-                model.navigate(to: .websitePermission(.autoplay))
-                XCTAssertEqual(model.selectedPane, .websitePermissions)
-                XCTAssertEqual(model.websitePermissionTarget, .autoplay)
-            } else {
-                XCTAssertNotEqual(model.selectedPane, .websitePermissions)
-            }
-        }
     }
 
     func testWhenExtensionManagementAvailabilityChangesThenExtensionsPaneVisibilityUpdates() async {
@@ -649,18 +617,33 @@ final class PreferencesSidebarModelTests: XCTestCase {
     }
 
     private func makeWebsitePermissionsSidebarModel() -> DuckDuckGo_Privacy_Browser.PreferencesSidebarModel {
-        let featureFlagger: MockFeatureFlagger = mockFeatureFlagger
-        return PreferencesSidebarModel(loadSections: { state in
+        PreferencesSidebarModel(loadSections: { state in
             PreferencesSection.defaultSections(
                 includingDuckPlayer: false,
                 includingSync: false,
                 includingAIChat: false,
                 includingYouTubeAdBlocking: false,
-                includingWebsitePermissions: featureFlagger.isFeatureOn(.websitePermissionsSettings),
+                includingWebsitePermissions: true,
                 includingExtensions: false,
                 subscriptionState: state
             )
         })
+    }
+
+    func testWhenBrowserToolPermissionsDestinationThenWindowOpensOnlyWithNativeSettingsFlag() {
+        let model = PreferencesSidebarModel(loadSections: PreferencesSection.defaultSections(
+            includingDuckPlayer: false, includingSync: false, includingAIChat: true, includingYouTubeAdBlocking: false,
+            includingWebsitePermissions: false, includingExtensions: false, subscriptionState: PreferencesSidebarSubscriptionState()))
+
+        model.navigate(to: PreferencesDestination.browserToolPermissions)
+        XCTAssertFalse(model.isBrowserAccessWindowPresented)
+        XCTAssertEqual(model.scrollTarget, .browserToolPermissions)
+
+        mockAIChatFlagger.featuresStub = [FeatureFlag.aiChatNativeSettings.rawValue: true]
+        model.resetScrollRequest()
+        model.navigate(to: PreferencesDestination.browserToolPermissions)
+        XCTAssertTrue(model.isBrowserAccessWindowPresented)
+        XCTAssertNil(model.scrollTarget)
     }
 
     func testModelReloadsSectionsWhenRefreshSectionsCalled() async throws {

@@ -63,7 +63,7 @@ class ReportTests(unittest.TestCase):
     MANIFEST = dict(revision="0123456789abcdef", dirty=False, macos="26.0", flags=["someFlag=on"],
                     launch=dict(language="en", locale="en_US", automation_port=None),
                     conditions=dict(appearance="light (system)", language="en", locale="en_US"),
-                    vm=dict(host="vm-1", macos="27.2.1"), rerun="cd /x && prove p.py --target vm-1",
+                    vm=dict(host="vm-1", macos="27.2.1"), rerun="cd /x && prove p.py --target vm-1", configuration="Debug",
                     build_hashes={"App": "a" * 64, "App.debug.dylib": "b" * 64},
                     running_hashes={"App": "a" * 64, "App.debug.dylib": "b" * 64})
 
@@ -78,6 +78,13 @@ class ReportTests(unittest.TestCase):
         positions = [text.index(f"## {s}\n") for s in ("Verified", "Evidence", "Outcome", "Details", "Unverified")]
         self.assertEqual(positions, sorted(positions))
         self.assertIn("## Verified\n\nCmd+T opens a new tab.", text)
+
+    def test_a_claim_that_did_not_pass_is_not_under_verified(self):
+        for rec, verdict in ((record([("2 tab(s) open", False, "1 tab(s) open")]), "FAIL"),
+                             (record(error="launch: NOT READY"), "INCONCLUSIVE")):
+            text = self.write(rec)
+            self.assertNotIn("## Verified", text)
+            self.assertIn(f"## Not verified ({verdict})\n\nCmd+T opens a new tab.", text)
 
     def test_outcome_lists_only_the_checks_that_ran(self):
         rec = record([("2 tab(s) open", True, None), ("pixel nope fired", False, "FAIL pixel nope not fired")],
@@ -106,7 +113,7 @@ class ReportTests(unittest.TestCase):
 
     def test_details_name_revision_target_flags_and_binary(self):
         details = self.write(record([("t", True, None)])).split("## Details")[1]
-        for want in ("`0123456789ab` (clean)", "VM vm-1 (macOS 27.2.1)", "someFlag=on", "locale en_US",
+        for want in ("`0123456789ab` (clean)", "App build: Debug configuration", "VM vm-1 (macOS 27.2.1)", "someFlag=on", "locale en_US",
                      "`bbbbbbbbbbbbbbbb…`", "same binary", "--target vm-1"):
             self.assertIn(want, details)
 
@@ -158,6 +165,13 @@ class CheckTests(unittest.TestCase):
         self.assertEqual(len(problems), 1)
         self.assertIn("supportsLocalOverriding: false", problems[0])
 
+    def test_a_debug_proof_passes(self):
+        self.assertEqual(self.problems('"""x"""\nCONFIGURATION = "Debug"\ndef run(mac):\n    pass\n'), [])
+
+    def test_refuses_a_configuration_other_than_ci_or_debug(self):
+        self.assertEqual(self.problems('"""x"""\nCONFIGURATION = "Release"\ndef run(mac):\n    pass\n'),
+                         ['CONFIGURATION must be "CI" or "Debug"'])
+
     def test_reports_a_syntax_error_without_running(self):
         self.assertTrue(self.problems('"""x"""\ndef run(mac)\n')[0].startswith("does not compile"))
 
@@ -207,6 +221,37 @@ class ActionEffectTests(unittest.TestCase):
     def test_actions_that_changed_the_tree_leave_no_warning(self):
         _, text = self.run_actions(dict(press="yes", clickel="yes", type="yes", key="yes"))
         self.assertNotIn("Warnings:", text)
+
+
+class PointerActionTests(unittest.TestCase):
+    """click's button and modifiers and drag's destination reach ax as the words it parses; bad ones never run."""
+    def ax_args(self, act, refused=False):
+        ran = []
+        mac = harness.Mac("t", tempfile.mkdtemp(), harness.Record())
+        mac._sh = lambda command, *args: (ran.append(args), (0, "done\nchanged=yes"))[1]
+        if refused:
+            self.assertRaises(harness.ProofError, act, mac)
+        else:
+            act(mac)
+        return ran
+
+    def test_click_passes_button_and_modifiers_after_the_target(self):
+        self.assertEqual(self.ax_args(lambda m: m.click("TabBarViewItem", nth=1, button="right")),
+                         [("clickel", "TabBarViewItem", "nth=1", "button=right")])
+        self.assertEqual(self.ax_args(lambda m: m.click("link", mods="cmd+shift")), [("clickel", "link", "mods=cmd+shift")])
+        self.assertEqual(self.ax_args(lambda m: m.click("link")), [("clickel", "link")])
+
+    def test_drag_passes_an_element_or_an_offset_as_its_destination(self):
+        self.assertEqual(self.ax_args(lambda m: m.drag("TabBarViewItem", nth=2, by=(0, -60))),
+                         [("drag", "TabBarViewItem", "nth=2", "--by", "0", "-60")])
+        self.assertEqual(self.ax_args(lambda m: m.drag("TabBarViewItem", to="Tabs", to_nth=1)),
+                         [("drag", "TabBarViewItem", "--to", "Tabs", "nth=1")])
+
+    def test_a_bad_button_modifier_or_destination_is_refused_before_ax_runs(self):
+        for act in (lambda m: m.click("x", button="back"), lambda m: m.click("x", mods="cmd+fn"),
+                    lambda m: m.drag("x"), lambda m: m.drag("x", to="y", by=(0, 1))):
+            with self.subTest():
+                self.assertEqual(self.ax_args(act, refused=True), [])
 
 
 class ConditionsRunTests(unittest.TestCase):
@@ -296,6 +341,15 @@ class ConditionsRunTests(unittest.TestCase):
         with self.assertRaises(harness.ProofError):
             harness.set_conditions(mac, dict(appearance="dark"), "vm-1", launched=False)
 
+    def test_relaunch_returns_the_new_pid_and_unexpected_output_is_setup_trouble(self):
+        mac, rec, _, _ = self.fake()
+        mac._sh = lambda command, *a: (0, "READY\nrelaunched pid=42 old=41 quit=SIGKILL")
+        self.assertEqual(mac.relaunch(force=True), 42)
+        mac._sh = lambda command, *a: (0, "READY")
+        with self.assertRaises(harness.ProofError):
+            mac.relaunch()
+        self.assertEqual(len(rec.action_errors), 1)
+
     def test_a_condition_that_does_not_take_is_setup_trouble(self):
         mac, rec, ran, _ = self.fake(fail=("window",))
         with self.assertRaises(harness.ProofError):
@@ -338,6 +392,38 @@ class TabCountTests(unittest.TestCase):
         self.assertEqual(mac.tab_count(), 0)
 
 
+class VPNStateTests(unittest.TestCase):
+    """expect_vpn reads the system's VPN state and default route, independent of what the app shows."""
+    def mac(self, *reads):
+        mac = harness.Mac("t", tempfile.mkdtemp(), harness.Record())
+        reads = list(reads)
+        mac._sh = lambda *a: (0, reads.pop(0) if len(reads) > 1 else reads[0]) if a == ("vpn",) else self.fail(f"ran {a}")
+        return mac
+
+    def test_connected_needs_the_system_state_and_the_route_through_the_tunnel(self):
+        mac = self.mac("vpn=connecting route=en0", "vpn=connected route=en0", "vpn=connected route=utun4")
+        mac.expect_vpn(True, timeout=5)
+        self.assertEqual(mac.rec.checks[-1][:2], ("DuckDuckGo VPN connected, traffic through utun", True))
+
+    def test_off_means_disconnected_or_never_set_up(self):
+        for read in ("vpn=disconnected route=en0", "vpn=none route=en0"):
+            with self.subTest(read=read):
+                self.assertTrue(self.mac(read).expect_vpn(False, timeout=1))
+
+    def test_a_vpn_never_set_up_says_where_to_set_it_up(self):
+        mac = self.mac("vpn=none route=en0")
+        with self.assertRaises(harness.CheckFailed):
+            mac.expect_vpn(True, timeout=1)
+        self.assertIn("vpn=none route=en0", mac.rec.checks[-1][2])
+        self.assertIn("VM-SETUP.md step 7", mac.rec.checks[-1][2])
+
+    def test_a_vpn_still_on_fails_the_check(self):
+        mac = self.mac("vpn=connected route=utun4")
+        with self.assertRaises(harness.CheckFailed):
+            mac.expect_vpn(False, timeout=1)
+        self.assertIn("vpn=connected route=utun4", mac.rec.checks[-1][2])
+
+
 class TelemetryNeedsMarkTests(unittest.TestCase):
     def test_expect_pixel_without_mark_is_refused_before_running_anything(self):
         mac = harness.Mac("t", tempfile.mkdtemp(), harness.Record())
@@ -374,6 +460,56 @@ class ActionErrorTests(unittest.TestCase):
         with self.assertRaises(harness.ProofError):
             mac.eventually("X shown", lambda: mac.find("X"), timeout=0, every=0)
         self.assertEqual(mac.rec.checks, [])
+
+
+class VPNLeftOnTests(unittest.TestCase):
+    """A VM run that ends with the VPN on turns it off in the popover; only the system's state says it worked."""
+    BUTTON, SWITCH, SHEET = "NavigationBarViewController.vpnButton", "TunnelControllerView.vpnToggle", "Turn off VPN"
+
+    def run_it(self, shown=(), turns_off=True, in_vm=True):
+        rec = harness.Record()
+        rec.phase = "proof"
+        mac = harness.Mac("t", tempfile.mkdtemp(), rec)
+        if in_vm:
+            with open(os.path.join(mac.evidence, "vm"), "w") as f:
+                f.write("vm-2\n")
+        state, self.pressed, self.reads = ["vpn=connected route=utun4"], [], 0
+
+        def sh(command, *a):
+            if command == "vpn":
+                self.reads += 1
+                return 0, state[0]
+            if a[:1] == ("find",):
+                return 0, f"AXButton {a[1]}" if a[1] in shown else ""
+            if a[:1] == ("press",):
+                self.pressed.append(a[1])
+                if a[1] == self.SHEET and turns_off:
+                    state[0] = "vpn=disconnected route=en0"
+                return 0, "changed=yes"
+            return 0, "yes"
+        mac._sh = sh
+        with mock.patch.object(harness.time, "sleep"):
+            harness._finish(mac, rec, mac.evidence)
+        return rec
+
+    def test_with_the_popover_closed_it_opens_it_and_confirms(self):
+        rec = self.run_it()
+        self.assertEqual(self.pressed, [self.BUTTON, self.SWITCH, self.SHEET])
+        self.assertIn("the VPN was on at the end of the proof", rec.warnings[-1])
+        self.assertFalse(any("VPN" in p for p in rec.problems))
+
+    def test_a_sheet_already_shown_is_only_confirmed(self):
+        self.run_it(shown=(self.SWITCH, self.SHEET))
+        self.assertEqual(self.pressed, [self.SHEET])
+
+    def test_a_vpn_still_on_is_a_problem(self):
+        with mock.patch.object(harness.time, "time", side_effect=[0, 0, 31]):
+            rec = self.run_it(turns_off=False)
+        self.assertIn("the popover didn't turn it off (vpn=connected route=utun4", rec.problems[0])
+
+    def test_this_mac_is_never_touched(self):
+        self.run_it(in_vm=False)
+        self.assertEqual((self.reads, self.pressed), (0, []))
 
 
 class FinalAppStateTests(unittest.TestCase):
@@ -429,6 +565,77 @@ class RecordingTests(unittest.TestCase):
         self.assertIn("CUT: another app came in front", rec.video["error"])
         self.assertIn("- screen recording cut short: ", text)
         self.assertNotIn("recording failed", text)
+
+    def test_a_recording_ended_early_is_stopped_once_and_noted_not_a_problem(self):
+        rec = record([("2 tab(s) open", True, None)])
+        rec.phase, rec.video = "proof", {}
+        mac = harness.Mac("t", tempfile.mkdtemp(), rec)
+        ran = []
+        mac._sh = lambda command, *a: ran.append((command, *a)) or (
+            (0, "recording.mp4 seconds=4.0 bytes=10") if command == "record" else (0, "yes"))
+        mac.end_recording("Finder comes to the front next")
+        mac.end_recording("again")
+        harness._finish(mac, rec, mac.evidence)
+        self.assertEqual([c for c in ran if c[0] == "record"], [("record", "stop")])
+        self.assertEqual(rec.video["seconds"], 4.0)
+        self.assertEqual(rec.notes, ["the recording ends early: Finder comes to the front next"])
+        self.assertEqual(rec.problems, [])
+        self.assertEqual(harness.label(rec), ("PASS", 0))
+
+    def test_a_recording_that_fails_to_end_is_a_problem_without_the_callers_reason(self):
+        rec = harness.Record()
+        rec.video = {}
+        mac = harness.Mac("t", tempfile.mkdtemp(), rec)
+        mac._sh = lambda *a: (1, "recording.mp4 seconds=2.0 bytes=10\nCUT: the app's window moved, resized or closed")
+        mac.end_recording("Finder comes to the front next")
+        self.assertNotIn("ended", rec.video)
+        self.assertEqual(rec.notes, [])
+        self.assertEqual(len(rec.problems), 1)
+        self.assertIn("screen recording cut short", rec.problems[0])
+
+    def test_a_signal_while_ending_a_recording_waits_for_the_stop_then_stops_the_run(self):
+        rec = harness.Record()
+        rec.video = {}
+        mac = harness.Mac("t", tempfile.mkdtemp(), rec)
+        before = signal.getsignal(signal.SIGTERM)
+
+        def stop(*a):
+            os.kill(os.getpid(), signal.SIGTERM)
+            return 0, "recording.mp4 seconds=2.0 bytes=10"
+        mac._sh = stop
+        with self.assertRaises(harness._Stop):
+            mac.end_recording("why")
+        self.assertEqual(rec.video["ended"], "why")
+        self.assertIs(signal.getsignal(signal.SIGTERM), before)
+
+    def test_the_recording_stop_runs_outside_the_terminals_process_group(self):
+        """Ctrl-C reaches every process in the terminal's foreground group: the stop runs in its own session, so the
+        encoder finishes, while other verify.sh steps stay in the group and stop with the run."""
+        fake = os.path.join(tempfile.mkdtemp(), "verify.sh")
+        with open(fake, "w") as f:
+            f.write("#!/bin/bash\n/usr/bin/python3 -I -c 'import os; print(\"sid=%d\" % os.getsid(0))'\n"
+                    "echo 'recording.mp4 seconds=1.0 bytes=1'\n")
+        os.chmod(fake, 0o755)
+        rec = harness.Record()
+        rec.video = {}
+        mac = harness.Mac("t", tempfile.mkdtemp(), rec)
+        with mock.patch.object(harness, "VERIFY_SH", fake):
+            mac.end_recording("why")
+            _, other = mac._sh("ax", "front")
+        with open(os.path.join(mac.evidence, "transcript.jsonl")) as f:
+            stop = json.loads(f.readline())["out"]
+        self.assertNotIn(f"sid={os.getsid(0)}\n", stop)
+        self.assertIn(f"sid={os.getsid(0)}", other)
+        self.assertEqual(rec.video["ended"], "why")
+
+    def test_ending_a_recording_that_is_off_or_failed_does_nothing(self):
+        for video in (None, {"error": "screen recording not started: x"}):
+            rec = harness.Record()
+            rec.video = video
+            mac = harness.Mac("t", tempfile.mkdtemp(), rec)
+            mac._sh = lambda *a: self.fail("nothing to stop")
+            mac.end_recording("why")
+            self.assertEqual(rec.notes, [])
 
     def test_no_video_records_nothing_and_says_so(self):
         rec, ran, text = self.finish((0, "recording.mp4 seconds=1 bytes=1"), video=False)
@@ -620,15 +827,16 @@ if __name__ == "__main__":
 
 
 class MacGrantTests(unittest.TestCase):
-    def run_on_mac(self, grants):
+    def run_on_mac(self, grants, **proof):
         evidence, ran = tempfile.mkdtemp(), []
+        self.ran = ran
 
         def sh(mac, command, *args):
             ran.append((command, *args))
             if (command, *args) == ("ax", "grants"):
                 return 0, grants
             return (0, "appearance=unset (app setting)") if command == "appearance" else (0, "")
-        mod = types.SimpleNamespace(__doc__="Claim.", run=lambda mac: None)
+        mod = types.SimpleNamespace(__doc__="Claim.", run=lambda mac: None, **proof)
         real = harness.Mac._sh
         harness.Mac._sh = sh
         try:
@@ -649,3 +857,60 @@ class MacGrantTests(unittest.TestCase):
     def test_both_grants_let_the_build_start(self):
         _, ran = self.run_on_mac("accessibility=true screen-recording=true")
         self.assertIn("build", ran)
+
+    def test_the_build_uses_the_proofs_configuration(self):
+        for proof, want in (({}, "CI"), (dict(CONFIGURATION="Debug"), "Debug")):
+            with self.subTest(want=want):
+                self.run_on_mac("accessibility=true screen-recording=true", **proof)
+                build = next(c for c in self.ran if c[0] == "build")
+                self.assertEqual(build[build.index("--configuration") + 1], want)
+
+    def test_onboarding_is_kept_only_when_the_proof_asks(self):
+        for proof, kept in (({}, False), (dict(ONBOARDING=True), True)):
+            with self.subTest(kept=kept):
+                rec, _ = self.run_on_mac("accessibility=true screen-recording=true", **proof)
+                build = next(c for c in self.ran if c[0] == "build")
+                self.assertEqual("--keep-onboarding" in build, kept)
+                self.assertEqual("ONBOARDING: the Welcome flow is kept, not skipped" in rec.notes, kept)
+
+    def test_a_non_bool_onboarding_is_refused_by_check(self):
+        with tempfile.NamedTemporaryFile("w", suffix=".py", delete=False) as f:
+            f.write('"""x"""\nONBOARDING = "yes"\n\n\ndef run(mac):\n    pass\n')
+        self.assertIn("ONBOARDING must be True or False", harness.load(f.name)[1])
+
+
+class DefaultsTests(unittest.TestCase):
+    """A proof's DEFAULTS are app user defaults written before launch, each with the type its value has."""
+    def problems(self, defaults):
+        with tempfile.NamedTemporaryFile("w", suffix=".py", delete=False) as f:
+            f.write(f'"""x"""\nDEFAULTS = {defaults}\n\n\ndef run(mac):\n    pass\n')
+        return harness.load(f.name)[1]
+
+    def test_bools_whole_numbers_and_strings_are_accepted(self):
+        self.assertEqual(self.problems('{"a": True, "b": 3, "c": "x"}'), [])
+        self.assertEqual(self.problems("{}"), [])
+
+    def test_each_bad_declaration_is_refused_by_check(self):
+        for bad in ('{"a": 1.5}', '{"a": None}', '{"a": [1]}', '{"": True}', '["a"]', '{1: True}'):
+            with self.subTest(bad=bad):
+                self.assertEqual(self.problems(bad),
+                                 ["DEFAULTS must map user defaults keys to True/False, a whole number or a string"])
+
+    def test_each_default_is_written_before_the_build_and_noted(self):
+        evidence, ran = tempfile.mkdtemp(), []
+
+        def sh(mac, command, *args):
+            ran.append((command, *args))
+            if (command, *args) == ("ax", "grants"):
+                return 0, "accessibility=true screen-recording=true"
+            return (0, "appearance=unset (app setting)") if command == "appearance" else (0, "")
+        mod = types.SimpleNamespace(__doc__="Claim.", run=lambda mac: None, DEFAULTS={"on": True, "n": 2, "s": "x"})
+        with mock.patch.object(harness.Mac, "_sh", sh):
+            rec, _ = harness.run_one(mod, os.path.join(evidence, "p.py"), evidence, "t", "mac", False, harness.ROOT,
+                                     "rerun", evidence)
+        written = [c for c in ran if c[0] == "set-default"]
+        self.assertEqual(written, [("set-default", "on", "bool", "true"), ("set-default", "n", "int", 2),
+                                   ("set-default", "s", "string", "x")])
+        commands = [c[0] for c in ran]
+        self.assertLess(max(i for i, c in enumerate(commands) if c == "set-default"), commands.index("build"))
+        self.assertIn("DEFAULTS: on = True, written before launch", rec.notes)

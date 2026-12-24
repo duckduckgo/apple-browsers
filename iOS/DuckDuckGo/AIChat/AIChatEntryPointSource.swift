@@ -17,9 +17,13 @@
 //  limitations under the License.
 //
 
+import AppExtensionTelemetry
 import Foundation
 import AIChat
-import Core
+import AppRouting
+import AppStatistics
+import AppTelemetry
+import BrowserPrivacy
 import PixelKit
 
 /// Fires as `m_aichat_entry_point`; the `m_` prefix plus the platform suffix are applied by PixelKit.
@@ -76,6 +80,10 @@ public enum AIChatEntryPointSource: String, CaseIterable {
     case tabsBarExistingChat = "tabs_bar_existing_chat"
     case tabsBarButton = "tabs_bar_button"
     case newTabLongPressMenu = "new_tab_long_press_menu"
+    case imageLongPress = "image_long_press"
+    case linkLongPress = "link_long_press"
+    case tabSwitcherLongPress = "tab_switcher_long_press"
+    case tabSwitcherSelectMode = "tab_switcher_select_mode"
     case chatHistoryNewChat = "chat_history_new_chat"
     case chatHistoryOpenChat = "chat_history_open_chat"
     case chatHistoryViewAll = "chat_history_view_all"
@@ -92,6 +100,7 @@ public enum AIChatEntryPointSource: String, CaseIterable {
     case widgetFavorite = "widget_favorite"
     case widgetLockScreen = "widget_lock_screen"
     case widgetControlCenter = "widget_control_center"
+    case widgetRecentChats = "widget_recent_chats"
     case addressBarCustomButton = "address_bar_custom_button"
     case toolbarCustomButton = "toolbar_custom_button"
     case siri
@@ -100,6 +109,7 @@ public enum AIChatEntryPointSource: String, CaseIterable {
     case appOpen = "app_open"
     case tabSwipe = "tab_swipe"
     case ddgHomepage = "ddg_homepage"
+    case shareSheet = "share_sheet"
 }
 
 extension AIChatEntryPointSource {
@@ -123,10 +133,11 @@ extension AIChatEntryPointSource {
         if let widgetSource = WidgetSourceType(rawValue: rawValue) {
             return widgetSource.aiChatEntryPointSource
         }
-        // `AIVoiceChatIntent` and Settings → Subscription write these, and they are not a `WidgetSourceType`.
+        // Siri, Settings → Subscription and Ask Duck.ai in the share sheet write these. They are not a `WidgetSourceType`.
         switch rawValue {
         case VoiceEntryPointSource.siri.rawValue: return .siri
         case AIChatEntryPointSource.paidSettings.rawValue: return .paidSettings
+        case AIChatShareDeepLink.sourceValue: return .shareSheet
         default: return .deepLinkOther
         }
     }
@@ -169,6 +180,7 @@ extension WidgetSourceType {
         case .favorite: return .widgetFavorite
         case .lockscreenComplication: return .widgetLockScreen
         case .controlCenter: return .widgetControlCenter
+        case .recentChats: return .widgetRecentChats
         }
     }
 }

@@ -17,9 +17,13 @@
 //  limitations under the License.
 //
 
+import AppExtensionTelemetry
+import BrowserPrivacy
 import Foundation
 import Testing
-@testable import Core
+import AppRouting
+@testable import AppStatistics
+@testable import AppTelemetry
 @testable import DuckDuckGo
 @_spi(Testing) import PixelKit
 
@@ -40,7 +44,8 @@ struct AIChatEntryPointSourceTests {
             .quickActionsMedium: .widgetQuickActionsMedium,
             .favorite: .widgetFavorite,
             .lockscreenComplication: .widgetLockScreen,
-            .controlCenter: .widgetControlCenter
+            .controlCenter: .widgetControlCenter,
+            .recentChats: .widgetRecentChats
         ]
 
         for (widgetSource, entryPoint) in expected {
@@ -63,6 +68,13 @@ struct AIChatEntryPointSourceTests {
     @Test("The subscription Duck.ai link resolves to paid_settings", .timeLimit(.minutes(1)))
     func paidSettingsSourceResolves() {
         #expect(AIChatEntryPointSource.forDeepLink(AIChatEntryPointSource.paidSettingsDeepLink) == .paidSettings)
+    }
+
+    @available(iOS 16, *)
+    @Test("The Ask Duck.ai share sheet link resolves to share_sheet", .timeLimit(.minutes(1)))
+    func shareSheetSourceResolves() {
+        let url = AIChatShareDeepLink.url(contentID: UUID(), appBundleIdentifier: "com.duckduckgo.mobile.ios")
+        #expect(AIChatEntryPointSource.forDeepLink(AIChatShareDeepLink.normalized(url, appBundleIdentifier: "com.duckduckgo.mobile.ios")) == .shareSheet)
     }
 
     @available(iOS 16, *)
@@ -124,11 +136,16 @@ struct AIChatEntryPointSourceTests {
         #expect(AIChatEntryPointSource.returnToChatCard.rawValue == "return_to_chat_card")
         #expect(AIChatEntryPointSource.tabSwitcherExistingChat.rawValue == "tab_switcher_existing_chat")
         #expect(AIChatEntryPointSource.ddgHomepage.rawValue == "ddg_homepage")
+        #expect(AIChatEntryPointSource.shareSheet.rawValue == "share_sheet")
         #expect(AIChatEntryPointSource.browsingMenuNTP.rawValue == "browsing_menu_ntp")
         #expect(AIChatEntryPointSource.browsingMenuWebpage.rawValue == "browsing_menu_webpage")
         #expect(AIChatEntryPointSource.browsingMenuDuckAI.rawValue == "browsing_menu_duckai")
         #expect(AIChatEntryPointSource.duckAINewChat.rawValue == "duck_ai_new_chat")
         #expect(AIChatEntryPointSource.swipeUpNewChat.rawValue == "swipe_up_new_chat")
+        #expect(AIChatEntryPointSource.imageLongPress.rawValue == "image_long_press")
+        #expect(AIChatEntryPointSource.linkLongPress.rawValue == "link_long_press")
+        #expect(AIChatEntryPointSource.tabSwitcherLongPress.rawValue == "tab_switcher_long_press")
+        #expect(AIChatEntryPointSource.tabSwitcherSelectMode.rawValue == "tab_switcher_select_mode")
     }
 
     // MARK: - In-page navigations

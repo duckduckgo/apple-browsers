@@ -1,0 +1,40 @@
+{
+    "aichat_share-sheet_received": {
+        "description": "The app opened from Ask Duck.ai in the share sheet with shared content to attach, and the share sheet feature flag is on.",
+        "owners": ["aataraxiaa"],
+        "triggers": ["user_interaction"],
+        "suffixes": ["daily_count", "platform", "form_factor"],
+        "parameters": [
+            "appVersion",
+            {
+                "key": "kind",
+                "type": "string",
+                "description": "What was shared: images, PDFs, or only text or a link.",
+                "enum": ["image", "pdf", "text"]
+            },
+            {
+                "key": "file_count",
+                "type": "string",
+                "description": "Number of images and PDFs shared, bucketed.",
+                "enum": ["0", "1", "2-5", "6+"]
+            }
+        ],
+        "expires": "2027-06-30"
+    },
+    "aichat_share-sheet_attach_failed": {
+        "description": "Content from Ask Duck.ai in the share sheet could not all be attached to the new Duck.ai chat.",
+        "owners": ["aataraxiaa"],
+        "triggers": ["exception"],
+        "suffixes": ["daily_count", "platform", "form_factor"],
+        "parameters": [
+            "appVersion",
+            {
+                "key": "reason",
+                "type": "string",
+                "description": "content_unavailable: the share could not be read. file_unreadable: a shared file could not be read or decoded. not_attached: no model takes the files, a PDF was rejected, or this iPad has no full-tab Duck.ai chat input. over_limit: more images than the tier's limit. models_unavailable: Duck.ai's model list didn't load in time, so only the text was kept.",
+                "enum": ["content_unavailable", "file_unreadable", "not_attached", "over_limit", "models_unavailable"]
+            }
+        ],
+        "expires": "2027-06-30"
+    }
+}

@@ -22,7 +22,9 @@ import SwiftUI
 import UIKit
 import PrivacyConfig
 import Combine
-import Core
+import AppEnvironment
+import AppStatistics
+import BrowserPrivacy
 import Configuration
 import FeatureFlags_iOS
 
@@ -81,10 +83,6 @@ class DebugScreensViewModel: ObservableObject {
     var pushController: ((UIViewController) -> Void)?
 
     var cancellables = Set<AnyCancellable>()
-
-    lazy var debugStoryboard = {
-        UIStoryboard(name: "Debug", bundle: nil)
-    }()
 
     init(dependencies: DebugScreen.Dependencies) {
         self.dependencies = dependencies
@@ -162,7 +160,7 @@ class DebugScreensViewModel: ObservableObject {
 
     func navigateToController(_ screen: DebugScreen) {
         switch screen {
-        case .controller(_, let controllerBuilder):
+        case .controller(_, _, let controllerBuilder):
             pushController?(controllerBuilder(self.dependencies))
         case .view, .action:
             assertionFailure("Should not be pushing SwiftUI view as controller")

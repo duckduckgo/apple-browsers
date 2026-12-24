@@ -48,6 +48,7 @@ protocol NewTabPageControllerDelegate: AnyObject {
     /// The customization sheet was dismissed.
     func newTabPageDidCloseCustomization(_ controller: any NewTabPage)
     func newTabPageDidRequestSearch(_ controller: any NewTabPage, textEntryMode: TextEntryMode)
+    func newTabPageDidFocusInputAutomatically(_ controller: any NewTabPage)
     func newTabPageDidOpenDuckAIOnboardingPromo(_ controller: any NewTabPage)
 }
 
@@ -62,5 +63,6 @@ extension NewTabPageControllerDelegate {
     func newTabPageDidOpenCustomization(_ controller: any NewTabPage) { }
     func newTabPageDidCloseCustomization(_ controller: any NewTabPage) { }
     func newTabPageDidRequestSearch(_ controller: any NewTabPage, textEntryMode: TextEntryMode) { }
+    func newTabPageDidFocusInputAutomatically(_ controller: any NewTabPage) { }
     func newTabPageDidOpenDuckAIOnboardingPromo(_ controller: any NewTabPage) { }
 }

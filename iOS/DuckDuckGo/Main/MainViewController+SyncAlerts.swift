@@ -17,8 +17,8 @@
 //  limitations under the License.
 //
 
+import UIKit
 import Foundation
-import Core
 
 extension MainViewController: SyncAlertsPresenting {
     func showSyncPausedAlert(for error: AsyncErrorType) {
@@ -45,7 +45,7 @@ extension MainViewController: SyncAlertsPresenting {
                 informative: UserText.syncBadBookmarksRequestAlertDescription)
         case .badRequestCredentials:
             showSyncPausedAlert(
-                title: UserText.syncBookmarkPausedAlertTitle,
+                title: UserText.syncCredentialsPausedAlertTitle,
                 informative: UserText.syncBadCredentialsRequestAlertDescription)
         case .creditCardsCountLimitExceeded, .creditCardsRequestSizeLimitExceeded:
             showSyncPausedAlert(

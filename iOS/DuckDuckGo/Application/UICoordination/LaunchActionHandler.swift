@@ -18,7 +18,9 @@
 //
 
 import UIKit
-import Core
+import AppRouting
+import AppTelemetry
+import BrowserPrivacy
 import PixelKit
 
 enum LaunchAction {
@@ -146,24 +148,21 @@ final class LaunchActionHandler: LaunchActionHandling {
         // Only the first action finds the drawn page; a link opened later while active doesn't.
         let drewNewTabPage = self.drewNewTabPage
         self.drewNewTabPage = false
+        launchSourceManager.handleAppAction(action)
         switch action {
         case .openURL(let url):
-            launchSourceManager.setSource(.URL)
             keyboardPresenter.appOpenKeyboardDeclined()
             openURL(url)
             releaseNewTabPageLeftUnderAction(drewNewTabPage)
         case .handleShortcutItem(let shortcutItem):
-            launchSourceManager.setSource(.shortcut)
             keyboardPresenter.appOpenKeyboardDeclined()
             shortcutItemHandler.handleShortcutItem(shortcutItem)
             releaseNewTabPageLeftUnderAction(drewNewTabPage)
         case .handleUserActivity(let userActivity):
-            launchSourceManager.setSource(.standard)
             keyboardPresenter.appOpenKeyboardDeclined()
             userActivityHandler.handleUserActivity(userActivity)
             releaseNewTabPageLeftUnderAction(drewNewTabPage)
         case .standardLaunch(let lastBackgroundDate, let isFirstForeground, let hasCompletedAuthentication):
-            launchSourceManager.setSource(.standard)
             // A New Tab Page the launch drew stands; the rest is the outcome decided on foreground.
             let outcome: IdleReturnOutcome = drewNewTabPage ? .afterIdle(treatment: .ntp, timeAwayMs: idleReturnOutcome.timeAwayMs) : idleReturnOutcome
             let isAfterIdleReturn = outcome.isAfterIdle
@@ -207,6 +206,7 @@ final class LaunchActionHandler: LaunchActionHandling {
     }
 
     private func openURL(_ url: URL) {
+        let url = AIChatShareDeepLink.normalized(url, appBundleIdentifier: Bundle.main.bundleIdentifier)
         Logger.sync.debug("App launched with url \(url.shortDescription)")
         fireAppLaunchedWithExternalLinkPixel(url: url)
         guard urlHandler.shouldProcessDeepLink(url) else { return }

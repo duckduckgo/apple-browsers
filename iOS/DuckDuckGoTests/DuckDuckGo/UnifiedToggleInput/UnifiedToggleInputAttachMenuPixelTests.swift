@@ -18,7 +18,6 @@
 //
 
 import AIChat
-import Core
 @_spi(Testing) import PixelKit
 import Testing
 import UIKit
@@ -29,7 +28,7 @@ import UniformTypeIdentifiers
 @Suite("Attach menu pixels")
 struct UnifiedToggleInputAttachMenuPixelTests {
 
-    private static let surfaces: [UnifiedToggleInputPixelSurface] = [.addressBar, .duckAI, .contextualChat]
+    private nonisolated static let surfaces: [UnifiedToggleInputPixelSurface] = [.addressBar, .duckAI, .contextualChat]
 
     // MARK: - Reporter: name, params and frequency
 

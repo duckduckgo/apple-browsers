@@ -4,6 +4,8 @@ Run: python3 -m unittest discover -s .agents/skills/verify-macos-browser/tests -
 """
 import os
 import plistlib
+import re
+import subprocess
 import sys
 import unittest
 
@@ -171,6 +173,83 @@ class JudgeTests(unittest.TestCase):
     def test_left_running(self):
         self.assertIsNone(selftest.judge_left("\n"))
         self.assertEqual(selftest.judge_left("in vm-1: 812 screencapture\n"), "still running: in vm-1: 812 screencapture")
+
+
+SYSEXT = """3 extension(s)
+--- com.apple.system_extension.network_extension
+enabled	active	teamID	bundleID (version)	name	[state]
+		HKE973VLUW	com.duckduckgo.macos.vpn.network-extension.debug (1.220.0/904.156549208)	DuckDuckGo VPN Network Extension	[terminated waiting to uninstall on reboot]
+*	*	HKE973VLUW	com.duckduckgo.macos.vpn.network-extension.debug (1.220.0/904.169489389)	DuckDuckGo VPN Network Extension	[activated enabled]
+"""
+NC = """Available network connection services in the current set (*=enabled):
+* (Disconnected)   60714000-F58B-4E6D-A166-E354AD55D4E4 VPN (com.duckduckgo.macos.vpn.debug) "DuckDuckGo VPN"   [VPN:com.duckduckgo.macos.vpn.debug]
+"""
+
+
+class VPNSetupTests(unittest.TestCase):
+    """selftest --vpn: the VM's one-time VPN setup (VM-SETUP.md section 7) read over ssh, then the worked VPN proof."""
+    def test_the_extension_must_be_activated_and_enabled(self):
+        self.assertIsNone(selftest.judge_vpn_extension(SYSEXT))
+        only_old = "\n".join(line for line in SYSEXT.splitlines() if "activated" not in line)
+        self.assertEqual(selftest.judge_vpn_extension(only_old), "com.duckduckgo.macos.vpn.network-extension.debug is "
+                                                                 "terminated waiting to uninstall on reboot")
+        self.assertEqual(selftest.judge_vpn_extension("0 extension(s)\n"),
+                         "no com.duckduckgo.macos.vpn.network-extension.debug in systemextensionsctl list")
+
+    def test_the_configuration_must_be_there_and_off(self):
+        self.assertIsNone(selftest.judge_vpn_configuration(NC))
+        self.assertEqual(selftest.judge_vpn_configuration(NC.replace("Disconnected", "Connected")), "the VPN is on (Connected)")
+        self.assertEqual(selftest.judge_vpn_configuration(NC.splitlines()[0]),
+                         "no DuckDuckGo VPN configuration in scutil --nc list")
+
+    def test_each_vpn_failure_names_its_fix(self):
+        for step in ("VPN system extension activated", "VPN configuration installed and off"):
+            self.assertIn("VM-SETUP.md section 7", selftest.fix_for(step, "no x"), step)
+        self.assertIn("Turn off VPN", selftest.fix_for("VPN configuration installed and off", "the VPN is on (Connected)"))
+        proof = "prove t12_vpn_toggle.py"
+        self.assertIn("staging subscription", selftest.fix_for(
+            proof, "INCONCLUSIVE: press NavigationBarViewController.vpnButton: exit 2: NOT FOUND (report: /r)"))
+        self.assertIn("register the VM with the team (VM-SETUP.md section 7)",
+                      selftest.fix_for(proof, "INCONCLUSIVE: setup: PROFILE WITHOUT THIS VM (vm-1)"))
+        self.assertIn("features/vpn.md", selftest.fix_for(
+            proof, "FAIL: proof: check failed: DuckDuckGo VPN connected, traffic through utun (report: /r)"))
+
+    def test_vpn_checks_come_before_the_build_and_the_vpn_proof_after_the_others(self):
+        run = selftest.Run("/tmp/20261119-120000-selftest-abcd", vpn=True)
+        setup, _, rest = run.vm_steps("vm-1", [], set())
+        names = [n for n, _ in setup]
+        grants = names.index("Screen Recording grant over ssh")
+        self.assertEqual(names[grants + 1:grants + 4], ["VPN system extension activated",
+                                                         "VPN configuration installed and off",
+                                                         "app launches and shows a window"])
+        self.assertEqual([n for n, _ in rest], ["prove must_fail.py", "prove t3_fixture_page.py",
+                                                "prove t12_vpn_toggle.py", "nothing left running",
+                                                "VM lock released at the end"])
+        for name in names + [n for n, _ in rest]:
+            self.assertTrue(selftest.fix_for(name, "why"), name)
+
+    def test_the_vpn_checks_read_over_ssh(self):
+        run, calls = selftest.Run("/tmp/20261119-120000-selftest-abcd", vpn=True), []
+        run.ssh = lambda host, script, timeout=120: calls.append(script) or (0, SYSEXT if "systemextensionsctl" in script else NC)
+        steps = dict(run.vm_steps("vm-1", [], set())[0])
+        self.assertIsNone(steps["VPN system extension activated"]())
+        self.assertIsNone(steps["VPN configuration installed and off"]())
+        self.assertEqual(calls, ["systemextensionsctl list", "scutil --nc list"])
+
+    def test_vpn_needs_a_vm(self):
+        bin_ = os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "bin", "verify-macos-browser")
+        for argv in (["--target", "mac", "--vpn"], ["--vpn", "--bogus"]):
+            p = subprocess.run([sys.executable, "-I", bin_, "selftest", *argv], capture_output=True, text=True, timeout=60)
+            self.assertEqual(p.returncode, 64, argv)
+
+
+class LeftRunningTests(unittest.TestCase):
+    def test_the_pattern_matches_this_macs_app_and_the_vm_app(self):
+        for command in ("/Users/me/dd/Build/Products/Debug/DuckDuckGo - verify-t1.app/Contents/MacOS/DuckDuckGo - verify-t1",
+                        "/Applications/DuckDuckGo - verify.app/Contents/MacOS/DuckDuckGo - verify-t1 -AppleLanguages (en)",
+                        "/Applications/DuckDuckGo - verify.app/Contents/Library/LoginItems/DuckDuckGo VPN.app/Contents/MacOS/DuckDuckGo VPN"):
+            self.assertTrue(re.search(selftest.LEFT_RUNNING, command), command)
+        self.assertFalse(re.search(selftest.LEFT_RUNNING, "/Applications/DuckDuckGo.app/Contents/MacOS/DuckDuckGo"))
 
 
 class ResultTests(unittest.TestCase):

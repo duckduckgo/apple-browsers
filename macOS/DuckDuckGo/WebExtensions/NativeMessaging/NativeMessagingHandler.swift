@@ -93,7 +93,7 @@ final class NativeMessagingHandler: WebExtensionNativeMessagingHandling {
     }
 
     /// One reply is enough for `sendNativeMessage`, so the wait has a bound.
-    static let defaultSingleMessageTimeout: TimeInterval = 10
+    nonisolated static let defaultSingleMessageTimeout: TimeInterval = 10
 
     private let singleMessageTimeout: TimeInterval
 
@@ -230,6 +230,14 @@ final class NativeMessagingHandler: WebExtensionNativeMessagingHandling {
 
     func hasOpenPorts(for context: WKWebExtensionContext) -> Bool {
         sessions.values.contains { $0.extensionIdentifier == context.uniqueIdentifier }
+    }
+
+    func closePorts(forExtensionWithIdentifier identifier: String) {
+        for (key, session) in sessions where session.extensionIdentifier == identifier {
+            Logger.webExtensions.info("[NativeMessaging] port-closed-by-unload session=\(session.diagnosticIdentifier, privacy: .public)")
+            sessions[key] = nil
+            session.stop()
+        }
     }
 
     func sendMessage(_ message: Any,

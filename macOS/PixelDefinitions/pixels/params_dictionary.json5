@@ -551,7 +551,7 @@
     "onboardingVariantSearchExperience": {
         "key": "variant_search_experience",
         "type": "string",
-        "description": "Whether the user searched or chatted at the onboarding 'Try a search or AI chat' step, whatever their Search & Duck.ai choice (the search_plus_duckai prefix is historical). Sent on every onboarding pixel after that choice.",
+        "description": "Whether the user searched or chatted at the onboarding 'Try a search or AI chat' step, whatever their Search & Duck.ai choice (the search_plus_duckai prefix is historical). Sent on that step's own pixel and the contextual onboarding pixels after it, never on linear step pixels.",
         "enum": ["search_plus_duckai-search", "search_plus_duckai-chat"]
     },
     "nextStepsDaysSinceInstall": {
@@ -685,7 +685,18 @@
         "key": "extension",
         "type": "string",
         "description": "The extension's name in the Chrome Web Store catalog, or other for an extension the catalog doesn't list. Keep in sync with ExtensionsCatalogSubfeature.",
-        "enum": ["bitwarden", "onePassword", "lastPass", "iCloudPasswords", "darkReader", "protonPass", "dashlane", "other"]
+        "enum": [
+            "bitwarden",
+            "onePassword",
+            "lastPass",
+            "iCloudPasswords",
+            "darkReader",
+            "protonPass",
+            "dashlane",
+            "nordPass",
+            "roboForm",
+            "other"
+        ]
     },
     "web_extension_count": {
         "key": "count",

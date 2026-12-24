@@ -21,18 +21,22 @@ import Foundation
 /// The step titles the user sees during an assisted opt-out, taken in order from the `step` labels in the broker JSON.
 public struct AssistedOptOutSteps: Equatable, Sendable {
     public let titles: [String]
+    /// Shown for every hand-off to the user, since each one asks them to verify. It's the step label of the broker's last `userAssist` action.
+    public let userTurnTitle: String?
 
-    public init(titles: [String]) {
+    public init(titles: [String], userTurnTitle: String? = nil) {
         self.titles = titles
+        self.userTurnTitle = userTurnTitle
     }
 
     public init(actions: [Action]) {
         var titles: [String] = []
-        let labels = actions.flatMap(\.nestedActionObjects).compactMap { $0["step"] as? String }
-        for label in labels where !titles.contains(label) {
+        let objects = actions.flatMap(\.nestedActionObjects)
+        for label in objects.compactMap({ $0["step"] as? String }) where !titles.contains(label) {
             titles.append(label)
         }
         self.titles = titles
+        self.userTurnTitle = objects.last { $0["actionType"] as? String == ActionType.userAssist.rawValue }?["step"] as? String
     }
 
     public func index(of action: Action) -> Int? {

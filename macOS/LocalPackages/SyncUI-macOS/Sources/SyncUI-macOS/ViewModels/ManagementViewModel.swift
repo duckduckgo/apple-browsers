@@ -19,7 +19,7 @@
 import Foundation
 
 @MainActor
-public protocol ManagementViewModel: ObservableObject {
+public protocol ManagementViewModel: ObservableObject, Sendable {
 
     var isDataSyncingAvailable: Bool { get }
     var isConnectingDevicesAvailable: Bool { get }
@@ -27,7 +27,6 @@ public protocol ManagementViewModel: ObservableObject {
     var isAccountRecoveryAvailable: Bool { get }
     var isAppVersionNotSupported: Bool { get }
     var isAIChatSyncEnabled: Bool { get }
-    var isImprovedPairingFlowEnabled: Bool { get }
     var deviceActivityAccountID: String? { get }
     var deviceActivityNavigationRequest: UUID? { get }
     var notificationSettings: SyncNotificationSettingsViewModel { get }
@@ -71,7 +70,6 @@ public protocol ManagementViewModel: ObservableObject {
 
     func presentDeleteAccount() async
     func presentDeviceDetails(_ device: SyncDevice) async
-    func presentRemoveDevice(_ device: SyncDevice)
     func makeDeviceActivityViewModel(dismissing ids: Set<String>) -> DeviceActivityViewModel?
     func dismissPendingDeviceActivity(withIDs ids: Set<String>, for accountID: String)
 
@@ -87,7 +85,6 @@ public protocol ManagementViewModel: ObservableObject {
     func syncWithAnotherDevicePressed() async
     func syncWithServerPressed() async
     func recoverDataPressed() async
-    func turnOffSyncPressed()
 }
 
 extension ManagementViewModel {

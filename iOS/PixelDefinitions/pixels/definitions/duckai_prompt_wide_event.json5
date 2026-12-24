@@ -2,7 +2,7 @@
     "m_ios_wide_duckai_prompt": {
         "description": "Wide pixel sent at the end of a Duck.ai prompt submission journey on iOS, from the moment the user submits a prompt through the Unified Toggle Input until the page either delivers a response (status returns to `.ready`) or the journey is orphaned by app termination.",
         "owners": ["samsymons"],
-        "triggers": ["other"],
+        "triggers": ["feature_lifecycle"],
         "suffixes": ["daily"],
         "parameters": [
             // Standard wide event parameters
@@ -124,6 +124,10 @@
                     "tab_switcher",
                     "tabs_bar_button",
                     "new_tab_long_press_menu",
+                    "image_long_press",
+                    "link_long_press",
+                    "tab_switcher_long_press",
+                    "tab_switcher_select_mode",
                     "chat_history_new_chat",
                     "chat_history_open_chat",
                     "chat_history_view_all",
@@ -140,6 +144,7 @@
                     "widget_favorite",
                     "widget_lock_screen",
                     "widget_control_center",
+                    "widget_recent_chats",
                     "address_bar_custom_button",
                     "toolbar_custom_button",
                     "onboarding_completion_promo",
@@ -153,6 +158,7 @@
                     "tab_switcher_existing_chat",
                     "tabs_bar_existing_chat",
                     "return_to_chat_card",
+                    "share_sheet",
                     "ddg_homepage",
                     "unattributed"
                 ]

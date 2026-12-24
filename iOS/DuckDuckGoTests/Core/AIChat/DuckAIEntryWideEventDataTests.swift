@@ -38,12 +38,12 @@ struct DuckAIEntryWideEventDataTests {
     }
 
     @available(iOS 16, *)
-    @Test("Metadata exposes the entry names and 1.4.0", .timeLimit(.minutes(1)))
+    @Test("Metadata exposes the entry names and schema version", .timeLimit(.minutes(1)))
     func metadataExposesEntryNames() {
         #expect(DuckAIEntryWideEventData.metadata.pixelName == "duckai_entry")
         #expect(DuckAIEntryWideEventData.metadata.featureName == "duckai_entry")
         #expect(DuckAIEntryWideEventData.metadata.type == "ios-duckai-entry")
-        #expect(DuckAIEntryWideEventData.metadata.version == "1.4.0")
+        #expect(DuckAIEntryWideEventData.metadata.version == "1.7.0")
         #expect(DuckAIEntryWideEventData.appTerminatedReason == "app_terminated")
     }
 
@@ -76,12 +76,14 @@ struct DuckAIEntryWideEventDataTests {
     }
 
     @available(iOS 16, *)
-    @Test("Only contextual_chat without a new tab is the contextual sheet",
+    @Test("Contextual chat and image long press can open the contextual sheet",
           .timeLimit(.minutes(1)),
           arguments: [
             (AIChatEntryPointSource.contextualChat, false, DuckAIEntryWideEventData.Surface.contextualSheet),
             (.contextualChat, true, .duckAITab),
             (.addressBarPrompt, false, .duckAITab),
+            (.imageLongPress, false, .contextualSheet),
+            (.imageLongPress, true, .duckAITab),
             (.tabSwitcher, true, .duckAITab),
           ] as [(AIChatEntryPointSource, Bool, DuckAIEntryWideEventData.Surface)])
     func surfaceFollowsSourceAndNewTab(source: AIChatEntryPointSource, opensNewTab: Bool, expected: DuckAIEntryWideEventData.Surface) {

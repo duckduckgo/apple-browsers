@@ -30,6 +30,7 @@ import PixelKit
 import Subscription
 import Suggestions
 import UIComponents
+import WebExtensions
 
 protocol AddressBarTextFieldFocusDelegate: AnyObject {
     func addressBarDidFocus(_ addressBarTextField: AddressBarTextField)
@@ -80,7 +81,7 @@ final class AddressBarTextField: NSTextField {
     private var windowFrameCancellable: AnyCancellable?
     private var sharedTextStateCancellable: AnyCancellable?
 
-    private var performanceCoordinator: AddressBarPerformanceCoordinator?
+    private(set) var performanceCoordinator: AddressBarPerformanceCoordinator?
     private var perfTerminatorCancellables: Set<AnyCancellable> = []
     private var perfAIModeTerminatorCancellable: AnyCancellable?
 
@@ -485,6 +486,11 @@ final class AddressBarTextField: NSTextField {
         if case .aiChatCell = selectedRowContent {
             openAIChatWithPrompt(inputMethod: .keyboard)
             hideSuggestionWindow()
+            return
+        }
+
+        if case .passwordManagerPromo(let listing) = selectedRowContent {
+            openPasswordManagerPromo(listing)
             return
         }
 
@@ -930,7 +936,7 @@ final class AddressBarTextField: NSTextField {
 
     @objc func pasteAndGo(_ menuItem: NSMenuItem) {
         guard let pasteboardString = NSPasteboard.general.string(forType: .string)?.trimmingWhitespace(),
-              let url = URL(trimmedAddressBarString: pasteboardString, useUnifiedLogic: Application.appDelegate.featureFlagger.isFeatureOn(.unifiedURLPredictor)) else {
+              let url = URL.addressBarURL(from: pasteboardString) else {
             assertionFailure("Pasteboard doesn't contain URL")
             return
         }
@@ -1045,17 +1051,7 @@ extension AddressBarTextField {
 
         init(stringValue: String, userTyped: Bool, isSearch: Bool = false) {
 
-            let url: URL? = {
-                let shouldUseUnifiedLogic = Application.appDelegate.featureFlagger.isFeatureOn(.unifiedURLPredictor)
-                guard shouldUseUnifiedLogic else {
-                    let url = URL(trimmedAddressBarString: stringValue)
-                    return url?.isValid == true ? url : nil
-                }
-                /// unified logic does not require additional `isValid` check
-                return URL(trimmedAddressBarString: stringValue, useUnifiedLogic: true)
-            }()
-
-            if let url {
+            if let url = URL.addressBarURL(from: stringValue) {
                 var stringValue = stringValue
                 // display punycoded url in readable form when editing
                 if !userTyped,
@@ -1262,7 +1258,7 @@ extension AddressBarTextField: NSTextFieldDelegate {
     }
 
     func controlTextDidChange(_ obj: Notification) {
-        performanceCoordinator?.armCharRenderIfPending()
+        performanceCoordinator?.markTextChanged()
         handleTextDidChange()
         onboardingDelegate?.measureAddressBarTypedIn()
     }
@@ -1352,8 +1348,7 @@ extension AddressBarTextField: NSTextFieldDelegate {
             || commandSelector == Selector(("noop:")) && NSApp.isReturnOrEnterPressed {
             // The window-level key monitor should catch the common IME flow first; keep this guard for any input path that
             // reaches the delegate with marked text.
-            if Application.appDelegate.featureFlagger.isFeatureOn(.addressBarIMEConfirmFix),
-               textView.hasMarkedText() {
+            if textView.hasMarkedText() {
                 return false
             }
             self.addressBarEnterPressed()
@@ -1605,7 +1600,7 @@ private extension NSMenuItem {
     static func makePasteAndGoMenuItem() -> NSMenuItem? {
         if let trimmedPasteboardString = NSPasteboard.general.string(forType: .string)?.trimmingWhitespace(),
            trimmedPasteboardString.count > 0 {
-            if URL(trimmedAddressBarString: trimmedPasteboardString, useUnifiedLogic: Application.appDelegate.featureFlagger.isFeatureOn(.unifiedURLPredictor)) != nil {
+            if URL.addressBarURL(from: trimmedPasteboardString) != nil {
                 return Self.pasteAndGoMenuItem
             } else {
                 return Self.pasteAndSearchMenuItem
@@ -1631,8 +1626,24 @@ extension AddressBarTextField: SuggestionViewControllerDelegate {
             return
         }
 
+        if case .passwordManagerPromo(let listing) = selectedRowContent {
+            openPasswordManagerPromo(listing)
+            return
+        }
+
         fireSuggestionSubmittedPixel(inputMethod: .mouse, selectedSuggestionCategory: selectedSuggestionCategory)
         navigate(suggestion: selectedSuggestion)
+    }
+
+    private func openPasswordManagerPromo(_ listing: ChromeWebStoreListing) {
+        // Hides the suggestions and puts the page's address back.
+        clearValue()
+
+        suggestionContainerViewModel?.reportPasswordManagerPromoClicked()
+        tabCollectionViewModel?.selectedTabViewModel?.lastAddressBarTextFieldValue = nil
+        updateValue(selectedTabViewModel: nil, addressBarString: nil)
+
+        Application.appDelegate.windowControllersManager.show(url: listing.storeURL, source: .ui, newTab: true, selected: true)
     }
 
 }

@@ -17,7 +17,7 @@
 //  limitations under the License.
 //
 
-@testable import Core
+import Foundation
 @testable import BrowserServicesKit
 
 class MockStatisticsStore: StatisticsStore {

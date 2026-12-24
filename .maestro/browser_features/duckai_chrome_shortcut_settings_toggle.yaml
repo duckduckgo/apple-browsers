@@ -20,7 +20,8 @@ tags:
     id: "Settings.AIChat.TabBarToggle"
 - tapOn: "AI Features"
 - tapOn: "Settings"
-- tapOn: "Done"
+- tapOn:
+    id: "Settings.Button.Done"
 - waitForAnimationToEnd:
     timeout: 2000
 
@@ -34,7 +35,8 @@ tags:
     id: "Settings.AIChat.TabBarToggle"
 - tapOn: "AI Features"
 - tapOn: "Settings"
-- tapOn: "Done"
+- tapOn:
+    id: "Settings.Button.Done"
 - waitForAnimationToEnd:
     timeout: 2000
 

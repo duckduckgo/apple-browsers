@@ -228,6 +228,7 @@ struct TurnOffSyncSheetView: View {
                 Button(UserText.simplifiedDeleteServerDataConfirmAction, role: .destructive) {
                     model.turnOffSyncSheetDeleteServerDataConfirmed()
                 }
+                .accessibilityIdentifier("Sync.Account.DeleteServerData.Confirm")
             } message: {
                 Text(UserText.simplifiedTurnOffSyncSheetDeleteMessage)
             }
@@ -240,8 +241,7 @@ struct TurnOffSyncSheetView: View {
             .disabled(model.isBusy)
             .accessibility(identifier: "RemoveThisDeviceButton")
             .removeDeviceConfirmationAlert(isPresented: $isRemoveDeviceConfirmationVisible,
-                                           deviceName: thisDeviceName,
-                                           isImprovedPairingFlowEnabled: true) {
+                                           deviceName: thisDeviceName) {
                 model.turnOffSyncSheetRemoveDeviceConfirmed()
             }
         }

@@ -21,7 +21,7 @@ import Foundation
 import SwiftUI
 import DesignResourcesKit
 import DesignResourcesKitIcons
-import Core
+import AppTelemetry
 import Networking
 import Subscription
 import VPN
@@ -111,8 +111,17 @@ struct SubscriptionSettingsViewV2: View {
     }
 
     private var subscriptionHeader: SubscriptionSettingsHeaderView {
-        let state = viewModel.state.presentationState.headerState(subscriptionDetails: viewModel.state.subscriptionDetails)
-        return SubscriptionSettingsHeaderView(state: state, tierBadge: viewModel.tierBadgeToDisplay)
+        let state = viewModel.state.presentationState.headerState(subscriptionDetails: viewModel.state.subscriptionDetails,
+                                                                  expiringDetails: viewModel.state.expiringHeaderDetails)
+        return SubscriptionSettingsHeaderView(state: state,
+                                              tierBadge: viewModel.tierBadgeToDisplay,
+                                              keepSubscription: keepSubscriptionAction,
+                                              isKeepingSubscription: viewModel.state.isKeepingSubscription)
+    }
+
+    private var keepSubscriptionAction: (() -> Void)? {
+        guard viewModel.isEligibleToKeepSubscription else { return nil }
+        return { Task { await viewModel.keepSubscription() } }
     }
 
     @ViewBuilder
@@ -764,7 +773,7 @@ extension SubscriptionSettingsViewV2 {
 
 extension SubscriptionSettingsPresentationState {
 
-    func headerState(subscriptionDetails: String) -> SubscriptionSettingsHeaderView.HeaderState {
+    func headerState(subscriptionDetails: String, expiringDetails: String?) -> SubscriptionSettingsHeaderView.HeaderState {
         switch self {
         case .subscribed:
             return .subscribed
@@ -775,7 +784,7 @@ extension SubscriptionSettingsPresentationState {
         case .trial:
             return .trial
         case .expiring:
-            return .expiring
+            return .expiring(expiringDetails)
         }
     }
 }

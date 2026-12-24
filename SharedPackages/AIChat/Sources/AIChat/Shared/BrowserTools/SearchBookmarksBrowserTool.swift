@@ -65,7 +65,7 @@ public final class SearchBookmarksBrowserTool: BrowserTool {
         }
         let matches = await search(Search(folderPath: folderPath, query: query, limit: limit), context)
         guard !Task.isCancelled else { return .failure(.cancelled) }
-        guard let matches else { return .failure(.unavailable) }
+        guard let matches else { return .failure(.unavailableBecause(.storeUnavailable)) }
 
         let results = matches.map { match -> JSONValue in
             ["title": .string(match.title), "url": .string(match.url), "folder": .array(match.folder.map(JSONValue.string))]

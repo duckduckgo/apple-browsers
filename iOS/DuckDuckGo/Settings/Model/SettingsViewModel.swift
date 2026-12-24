@@ -17,7 +17,14 @@
 //  limitations under the License.
 //
 
-import Core
+import AppExtensionTelemetry
+import AppEnvironment
+import AppRouting
+import AppStatistics
+import AppTelemetry
+import BrowserDataMigration
+import BrowserUtilities
+import InstallStatistics
 import WebExtensions
 import BrowserServicesKit
 import Persistence
@@ -165,6 +172,12 @@ final class SettingsViewModel: ObservableObject {
                                                                          settings: UserDefaultsCacheSettings(defaultExpirationInterval: .days(7)))
     // Win-back offer
     let winBackOfferVisibilityManager: WinBackOfferVisibilityManaging
+
+    /// The fake subscription state set from the debug menu, which replaces the real one in Settings.
+    private lazy var subscriptionStateSimulator: SubscriptionStateSimulating = SubscriptionStateSimulator(
+        keyValueStore: keyValueStore,
+        isAllowed: { AppDependencyProvider.shared.internalUserDecider.isInternalUser }
+    )
     
     // Properties
     lazy var isPad = UIDevice.current.userInterfaceIdiom == .pad
@@ -348,6 +361,7 @@ final class SettingsViewModel: ObservableObject {
     // Used to automatically navigate to a specific section
     // immediately after loading the Settings View
     @Published private(set) var deepLinkTarget: SettingsDeepLinkSection?
+    @MainActor var initialSubscriptionOrigin: SubscriptionFunnelOrigin?
     /// `deepLinkTarget` is cleared after navigating, so keep whether Settings opened straight to Data Clearing.
     private let opensAtDataClearing: Bool
 
@@ -409,7 +423,6 @@ final class SettingsViewModel: ObservableObject {
             appSettings: appSettings,
             aiChatSettings: aiChatSettings,
             fireproofing: legacyViewProvider.fireproofing,
-            featureFlagger: featureFlagger,
             source: opensAtDataClearing ? .deepLink : .settings,
             delegate: self
         )
@@ -440,6 +453,27 @@ final class SettingsViewModel: ObservableObject {
                 self.appSettings.keepAddressBarVisibleOnIPad = keepVisible
             }
         )
+    }
+
+    var isHomeButtonOnIPadSettingAvailable: Bool {
+        isPad && featureFlagger.isFeatureOn(.iPadHomeButton)
+    }
+
+    var showHomeButtonOnIPadBinding: Binding<Bool> {
+        Binding<Bool>(
+            get: {
+                self.appSettings.showHomeButtonOnIPad
+            },
+            set: {
+                self.objectWillChange.send()
+                Self.setShowHomeButtonOnIPad($0, appSettings: self.appSettings, pixelFiring: self.pixelFiring)
+            }
+        )
+    }
+
+    static func setShowHomeButtonOnIPad(_ isOn: Bool, appSettings: AppSettings, pixelFiring: (any PixelKitFiring)?) {
+        appSettings.showHomeButtonOnIPad = isOn
+        pixelFiring?.fire(isOn ? AddressBarHomeButtonPixel.settingOn : AddressBarHomeButtonPixel.settingOff, frequency: .daily)
     }
 
     var refreshButtonPositionBinding: Binding<RefreshButtonPosition> {
@@ -1418,7 +1452,7 @@ extension SettingsViewModel {
         }
 
         setupSubscribers()
-        Task { await setupSubscriptionEnvironment() }
+        Task { await refreshSubscriptionAndNavigateIfNeeded(origin: initialSubscriptionOrigin) }
     }
 
     /// Forward an adapter's `objectWillChange` events so derived values (e.g. `afterInactivityOption`,
@@ -1965,6 +1999,21 @@ extension SettingsViewModel {
             }
         }
 
+        static func subscriptionFlow(origin: String?) -> Self {
+            guard let origin else { return .subscriptionFlow() }
+            var components = URLComponents()
+            components.queryItems = [URLQueryItem(name: AttributionParameter.origin, value: origin)]
+            return .subscriptionFlow(redirectURLComponents: components)
+        }
+
+        static func subscriptionDestination(for subscription: SettingsState.Subscription, origin: SubscriptionFunnelOrigin) -> Self {
+            // An interrupted purchase can leave a signed-in account without a subscription.
+            guard subscription.isSignedIn, subscription.hasSubscription else {
+                return .subscriptionFlow(origin: origin.rawValue)
+            }
+            return .subscriptionSettings
+        }
+
         // A subscription purchase flow launched from onboarding (carries the onboarding funnel origin).
         var isOnboardingSubscriptionFlow: Bool {
             guard case .subscriptionFlow(let redirectURLComponents) = self else { return false }
@@ -1995,6 +2044,13 @@ extension SettingsViewModel {
 // MARK: Subscriptions
 extension SettingsViewModel {
 
+    @MainActor
+    func refreshSubscriptionAndNavigateIfNeeded(origin: SubscriptionFunnelOrigin?) async {
+        await setupSubscriptionEnvironment()
+        guard let origin else { return }
+        triggerDeepLinkNavigation(to: .subscriptionDestination(for: state.subscription, origin: origin))
+    }
+
     /// Fetches the current subscription from the backend and updates `state.subscription` and the cache.
     /// Handles three outcomes: active subscription (populates entitlements), nil/no subscription, and no token (unauthenticated).
     @MainActor
@@ -2015,8 +2071,7 @@ extension SettingsViewModel {
                 Logger.subscription.debug("No subscription data available")
                 applyNoSubscriptionState(&updatedSubscriptionState)
                 PixelKit.fire(Pixel.Event.settingsSubscriptionAccountWithNoSubscriptionFound, frequency: .dailyAndCount)
-                state.subscription = updatedSubscriptionState
-                subscriptionStateCache.set(state.subscription)
+                applySubscriptionState(updatedSubscriptionState)
                 return
             }
 
@@ -2050,8 +2105,33 @@ extension SettingsViewModel {
         }
 
         // 7. Persist updated state
-        state.subscription = updatedSubscriptionState
-        subscriptionStateCache.set(state.subscription)
+        applySubscriptionState(updatedSubscriptionState)
+    }
+
+    /// Caches the real subscription state and publishes it, replaced by the simulated state when one is set.
+    @MainActor
+    private func applySubscriptionState(_ realState: SettingsState.Subscription) {
+        var realState = realState
+        realState.simulatedState = nil
+        subscriptionStateCache.set(realState)
+        state.subscription = Self.applyingSimulatedState(subscriptionStateSimulator.simulatedState, to: realState)
+    }
+
+    /// Returns `subscription` with the fields `simulatedState` decides replaced, or unchanged when it is nil.
+    static func applyingSimulatedState(_ simulatedState: SimulatedSubscriptionState?,
+                                       to subscription: SettingsState.Subscription) -> SettingsState.Subscription {
+        guard let simulatedState else { return subscription }
+        var subscription = subscription
+        subscription.simulatedState = simulatedState
+        subscription.isSignedIn = simulatedState.isSignedIn
+        subscription.hasSubscription = simulatedState.hasSubscription
+        subscription.hasActiveSubscription = simulatedState.isActive
+        subscription.isActiveTrialOffer = simulatedState.isFreeTrial
+        subscription.isWinBackEligible = simulatedState.isWinBackEligible
+        subscription.entitlements = simulatedState.entitlements
+        subscription.subscriptionFeatures = simulatedState.subscriptionFeatures
+        subscription.platform = simulatedState.subscription?.platform ?? .unknown
+        return subscription
     }
 
     /// Resets subscription-dependent fields to their "no subscription" defaults.

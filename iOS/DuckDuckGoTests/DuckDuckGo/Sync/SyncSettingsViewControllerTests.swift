@@ -17,9 +17,12 @@
 //  limitations under the License.
 //
 
+import AppExtensionTelemetry
 import XCTest
 @testable import DuckDuckGo
-import Core
+import AppAuthentication
+import AppStatistics
+import AppTelemetry
 import Combine
 import FeatureFlags_iOS
 @testable import DDGSync
@@ -707,11 +710,7 @@ final class SyncSettingsViewControllerTests: XCTestCase {
 
     @MainActor
     func test_WhenAccountRemoved_ErrorHandlerSyncDidTurnOffCalled() async {
-        let deletion = Task { await vc.confirmAndDeleteAllData() }
-        await Task.yield()
-
-        vc.onConfirmAndDeleteAllData?()
-        let didDelete = await deletion.value
+        let didDelete = await vc.deleteAllData()
 
         XCTAssertTrue(didDelete)
         XCTAssertTrue(errorHandler.syncDidTurnOffCalled)
@@ -1460,9 +1459,9 @@ final class SyncSettingsViewControllerTests: XCTestCase {
     }
 
     @MainActor
-    func testWhenOpenedFromBookmarksPromoWithRedesignOnThenShowsSyncAnotherDevicePrompt() async {
+    func testWhenOpenedFromBookmarksPromoThenShowsSyncAnotherDevicePrompt() async {
         let vc = makeVC(source: SyncSettingsViewController.SourceConstants.bookmarksPromotion,
-                        featureFlagger: MockFeatureFlagger(enabledFeatureFlags: [.syncPromotionRedesign, .syncImprovedPairingFlow]))
+                        featureFlagger: MockFeatureFlagger(enabledFeatureFlags: []))
         let promptShown = expectSyncAnotherDevicePrompt(in: vc)
 
         vc.loadViewIfNeeded()
@@ -1471,9 +1470,9 @@ final class SyncSettingsViewControllerTests: XCTestCase {
     }
 
     @MainActor
-    func testWhenOpenedFromPasswordsPromoWithRedesignOnThenShowsSyncAnotherDevicePrompt() async {
+    func testWhenOpenedFromPasswordsPromoThenShowsSyncAnotherDevicePrompt() async {
         let vc = makeVC(source: SyncSettingsViewController.SourceConstants.passwordsPromotion,
-                        featureFlagger: MockFeatureFlagger(enabledFeatureFlags: [.syncPromotionRedesign, .syncImprovedPairingFlow]))
+                        featureFlagger: MockFeatureFlagger(enabledFeatureFlags: []))
         let promptShown = expectSyncAnotherDevicePrompt(in: vc)
 
         vc.loadViewIfNeeded()
@@ -1482,9 +1481,9 @@ final class SyncSettingsViewControllerTests: XCTestCase {
     }
 
     @MainActor
-    func testWhenOpenedFromAIChatPromoWithRedesignOnThenShowsSyncAnotherDevicePrompt() async {
+    func testWhenOpenedFromAIChatPromoThenShowsSyncAnotherDevicePrompt() async {
         let vc = makeVC(source: SyncSettingsViewController.SourceConstants.aiChatPromotion,
-                        featureFlagger: MockFeatureFlagger(enabledFeatureFlags: [.syncPromotionRedesign, .syncImprovedPairingFlow]))
+                        featureFlagger: MockFeatureFlagger(enabledFeatureFlags: []))
         let promptShown = expectSyncAnotherDevicePrompt(in: vc)
 
         vc.loadViewIfNeeded()
@@ -1493,35 +1492,11 @@ final class SyncSettingsViewControllerTests: XCTestCase {
     }
 
     @MainActor
-    func testWhenOpenedFromAIChatPromoWithRedesignOffThenShowsSyncAnotherDevicePrompt() async {
-        let vc = makeVC(source: SyncSettingsViewController.SourceConstants.aiChatPromotion,
-                        featureFlagger: MockFeatureFlagger(enabledFeatureFlags: [.syncImprovedPairingFlow]))
-        let promptShown = expectSyncAnotherDevicePrompt(in: vc)
-
-        vc.loadViewIfNeeded()
-
-        await fulfillment(of: [promptShown], timeout: 1)
-    }
-
-    @MainActor
-    func testWhenOpenedFromBookmarksPromoWithRedesignOffThenDoesNotStartSetup() async {
-        let vc = makeVC(source: SyncSettingsViewController.SourceConstants.bookmarksPromotion,
-                        featureFlagger: MockFeatureFlagger(enabledFeatureFlags: [.syncImprovedPairingFlow]))
-        let promptShown = expectSyncAnotherDevicePrompt(in: vc)
-        promptShown.isInverted = true
-
-        vc.loadViewIfNeeded()
-
-        await fulfillment(of: [promptShown], timeout: 0.5)
-        XCTAssertFalse(vc.viewModel.isBusy)
-    }
-
-    @MainActor
-    func testWhenOpenedFromBookmarksPromoWithRedesignOnAndAccountCreationUnavailableThenDoesNotStartSetup() async {
+    func testWhenOpenedFromBookmarksPromoAndAccountCreationUnavailableThenDoesNotStartSetup() async {
         let syncService = MockDDGSyncing(authState: .inactive, isSyncInProgress: false)
         syncService.featureFlags = SyncFeatureFlags.all.subtracting(.accountCreation)
         let vc = makeVC(source: SyncSettingsViewController.SourceConstants.bookmarksPromotion,
-                        featureFlagger: MockFeatureFlagger(enabledFeatureFlags: [.syncPromotionRedesign, .syncImprovedPairingFlow]),
+                        featureFlagger: MockFeatureFlagger(enabledFeatureFlags: []),
                         syncService: syncService)
         let promptShown = expectSyncAnotherDevicePrompt(in: vc)
         promptShown.isInverted = true
@@ -1621,7 +1596,7 @@ final class SyncSettingsViewControllerTests: XCTestCase {
     @MainActor
     func testWhenOpenedFromBookmarksPromoWithSyncActiveThenDoesNotStartSyncWithAnotherDevice() {
         let vc = makeVC(source: SyncSettingsViewController.SourceConstants.bookmarksPromotion,
-                        featureFlagger: MockFeatureFlagger(enabledFeatureFlags: [.syncPromotionRedesign]),
+                        featureFlagger: MockFeatureFlagger(),
                         syncService: MockDDGSyncing(authState: .active, isSyncInProgress: false))
         vc.loadViewIfNeeded()
 

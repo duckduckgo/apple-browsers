@@ -21,5 +21,6 @@ import Foundation
 extension NSNotification.Name {
 
     static let dataImportComplete = NSNotification.Name("DataImportComplete")
+    static let dataImportStarted = NSNotification.Name("DataImportStarted")
 
 }

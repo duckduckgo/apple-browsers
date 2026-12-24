@@ -19,7 +19,6 @@
 
 import SwiftUI
 import DesignResourcesKit
-import Core
 
 extension Font {
     init(uiFont: UIFont) {
@@ -64,11 +63,6 @@ struct NumberedParagraphConfig {
     init(text: String, detail: Detail? = nil) {
         // The LocalizedStringKey wrapper is necessary to properly parse markdown
         self.text = Text(LocalizedStringKey(text))
-        self.detail = detail
-    }
-
-    init(text: Text, detail: Detail? = nil) {
-        self.text = text
         self.detail = detail
     }
 }

@@ -328,7 +328,6 @@ enum PreferencePaneIdentifier: String, Equatable, Hashable, Identifiable, CaseIt
 
 enum PreferencesScrollAnchor: Hashable {
     case top
-    case permissions
     case browserToolPermissions
 }
 
@@ -344,10 +343,6 @@ struct PreferencesDestination: Hashable {
 
     static var browserToolPermissions: PreferencesDestination {
         PreferencesDestination(pane: .aiChat, scrollAnchor: .browserToolPermissions)
-    }
-
-    static var generalPermissions: PreferencesDestination {
-        PreferencesDestination(pane: .general, scrollAnchor: .permissions)
     }
 
     static func websitePermission(_ category: WebsitePermissionCategory) -> PreferencesDestination {

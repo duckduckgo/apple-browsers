@@ -18,7 +18,7 @@
 //
 
 import WebKit
-import Core
+import AppTelemetry
 import PixelKit
 
 protocol DuckPlayerOverlayPixelFiring {

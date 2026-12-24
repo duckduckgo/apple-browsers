@@ -3,13 +3,13 @@
     "m_aichat_entry_point": {
         "description": "Fires when the user enters Duck.ai, with the entry path as a source param. Threaded through openAIChat(source:) with no default so the compiler enumerates every call site; the per-surface legacy pixels remain as a rollout cross-check.",
         "owners": ["Bunn"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["platform", "form_factor", "first_daily_count"],
         "parameters": [
             "appVersion",
             {
                 "key": "source",
-                "description": "The entry path into Duck.ai. direct_url: a duck.ai address loaded directly, e.g. typed. deep_link_other: a duck.ai link from another app. app_open: the app opens onto a Duck.ai tab. tab_swipe: swiping onto a Duck.ai tab. swipe_up_new_chat: pulling up past the bottom of a Duck.ai chat to open a new chat in a new tab. voice: older versions only; voice entries now set voice=true.",
+                "description": "The entry path into Duck.ai. direct_url: a duck.ai address loaded directly, e.g. typed. deep_link_other: a duck.ai link from another app. app_open: the app opens onto a Duck.ai tab. tab_swipe: swiping onto a Duck.ai tab. swipe_up_new_chat: pulling up past the bottom of a Duck.ai chat to open a new chat in a new tab. widget_recent_chats: the Recent Chats home-screen widget, opening a chat or starting a new one. voice: older versions only; voice entries now set voice=true.",
                 "type": "string",
                 "enum": [
                     "address_bar_prompt",
@@ -26,6 +26,10 @@
                     "tab_switcher",
                     "tabs_bar_button",
                     "new_tab_long_press_menu",
+                    "image_long_press",
+                    "link_long_press",
+                    "tab_switcher_long_press",
+                    "tab_switcher_select_mode",
                     "chat_history_new_chat",
                     "chat_history_open_chat",
                     "chat_history_view_all",
@@ -42,6 +46,7 @@
                     "widget_favorite",
                     "widget_lock_screen",
                     "widget_control_center",
+                    "widget_recent_chats",
                     "address_bar_custom_button",
                     "toolbar_custom_button",
                     "onboarding_completion_promo",
@@ -51,6 +56,7 @@
                     "deep_link_other",
                     "return_to_chat_card",
                     "tab_switcher_existing_chat",
+                    "share_sheet",
                     "ddg_homepage",
                     "tabs_bar_existing_chat"
                 ]
@@ -98,7 +104,7 @@
     "m_aichat_duck_ai_direct_navigation": {
         "description": "Fires when the user loads a duck.ai address without using a Duck.ai entry point (via says how), for all users rather than only those who turned Duck.ai off. duckai_enabled=false isolates residual demand among users who disabled it, which is the population the superseded m_aichat_unified_input_duck_ai_direct_navigation reports on; that pixel keeps firing unchanged so its series stays comparable. Does not fire for the in-input Duck.ai shortcut button, other Duck.ai entry points or Duck.ai deep links. Before via existed, only a typed address fired it.",
         "owners": ["Bunn"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["daily_count", "platform", "form_factor"],
         "parameters": [
             "appVersion",

@@ -346,6 +346,20 @@ final class SyncErrorHandlerTests: XCTestCase {
         XCTAssertTrue(handler.isSyncPaused)
     }
 
+    func test_WhenHandleAiChatsError429Repeatedly_ThenSyncIsNotPausedAndNoAlertShown() async {
+        let error = SyncError.unexpectedStatusCode(429)
+
+        for _ in 0..<20 {
+            handler.handleAiChatsError(error)
+        }
+
+        XCTAssertFalse(handler.isSyncPaused)
+        XCTAssertFalse(handler.isSyncBookmarksPaused)
+        XCTAssertFalse(handler.isSyncCredentialsPaused)
+        XCTAssertFalse(handler.isSyncCreditCardsPaused)
+        XCTAssertFalse(alertPresenter.showAlertCalled)
+    }
+
     func test_WhenHandleBookmarksError400_ThenIsSyncPausedIsUpdatedToTrue() async {
         let error = SyncError.unexpectedStatusCode(400)
 

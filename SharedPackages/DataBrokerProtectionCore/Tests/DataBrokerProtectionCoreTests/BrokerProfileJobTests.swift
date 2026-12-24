@@ -358,6 +358,55 @@ final class BrokerProfileJobTests: XCTestCase {
         XCTAssertEqual(delegate.operationErrors.first as? DataBrokerProtectionError, .jobTimeout)
     }
 
+    func testWhenJobIsCancelledWhileScanIsRunning_thenJobFinishesWithoutRunningRemainingScans() async {
+        let delegate = MockBrokerProfileJobStatusReportingDelegate()
+        let database = MockDatabase()
+        let mockDependencies = MockBrokerProfileJobDependencies()
+        mockDependencies.database = database
+        mockDependencies.executionConfig = BrokerJobExecutionConfig(intervalBetweenSameBrokerJobs: 0)
+
+        let brokerId: Int64 = 41
+        database.brokerProfileQueryDataToReturn = [1, 2].map { profileQueryId in
+            makeBrokerProfileQueryData(brokerId: brokerId,
+                                       profileQueryId: profileQueryId,
+                                       scanJobData: ScanJobData(brokerId: brokerId, profileQueryId: profileQueryId, historyEvents: []))
+        }
+
+        let job = BrokerProfileJob(dataBrokerID: brokerId,
+                                   jobType: .manualScan,
+                                   showWebView: false,
+                                   statusReportingDelegate: delegate,
+                                   jobDependencies: mockDependencies)
+
+        // Over-fulfilling fails the test, so a second scan after cancellation is caught.
+        let scanStarted = XCTestExpectation(description: "Scan started")
+        scanStarted.assertForOverFulfill = true
+        mockDependencies.mockScanRunner.scanHandler = { [weak job] in
+            scanStarted.fulfill()
+            while let job, !job.isCancelled {
+                try await Task.sleep(nanoseconds: 1_000_000)
+            }
+            return []
+        }
+
+        let finished = XCTestExpectation(description: "Job should finish")
+        job.completionBlock = {
+            finished.fulfill()
+        }
+
+        job.start()
+        await fulfillment(of: [scanStarted], timeout: 15)
+        XCTAssertTrue(job.isExecuting)
+        XCTAssertFalse(job.isFinished)
+
+        job.cancel()
+        await fulfillment(of: [finished], timeout: 15)
+
+        XCTAssertTrue(job.isCancelled)
+        XCTAssertTrue(job.isFinished)
+        XCTAssertFalse(job.isExecuting)
+    }
+
     func testWhenOptOutExceedsConfiguredTimeout_thenReportsJobTimeout() async {
         let delegate = MockBrokerProfileJobStatusReportingDelegate()
         let database = MockDatabase()

@@ -66,6 +66,8 @@ public class BrokerProfileJob: Operation, @unchecked Sendable {
     private let jobDependencies: BrokerProfileJobDependencyProviding
 
     private let id = UUID()
+    // `runJob` sets these on its Task's executor while the operation queue reads them from its own threads.
+    private let stateLock = NSLock()
     private var _isExecuting = false
     private var _isFinished = false
 
@@ -96,7 +98,7 @@ public class BrokerProfileJob: Operation, @unchecked Sendable {
         }
 
         willChangeValue(forKey: #keyPath(isExecuting))
-        _isExecuting = true
+        stateLock.withLock { _isExecuting = true }
         didChangeValue(forKey: #keyPath(isExecuting))
 
         main()
@@ -107,11 +109,11 @@ public class BrokerProfileJob: Operation, @unchecked Sendable {
     }
 
     public override var isExecuting: Bool {
-        return _isExecuting
+        stateLock.withLock { _isExecuting }
     }
 
     public override var isFinished: Bool {
-        return _isFinished
+        stateLock.withLock { _isFinished }
     }
 
     public override func main() {
@@ -285,8 +287,10 @@ public class BrokerProfileJob: Operation, @unchecked Sendable {
         willChangeValue(forKey: #keyPath(isExecuting))
         willChangeValue(forKey: #keyPath(isFinished))
 
-        _isExecuting = false
-        _isFinished = true
+        stateLock.withLock {
+            _isExecuting = false
+            _isFinished = true
+        }
 
         didChangeValue(forKey: #keyPath(isExecuting))
         didChangeValue(forKey: #keyPath(isFinished))

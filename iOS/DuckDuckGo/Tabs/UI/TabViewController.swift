@@ -289,6 +289,11 @@ class TabViewController: UIViewController {
 
     var preventUniversalLinksOnce = false
     private var shouldUseSafariOnlyUserAgentForNextMainFrameNavigation = false
+    /// How many times the current navigation was loaded again after a server redirect to change its user agent
+    private var userAgentReissueCount = 0
+    /// The main frame load that started but didn't commit or fail yet. WebKit doesn't tell iOS which navigation actions
+    /// are server redirects, so a main frame action that arrives while this is set is handled as one.
+    private var provisionalMainFrameNavigation: WKNavigation?
     private enum ActionableErrorPage {
         case safariRedirectLoop(URL)
         /// Kill that showed error page, sent with result pixel of the Reload Page reload.
@@ -3408,6 +3413,8 @@ extension TabViewController: WKNavigationDelegate {
 
     func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
         if webView === self.webView {
+            provisionalMainFrameNavigation = nil
+            userAgentReissueCount = 0
             userScriptScope.navigationCommitted(item: webView.backForwardList.currentItem)
             userScripts?.aiChatUserScript.browserToolsDocumentDidCommit()
             browserToolsService?.ownerDidNavigate(tabID: tabModel.uid, url: webView.url)
@@ -3926,6 +3933,7 @@ extension TabViewController: WKNavigationDelegate {
     func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
         if webView === self.webView {
             if let navigation { userScriptScope.navigationStarted(navigation) }
+            provisionalMainFrameNavigation = navigation
             chromeDelegate?.interruptToolbarRevealAttempt(from: self)
             firstPaintCover.didStartNavigation(navigation)
             pageLoads += 1
@@ -4605,6 +4613,7 @@ extension TabViewController: WKNavigationDelegate {
     
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
         if webView === self.webView {
+            if provisionalMainFrameNavigation === navigation { provisionalMainFrameNavigation = nil }
             userScriptScope.navigationFailed(navigation)
             firstPaintCover.navigationDidFail(error, navigation: navigation)
         }
@@ -5296,6 +5305,12 @@ extension TabViewController: WKNavigationDelegate {
             if shouldUseSafariOnlyUserAgentForNextMainFrameNavigation {
                 webView.customUserAgent = userAgentManager.safariOnlyUserAgent(isDesktop: tabModel.isDesktop)
                 shouldUseSafariOnlyUserAgentForNextMainFrameNavigation = false
+            } else if let request = requestToReissueForUserAgent(redirectedTo: url, navigationAction: navigationAction) {
+                userAgentReissueCount += 1
+                userAgentManager.update(webView: webView, isDesktop: tabModel.isDesktop, url: url)
+                completion(.cancel)
+                load(urlRequest: request)
+                return
             } else {
                 userAgentManager.update(webView: webView, isDesktop: tabModel.isDesktop, url: url)
             }
@@ -5311,6 +5326,21 @@ extension TabViewController: WKNavigationDelegate {
         } else {
             completion(allowDecision)
         }
+    }
+
+    private func requestToReissueForUserAgent(redirectedTo url: URL, navigationAction: WKNavigationAction) -> URLRequest? {
+        // A load that asked for the Safari-only user agent keeps it when the server redirects
+        // Reissuing a back or forward navigation would drop the forward history
+        guard provisionalMainFrameNavigation != nil,
+              navigationAction.navigationType != .backForward,
+              webView.customUserAgent != userAgentManager.safariOnlyUserAgent(isDesktop: tabModel.isDesktop) else { return nil }
+
+        var request = UserAgentRedirectPolicy.requestToReissue(for: navigationAction.request,
+                                                               currentUserAgent: webView.customUserAgent,
+                                                               newUserAgent: userAgentManager.userAgent(isDesktop: tabModel.isDesktop, url: url),
+                                                               previousReissues: userAgentReissueCount)
+        request?.attribution = .user
+        return request
     }
 
     private func upgradeToHttps(url: URL,

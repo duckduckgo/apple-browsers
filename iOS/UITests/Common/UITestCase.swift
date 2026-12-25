@@ -98,6 +98,8 @@ class UITestCase: XCTestCase {
             "isRunningUITests",
             "-AppleLanguages", "(en)",
             "-AppleLocale", "en_US",
+            // The "Hide the toolbars" tip can cover page controls. It stays hidden until the day after this date.
+            "-ToolbarRevealTip.menuButton.firstPresented", "<plist version=\"1.0\"><date>4001-01-01T00:00:00Z</date></plist>",
         ]
         app.launchEnvironment = ["UITEST_MODE": "1"]
 

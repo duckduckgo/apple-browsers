@@ -177,6 +177,7 @@ final class DataClearingUITests: UITestCase {
         XCTAssertTrue(
             app.searchEntry.waitForExistence(timeout: UITestTimeouts.navigation),
             "Expected the new tab after Fire.", file: file, line: line)
+        app.waitForFireOverlayToDisappear(file: file, line: line)
     }
 
     private func cookieText(containing cookie: String) -> XCUIElement {

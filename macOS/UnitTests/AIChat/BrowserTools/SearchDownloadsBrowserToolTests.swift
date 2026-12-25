@@ -40,20 +40,22 @@ final class SearchDownloadsBrowserToolTests: XCTestCase {
         ]]))
     }
 
-    func testWhenASourceURLHasAQueryOrIsNotAWebAddressThenOnlyTheSafePartIsReturnedAndMatched() async {
+    func testWhenASourceURLHasAQueryThenItIsKeptAndANonWebAddressIsBlanked() async {
         let tool = SearchDownloadsBrowserTool(downloads: { [
             self.item("report.pdf", from: "https://bucket.example/report.pdf?X-Amz-Signature=secret#page=2", at: 2),
-            self.item("inline.txt", from: "data:text/plain,secret", at: 1)
+            self.item("inline.txt", from: "data:text/plain,inline-content", at: 1)
         ] })
 
         let byName = await tool.execute(arguments: ["query": "."], context: context)
-        let byToken = await tool.execute(arguments: ["query": "secret"], context: context)
+        let byQuery = await tool.execute(arguments: ["query": "page=2"], context: context)
+        let byDataContent = await tool.execute(arguments: ["query": "inline-content"], context: context)
 
         XCTAssertEqual(byName, .success(["results": [
-            ["fileName": "report.pdf", "url": "https://bucket.example/report.pdf", "downloadedAt": "1970-01-01T00:00:02.000Z"],
+            ["fileName": "report.pdf", "url": "https://bucket.example/report.pdf?X-Amz-Signature=secret#page=2", "downloadedAt": "1970-01-01T00:00:02.000Z"],
             ["fileName": "inline.txt", "url": "", "downloadedAt": "1970-01-01T00:00:01.000Z"]
         ]]))
-        XCTAssertEqual(byToken, .success(["results": []]))
+        XCTAssertEqual(byQuery.results?.map { $0["fileName"] }, ["report.pdf"])
+        XCTAssertEqual(byDataContent, .success(["results": []]))
     }
 
     func testWhenADownloadIsUnfinishedOrFailedThenItIsLeftOut() async {

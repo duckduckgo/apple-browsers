@@ -42,7 +42,7 @@ final class SearchBookmarksBrowserToolTests: XCTestCase {
         try super.tearDownWithError()
     }
 
-    func testFolderSearchReturnsNestedBookmarksInStoredOrderAndRedactsURLs() async throws {
+    func testFolderSearchReturnsNestedBookmarksInStoredOrderWithFullURLs() async throws {
         try saveBookmarks { context, root in
             let travel = BookmarkEntity.makeFolder(title: "Travel", parent: root, context: context)
             let japan = BookmarkEntity.makeFolder(title: "Japan", parent: travel, context: context)
@@ -58,7 +58,7 @@ final class SearchBookmarksBrowserToolTests: XCTestCase {
 
         XCTAssertEqual(result, .success(["results": [
             ["title": "Osaka", "url": "https://en.wikipedia.org/wiki/Osaka", "folder": ["Travel", "Japan", "Kansai"]],
-            ["title": "Kyoto", "url": "https://en.wikipedia.org/wiki/Kyoto", "folder": ["Travel", "Japan"]]
+            ["title": "Kyoto", "url": "https://en.wikipedia.org/wiki/Kyoto?test=manual#History", "folder": ["Travel", "Japan"]]
         ]]))
     }
 

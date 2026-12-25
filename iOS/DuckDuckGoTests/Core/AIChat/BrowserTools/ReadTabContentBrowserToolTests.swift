@@ -75,21 +75,26 @@ final class ReadTabContentBrowserToolTests: XCTestCase {
         XCTAssertEqual(payload["attached"], false)
     }
 
-    func testWhenURLContainsSensitiveComponentsThenOnlyTheClientURLIsRedacted() async {
+    func testWhenURLContainsCredentialsThenOnlyTheClientURLLosesThem() async {
         let (tool, context, _) = make()
         let cases: [(original: String, expected: String)] = [
-            ("https://user:password@example.com/path?token=secret#private", "https://example.com/path"),
+            ("https://user:password@example.com/path?token=secret#private", "https://example.com/path?token=secret#private"),
             ("https://user:password@example.com/path", "https://example.com/path"),
             ("https://user@example.com", "https://example.com"),
-            ("https://example.com/path?token=secret", "https://example.com/path"),
-            ("https://example.com/path#private", "https://example.com/path"),
+            ("https://example.com/path?token=secret", "https://example.com/path?token=secret"),
+            ("https://example.com/path#private", "https://example.com/path#private"),
             ("https://us%40er:pa%3Ass@example.com/path", "https://example.com/path"),
             ("https://first@last:password@example.com/path", "https://example.com/path"),
             ("https://user:password@example.com/path@name", "https://example.com/path@name"),
             ("https://example.com/path@name", "https://example.com/path@name"),
             ("https://user:password@[2001:db8::1]:8443/a%2Fb%3Fc%23d%40e", "https://[2001:db8::1]:8443/a%2Fb%3Fc%23d%40e"),
-            ("https://example.com/path?token=secret#fragment", "https://example.com/path"),
-            ("https://example.com/path#fragment?token=secret", "https://example.com/path"),
+            ("https://example.com/path?token=secret#fragment", "https://example.com/path?token=secret#fragment"),
+            ("https://example.com/path#fragment?token=secret", "https://example.com/path#fragment?token=secret"),
+            ("https://www.youtube.com/watch?v=abc123&t=42", "https://www.youtube.com/watch?v=abc123&t=42"),
+            ("https://user:password@example.com?q=1", "https://example.com?q=1"),
+            ("https://user:password@example.com#top", "https://example.com#top"),
+            ("https://example.com?email=someone@example.org", "https://example.com?email=someone@example.org"),
+            ("https://example.com/path?next=https://user@other.example", "https://example.com/path?next=https://user@other.example"),
             ("https://example.com/path", "https://example.com/path"),
             ("", "")
         ]
@@ -123,7 +128,7 @@ final class ReadTabContentBrowserToolTests: XCTestCase {
               case .success(let result) = tool.clientToolResult(from: raw) else { return XCTFail("Expected content") }
 
         XCTAssertEqual(raw["url"]?.stringValue, original)
-        XCTAssertEqual(result["url"], "https://example.com/safe/path")
+        XCTAssertEqual(result["url"], "https://example.com/safe/path?token=secret#private")
         XCTAssertEqual(result["content"], "body")
         XCTAssertEqual(result["truncated"], false)
         XCTAssertEqual(result["attached"], false)

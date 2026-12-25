@@ -147,7 +147,7 @@ final class SearchHistoryBrowserToolTests: XCTestCase {
         XCTAssertEqual(results[0]["title"]?.stringValue, String(repeating: "e\u{301}", count: 128))
         XCTAssertEqual(results[0]["url"]?.stringValue?.unicodeScalars.count, 1280)
         XCTAssertEqual(results[0]["visitedAt"], "now")
-        XCTAssertEqual(results[1]["url"], "https://visible.example/doc")
+        XCTAssertEqual(results[1]["url"], "https://visible.example/doc?token=private#secret")
     }
 
     func testSearchOnlyMatchesVisibleMetadataIncludingFallbackTitle() async throws {
@@ -186,7 +186,7 @@ final class SearchHistoryBrowserToolTests: XCTestCase {
         fixture.presenter.onPresent = { XCTAssertEqual(self.history.reads, 0) }
         let params: [String: Any] = ["callId": "call", "capability": ["name": "searchHistory", "version": 1], "input": [:]]
         let expected = ExecuteClientToolResponse.success(callId: "call", value: ["results": [
-            ["title": "A", "url": "https://a.example/doc", "visitedAt": "1970-01-01T00:01:40.000Z"]
+            ["title": "A", "url": "https://a.example/doc?token=secret#secret", "visitedAt": "1970-01-01T00:01:40.000Z"]
         ]])
 
         let first = await fixture.handler.executeClientTool(params: params, source: fixture.script)

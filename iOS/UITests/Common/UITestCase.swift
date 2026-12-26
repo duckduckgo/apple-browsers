@@ -98,13 +98,13 @@ class UITestCase: XCTestCase {
             "isRunningUITests",
             "-AppleLanguages", "(en)",
             "-AppleLocale", "en_US",
-            // The "Hide the toolbars" tip can cover page controls. It stays hidden until the day after this date.
-            "-ToolbarRevealTip.menuButton.firstPresented", "<plist version=\"1.0\"><date>4001-01-01T00:00:00Z</date></plist>",
         ]
         app.launchEnvironment = ["UITEST_MODE": "1"]
 
         launchProfile = [
             "onboardingCompleted": true,
+            // The "Hide the toolbars" tip can cover page controls. A test that needs it sets this to false.
+            "debug.disableToolbarRevealTip": true,
             // Maestro's toolbar: the floating UI stays off unless a test turns it on.
             "featureFlags.floatingUIiOS26": false,
             "featureFlags.floatingUIiOS27": false,

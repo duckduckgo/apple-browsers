@@ -342,6 +342,26 @@ final class LaunchOptionsHandlerTests {
         }
     }
 
+    @available(iOS 16, macOS 13, *)
+    @Test(.timeLimit(.minutes(1)))
+    func testToolbarMenuButtonTipOverrideRequiresUITestingAndExplicitOptIn() {
+        let argumentDomain = userDefaults.volatileDomain(forName: UserDefaults.argumentDomain)
+        defer { userDefaults.setVolatileDomain(argumentDomain, forName: UserDefaults.argumentDomain) }
+        let key = LaunchOptionsHandler.disableToolbarRevealTip
+        // A saved preference must never act as a launch opt-in.
+        userDefaults.set("true", forKey: key)
+        for testing in [false, true] {
+            for argument in [nil, "false", "true"] {
+                var arguments = argumentDomain
+                arguments[key] = argument
+                userDefaults.setVolatileDomain(arguments, forName: UserDefaults.argumentDomain)
+                let environment = testing ? ["UITEST_MODE": "1"] : [:]
+                let sut = LaunchOptionsHandler(environment: environment, userDefaults: userDefaults, arguments: [])
+                #expect(sut.isToolbarMenuButtonTipDisabled == (testing && argument == "true"))
+            }
+        }
+    }
+
     // MARK: - UI Test Overrides
 
 #if DEBUG

@@ -445,7 +445,9 @@ class MainViewController: UIViewController {
     /// Drives the floating-UI capsule morph frame-by-frame during animated bar reveal/hide so the
     /// pill physically morphs into/out of the bars, matching the scroll transition.
     private let chromeMorphAnimator = ChromeMorphAnimator()
-    private lazy var toolbarRevealTipPresenter = ToolbarRevealTipPresenter { [weak self] in
+    private lazy var toolbarRevealTipPresenter = ToolbarRevealTipPresenter(
+        isMenuButtonTipDisabled: LaunchOptionsHandler().isToolbarMenuButtonTipDisabled
+    ) { [weak self] in
         self?.hasCompletedBrowserOnboarding == true
     }
     private weak var displayedTab: TabViewController?

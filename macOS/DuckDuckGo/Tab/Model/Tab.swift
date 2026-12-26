@@ -79,6 +79,7 @@ protocol TabDelegate: ContentOverlayUserScriptDelegate {
         let eventHub: EventHubManaging
         let webExtensionManagerProvider: @MainActor () -> WebExtensionManaging?
         let webExtensionInitialLoadWaiterProvider: @MainActor () -> WebExtensionInitialLoadWaiter?
+        let extensionsAutofillDropdownPromoDelegate: ExtensionsPromoDelegate
     }
 
     fileprivate weak var delegate: TabDelegate?
@@ -175,7 +176,8 @@ protocol TabDelegate: ContentOverlayUserScriptDelegate {
                      webExtensionInitialLoadWaiterProvider: @escaping @MainActor () -> WebExtensionInitialLoadWaiter? = {
                          guard #available(macOS 15.4, *) else { return nil }
                          return NSApp.delegateTyped.webExtensionLifecycleCoordinator?.initialLoadWaiter
-                     }
+                     },
+                     extensionsAutofillDropdownPromoDelegate: ExtensionsPromoDelegate? = nil
     ) {
 
         let duckPlayer = duckPlayer
@@ -247,7 +249,8 @@ protocol TabDelegate: ContentOverlayUserScriptDelegate {
                   themeManager: themeManager ?? NSApp.delegateTyped.themeManager,
                   eventHub: eventHub ?? NSApp.delegateTyped.eventHubIntegration.eventHub,
                   webExtensionManagerProvider: webExtensionManagerProvider,
-                  webExtensionInitialLoadWaiterProvider: webExtensionInitialLoadWaiterProvider
+                  webExtensionInitialLoadWaiterProvider: webExtensionInitialLoadWaiterProvider,
+                  extensionsAutofillDropdownPromoDelegate: extensionsAutofillDropdownPromoDelegate ?? NSApp.delegateTyped.extensionsAutofillDropdownPromoDelegate
         )
     }
 
@@ -302,7 +305,8 @@ protocol TabDelegate: ContentOverlayUserScriptDelegate {
          themeManager: ThemeManaging,
          eventHub: EventHubManaging,
          webExtensionManagerProvider: @escaping @MainActor () -> WebExtensionManaging?,
-         webExtensionInitialLoadWaiterProvider: @escaping @MainActor () -> WebExtensionInitialLoadWaiter?
+         webExtensionInitialLoadWaiterProvider: @escaping @MainActor () -> WebExtensionInitialLoadWaiter?,
+         extensionsAutofillDropdownPromoDelegate: ExtensionsPromoDelegate
     ) {
         self._id = id
         self.uuid = uuid ?? UUID().uuidString
@@ -392,7 +396,8 @@ protocol TabDelegate: ContentOverlayUserScriptDelegate {
                                                           webTrackingProtectionPreferences: webTrackingProtectionPreferences,
                                                           eventHub: eventHub,
                                                           webExtensionManagerProvider: webExtensionManagerProvider,
-                                                          webExtensionInitialLoadWaiterProvider: webExtensionInitialLoadWaiterProvider)
+                                                          webExtensionInitialLoadWaiterProvider: webExtensionInitialLoadWaiterProvider,
+                                                          extensionsAutofillDropdownPromoDelegate: extensionsAutofillDropdownPromoDelegate)
         let tabExtensionsBuilderArguments: TabExtensionsBuilderArguments = (tabIdentifier: instrumentation.currentTabIdentifier,
                                                                             tabID: self.uuid,
                                                                             isTabPinned: { tabGetter().map { tab in pinnedTabsManagerProvider.pinnedTabsManager(for: tab)?.isTabPinned(tab) ?? false } ?? false },

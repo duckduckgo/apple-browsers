@@ -32,7 +32,6 @@ import SwiftUI
 import SwiftUIExtensions
 import PixelKit
 import PrivacyConfig
-import WebExtensions
 import os.log
 
 protocol PasswordManagementDelegate: AnyObject {
@@ -834,14 +833,9 @@ final class PasswordManagementViewController: NSViewController {
 
     private func onViewExtensionsClicked() {
         self.dismiss()
+        extensionsPromo.reportClicked()
         ensureMainWindowExists()
         Application.appDelegate.windowControllersManager.showPreferencesTab(withSelectedPane: .extensions)
-    }
-
-    private func onAddExtensionClicked(_ listing: ChromeWebStoreListing) {
-        self.dismiss()
-        ensureMainWindowExists()
-        Application.appDelegate.windowControllersManager.show(url: listing.storeURL, source: .ui, newTab: true, selected: true)
     }
 
     @objc func onDeleteAllPasswordsClicked(_ sender: Any) {
@@ -1663,9 +1657,10 @@ final class PasswordManagementViewController: NSViewController {
 
         emptyStateExtensionsPromoView.rootView = AnyView(ExtensionsPasswordsEmptyStatePromoView(
             offer: offer,
-            onViewExtensions: { [weak self] in self?.onViewExtensionsClicked() },
-            onAddExtension: { [weak self] listing in self?.onAddExtensionClicked(listing) }
-        ).environmentObject(themeManagerModel))
+            onViewExtensions: { [weak self] in self?.onViewExtensionsClicked() }
+        )
+        .onAppear { [weak self] in self?.extensionsPromo.reportShown() }
+        .environmentObject(themeManagerModel))
         emptyStateExtensionsPromoView.isHidden = false
 
         // With its buttons hidden, the buttons stack is empty but still adds the stack's own spacing above the promo.

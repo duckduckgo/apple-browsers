@@ -35,7 +35,7 @@ struct DuckAIWideEventInstrumentationTests {
         func advance(by seconds: TimeInterval) { now = now.addingTimeInterval(seconds) }
     }
 
-    private static let baseNow = Date(timeIntervalSince1970: 1_700_000_000)
+    private nonisolated static let baseNow = Date(timeIntervalSince1970: 1_700_000_000)
     private static let activeTab: TabUID = "active-tab"
     private static let otherTab: TabUID = "other-tab"
     private static let contextualID = UUID(uuidString: "00000000-0000-0000-0000-000000000001")!
@@ -888,7 +888,7 @@ struct DuckAIWideEventInstrumentationTests {
         #expect(DuckAIPromptWideEventData.metadata.pixelName == "duckai_prompt")
         #expect(DuckAIPromptWideEventData.metadata.featureName == "duckai-prompt")
         #expect(DuckAIPromptWideEventData.metadata.type == "ios-duckai-prompt")
-        #expect(DuckAIPromptWideEventData.metadata.version == "1.8.0")
+        #expect(DuckAIPromptWideEventData.metadata.version == "1.9.0")
     }
 
     @available(iOS 16, *)

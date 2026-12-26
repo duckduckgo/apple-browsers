@@ -17,6 +17,7 @@
 //  limitations under the License.
 //
 
+import AppStatistics
 import XCTest
 import BrowserServicesKit
 import Configuration

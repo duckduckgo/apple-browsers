@@ -23,7 +23,6 @@ import Combine
 import ConcurrencyExtensions
 import Foundation
 import PixelKit
-import WebExtensions
 
 final class AutofillPreferencesModel: ObservableObject {
 
@@ -173,7 +172,6 @@ final class AutofillPreferencesModel: ObservableObject {
         neverPromptWebsitesManager: AutofillNeverPromptWebsitesManager = AutofillNeverPromptWebsitesManager.shared,
         syncPromoManager: SyncPromoManaging = Application.appDelegate.syncSetupAutofillPromoManager,
         extensionsPromo: ExtensionsPromoDelegate? = nil,
-        windowControllersManager: WindowControllersManagerProtocol = Application.appDelegate.windowControllersManager,
         notificationCenter: NotificationCenter = .default,
         areWebExtensionsSupported: Bool = PasswordManager.areWebExtensionsSupported,
         isSandboxed: Bool = NSApp.isSandboxed
@@ -186,7 +184,6 @@ final class AutofillPreferencesModel: ObservableObject {
         self.neverPromptWebsitesManager = neverPromptWebsitesManager
         self.syncPromoManager = syncPromoManager
         self.extensionsPromo = extensionsPromo ?? Application.appDelegate.extensionsPasswordSettingsPromoDelegate
-        self.windowControllersManager = windowControllersManager
 
         isAutoLockEnabled = persistor.isAutoLockEnabled
         autoLockThreshold = persistor.autoLockThreshold
@@ -227,7 +224,6 @@ final class AutofillPreferencesModel: ObservableObject {
     private let syncPromoManager: SyncPromoManaging
     private var syncPromoCancellable: AnyCancellable?
     private let extensionsPromo: ExtensionsPromoDelegate
-    private let windowControllersManager: WindowControllersManagerProtocol
     private var userSettingsCancellable: AnyCancellable?
     let areWebExtensionsSupported: Bool
     private let isSandboxed: Bool
@@ -249,13 +245,18 @@ final class AutofillPreferencesModel: ObservableObject {
     // MARK: - Extensions Promo
 
     @MainActor
-    func addPromotedExtension(_ listing: ChromeWebStoreListing) {
-        windowControllersManager.show(url: listing.storeURL, source: .ui, newTab: true, selected: true)
+    func dismissExtensionsPromo() {
+        extensionsPromo.dismiss()
     }
 
     @MainActor
-    func dismissExtensionsPromo() {
-        extensionsPromo.dismiss()
+    func reportExtensionsPromoShown() {
+        extensionsPromo.reportShown()
+    }
+
+    @MainActor
+    func reportExtensionsPromoClicked() {
+        extensionsPromo.reportClicked()
     }
 
     // MARK: - Password Manager

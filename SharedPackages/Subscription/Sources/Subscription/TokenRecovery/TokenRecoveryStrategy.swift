@@ -44,7 +44,7 @@ public struct TokenRecoveryContext {
 }
 
 /// The outcome of a token recovery.
-public enum TokenRecoveryResult {
+public enum TokenRecoveryResult: Sendable {
     /// A valid current token container is stored.
     case recovered
     /// The recovery doesn't apply, so nothing was tried.
@@ -56,7 +56,7 @@ public enum TokenRecoveryResult {
 }
 
 /// How a token recovery strategy gets the current token container back.
-public enum TokenRecoveryMethod: String, Codable, CaseIterable {
+public enum TokenRecoveryMethod: String, Codable, CaseIterable, Sendable {
     /// Restoring from the backup token container.
     case backup
     /// Restoring the subscription from the last App Store purchase.

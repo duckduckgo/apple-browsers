@@ -21,7 +21,8 @@ import Bookmarks
 import BrowserServicesKit
 import CoreData
 import BrowserServicesKitTestsUtils
-import Core
+import AppEnvironment
+import BrowserDataMigration
 import DataBrokerProtection_iOS
 import DDGSync
 import Foundation

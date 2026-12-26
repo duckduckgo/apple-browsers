@@ -2,7 +2,7 @@
     "m_ios_wide_return_session": {
         "description": "Wide pixel sent at the end of a return session on iOS: every return to the app, whether it got an after-idle treatment (NTP or LUT) or was an ordinary return. m_ios_wide_post_idle_session stays scoped to after-idle returns and runs alongside this pixel.",
         "owners": ["Bunn", "SabrinaTardio"],
-        "triggers": ["other"],
+        "triggers": ["startup"],
         "suffixes": ["daily"],
         "parameters": [
             // Standard wide event parameters
@@ -104,6 +104,10 @@
                     "tab_switcher",
                     "tabs_bar_button",
                     "new_tab_long_press_menu",
+                    "image_long_press",
+                    "link_long_press",
+                    "tab_switcher_long_press",
+                    "tab_switcher_select_mode",
                     "chat_history_new_chat",
                     "chat_history_open_chat",
                     "chat_history_view_all",

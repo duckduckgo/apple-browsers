@@ -19,7 +19,7 @@
 
 import Bookmarks
 import Combine
-import Core
+import AppStatistics
 import CoreData
 import DesignResourcesKitIcons
 @_spi(Testing) import Persistence

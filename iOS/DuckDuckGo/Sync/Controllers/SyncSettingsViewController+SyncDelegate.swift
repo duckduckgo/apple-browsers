@@ -17,7 +17,10 @@
 //  limitations under the License.
 //
 
-import Core
+import AppExtensionTelemetry
+import AppAuthentication
+import AppStatistics
+import AppTelemetry
 import DesignResourcesKit
 import UIKit
 import SwiftUI
@@ -249,6 +252,7 @@ extension SyncSettingsViewController: SyncManagementViewModelDelegate {
                 message: type.description,
                 preferredStyle: .alert)
             let okAction = UIAlertAction(title: type.buttonTitle, style: .default, handler: nil)
+            okAction.accessibilityIdentifier = "Sync.Error.Acknowledge"
             alertController.addAction(okAction)
 
             if isPresentingConnectingSheet {

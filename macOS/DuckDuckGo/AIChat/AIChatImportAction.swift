@@ -17,9 +17,9 @@
 //
 
 import AIChat
-import Common
 import FeatureFlags_macOS
 import Foundation
+import PixelKit
 import PrivacyConfig
 
 /// Opens Duck.ai's import of chats from other AI assistants. The web team builds the import;
@@ -28,41 +28,54 @@ protocol AIChatImportOpening {
     /// Whether entry points show themselves.
     var isAvailable: Bool { get }
 
-    /// Opens the import flow in a new selected tab. Does nothing when `isAvailable` is `false`.
+    /// Opens the import flow in a new selected tab and reports the start from `entryPoint`.
+    /// Does nothing when `isAvailable` is `false`.
     @MainActor
-    func open()
+    func open(from entryPoint: AIChatImportEntryPoint)
 }
 
 struct AIChatImportAction: AIChatImportOpening {
 
-    /// Placeholder until the Duck.ai web team gives the import link. Duck.ai ignores the parameter today and opens a new chat.
+    static let duckAIImportURL = URL(string: "https://duck.ai/import")!
+
+    /// `/import` on the configured Duck.ai host, so debug and custom Duck.ai URLs keep their host.
+    /// The configured URL's own path and query (`/chat?duckai=2`) belong to a new chat, not the import.
+    /// A duckduckgo.com chat URL (`?ia=chat`) is Duck.ai only through its query, and duckduckgo.com has no `/import`.
     static func importURL(from aiChatURL: URL) -> URL {
-        aiChatURL.appendingParameter(name: "import", value: "chats")
+        if aiChatURL.isDuckAIURL && !aiChatURL.isStandaloneDuckAIURL { return duckAIImportURL }
+        guard var components = URLComponents(url: aiChatURL, resolvingAgainstBaseURL: false) else { return aiChatURL }
+        components.path = "/import"
+        components.query = nil
+        components.fragment = nil
+        return components.url ?? aiChatURL
     }
 
     private let featureFlagger: FeatureFlagger
     private let aiChatMenuConfiguration: AIChatMenuVisibilityConfigurable
     private let remoteSettings: AIChatRemoteSettingsProvider
     private let tabOpener: AIChatTabOpening
+    private let pixelFiring: PixelFiring?
 
     init(featureFlagger: FeatureFlagger,
          aiChatMenuConfiguration: AIChatMenuVisibilityConfigurable,
          remoteSettings: AIChatRemoteSettingsProvider = AIChatRemoteSettings(),
-         tabOpener: AIChatTabOpening) {
+         tabOpener: AIChatTabOpening,
+         pixelFiring: PixelFiring? = PixelKit.shared) {
         self.featureFlagger = featureFlagger
         self.aiChatMenuConfiguration = aiChatMenuConfiguration
         self.remoteSettings = remoteSettings
         self.tabOpener = tabOpener
+        self.pixelFiring = pixelFiring
     }
 
     var isAvailable: Bool {
-        // The web team's own import flag joins this check once Duck.ai reports it to the app. No signal exists yet.
         featureFlagger.isFeatureOn(.aiChatImport) && aiChatMenuConfiguration.shouldDisplayAnyAIChatFeature
     }
 
     @MainActor
-    func open() {
+    func open(from entryPoint: AIChatImportEntryPoint) {
         guard isAvailable else { return }
         tabOpener.openAIChatTab(with: .url(Self.importURL(from: remoteSettings.aiChatURL)), behavior: .newTab(selected: true))
+        pixelFiring?.fire(AIChatImportPixel.importStarted(entryPoint: entryPoint), frequency: .dailyAndCount)
     }
 }

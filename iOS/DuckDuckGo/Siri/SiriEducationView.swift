@@ -19,7 +19,6 @@
 
 import SwiftUI
 import DesignResourcesKit
-import Core
 
 struct SiriEducationView: View {
     typealias Detail = NumberedParagraphConfig.Detail

@@ -17,11 +17,16 @@
 //  limitations under the License.
 //
 
+import AppExtensionTelemetry
 import UIKit
-import Core
+import AppEnvironment
+import AppStatistics
+import AppTelemetry
+import BrowserPrivacy
 import SafariServices
 import WebKit
 import History
+import AIChat
 import Common
 import FoundationExtensions
 import Combine
@@ -81,6 +86,7 @@ extension TabViewController {
         ]
         if let askDuckAIAction {
             utilityActions.insert(askDuckAIAction, at: 1)
+            imageLongPressMenu?.reportLinkedImageMenuShown(for: askDuckAIAction)
         }
         sections.append(UIMenu(title: "", options: .displayInline, children: utilityActions))
 
@@ -123,28 +129,124 @@ extension TabViewController {
             return
         }
 
-        guard webView === self.webView, let pageURL = webView.url, let imageLongPressMenu else {
+        guard webView === self.webView, isLongPressAskDuckAIAvailable, let source = makeMultiTabAttachmentPage(),
+              let state = source.state(), let pageURL = state.url else {
             completionHandler(makeLinkMenuConfiguration(for: url))
             return
         }
 
         Task { @MainActor in
-            let askDuckAIAction = await imageLongPressMenu.linkedImageAction(for: url, pageURL: pageURL)
-            guard webView === self.webView, webView.url == pageURL else {
+            let imageAction = await imageLongPressMenu?.linkedImageAction(for: url, pageURL: pageURL)
+            let preview = LongPressLinkPreview(source: source, identity: state.identity, url: pageURL)
+            guard preview.isSourceCurrent else {
                 completionHandler(nil)
                 return
             }
-            completionHandler(makeLinkMenuConfiguration(for: url, askDuckAIAction: askDuckAIAction))
+            let supportsPage = imageAction == nil && isLongPressAskDuckAIAvailable && Self.isPageLink(url, from: pageURL)
+            completionHandler(makeLinkMenuConfiguration(for: url, imageAction: imageAction, linkPreview: supportsPage ? preview : nil))
         }
     }
 
-    private func makeLinkMenuConfiguration(for url: URL, askDuckAIAction: UIAction? = nil) -> UIContextMenuConfiguration {
-        UIContextMenuConfiguration(identifier: nil, previewProvider: {
-            AppUserDefaults().longPressPreviews ? self.buildOpenLinkPreview(for: url) : nil
-        }, actionProvider: { _ in
+    private func makeLinkMenuConfiguration(for url: URL, imageAction: UIAction? = nil,
+                                           linkPreview: LongPressLinkPreview? = nil) -> UIContextMenuConfiguration {
+        longPressLinkPreview = linkPreview
+        let showsPreview = appSettings.longPressPreviews
+        return UIContextMenuConfiguration(identifier: nil, previewProvider: { [weak self] in
+            guard let self, showsPreview else { return nil }
+            let main = linkPreview == nil ? nil : self.parent as? MainViewController
+            let errorPageHandler = main?.tabManager.makeSpecialErrorPageNavigationHandler() ?? self.specialErrorPageNavigationHandler
+            let controller = self.buildLinkPage(for: url, isLinkAttachmentPreview: main != nil, errorPageHandler: errorPageHandler)
+            linkPreview?.controller = controller
+            return controller
+        }, actionProvider: { [weak self] _ in
+            guard let self else { return nil }
+            let askDuckAIAction = imageAction ?? linkPreview.map { preview in
+                Self.makeLongPressAskDuckAIAction { [weak self] in
+                    self?.openChatWithLink(preview, backgroundURL: showsPreview ? nil : url)
+                }
+            }
             // We don't use provided elements as they are not built with correct URL in case of AMP links.
-            self.buildLinkPreviewMenu(for: url, withProvided: [], askDuckAIAction: askDuckAIAction)
+            return self.buildLinkPreviewMenu(for: url, withProvided: [], askDuckAIAction: askDuckAIAction)
         })
+    }
+
+    func webView(_ webView: WKWebView, contextMenuDidEndForElement elementInfo: WKContextMenuElementInfo) {
+        guard webView === self.webView else { return }
+        longPressLinkPreview?.menuEnded = true
+        longPressLinkPreview = nil
+    }
+
+    private static func isPageLink(_ url: URL, from sourceURL: URL) -> Bool {
+        guard url.isHttp || url.isHttps else { return false }
+        guard url.fragment != nil else { return true }
+        var source = URLComponents(url: sourceURL, resolvingAgainstBaseURL: false)
+        var target = URLComponents(url: url, resolvingAgainstBaseURL: false)
+        source?.fragment = nil
+        target?.fragment = nil
+        return target != source
+    }
+
+    private func openChatWithLink(_ preview: LongPressLinkPreview, backgroundURL: URL?) {
+        guard isTabCurrentlyPresented(), preview.isSourceCurrent, isLongPressAskDuckAIAvailable,
+              let main = parent as? MainViewController, !main.fireExecutor.burnInProgress, !main.clearInProgress else { return }
+        let backgroundPage: TabViewController?
+        if let backgroundURL {
+            backgroundPage = buildLinkPage(for: backgroundURL, inBackground: true,
+                                           errorPageHandler: main.tabManager.makeSpecialErrorPageNavigationHandler())
+        } else {
+            backgroundPage = nil
+        }
+        let controller = preview.controller ?? backgroundPage
+        let page = controller?.makeMultiTabAttachmentPage()
+        let selected = page?.state()
+        main.tabManager.longPressLinkAttachmentManager.start(from: tabModel, page: controller) { [weak self, weak main] in
+            defer {
+                if !Task.isCancelled {
+                    backgroundPage?.webView.stopLoading()
+                }
+            }
+            guard self?.isTabCurrentlyPresented() == true, preview.isSourceCurrent else { return }
+            let context: AIChatPageContextData?
+            if let controller, let page, let selected {
+                context = await controller.collectLongPressLinkPage(page, selected: selected)
+            } else {
+                context = nil
+            }
+            do {
+                for _ in 0..<20 where !preview.menuEnded {
+                    try await Task.sleep(nanoseconds: 50_000_000)
+                }
+            } catch {
+                return
+            }
+            guard !Task.isCancelled, let self, let main, self.parent === main, !main.clearInProgress,
+                  self.isTabCurrentlyPresented(), preview.isSourceCurrent, self.isLongPressAskDuckAIAvailable else { return }
+            main.openChatWithLongPressLink(from: self, pageContext: context)
+        }
+    }
+
+    private func collectLongPressLinkPage(_ page: MultiTabAttachmentPage,
+                                          selected: MultiTabAttachmentPage.State) async -> AIChatPageContextData? {
+        // Follow redirects while the preview is loading. Keep a preview that was already loaded when selected.
+        let selectedNavigation = selected.isLoaded && !selected.isLoading ? selected.identity : nil
+        func matchesSelection(_ state: MultiTabAttachmentPage.State) -> Bool {
+            state.identity.webView == selected.identity.webView && !state.hasTerminatedProcess
+                && (selectedNavigation == nil || state.identity == selectedNavigation)
+        }
+
+        guard let state = page.state(), matchesSelection(state) else { return nil }
+        if !state.isLoaded || state.isLoading {
+            let ready = page.changes.compactMap { page.state() }
+                .filter { !matchesSelection($0) || ($0.isLoaded && !$0.isLoading) }.eraseToAnyPublisher()
+            _ = await MultiTabAttachmentWaiter.firstValue(from: ready, timeout: 5)
+        }
+        guard !Task.isCancelled, let state = page.state(), matchesSelection(state), state.isLoaded, !state.isLoading, state.isAttachable,
+              !hasLinkAttachmentError, let url = state.url else { return nil }
+        let result = await page.collect(url) {
+            page.state()?.identity == state.identity && !self.hasLinkAttachmentError
+        }
+        guard case .collected(let context) = result else { return nil }
+        return context.withTabId(tabModel.uid)
     }
 
     func webView(_ webView: WKWebView, contextMenuForElement elementInfo: WKContextMenuElementInfo,
@@ -153,7 +255,8 @@ extension TabViewController {
         load(url: url)
     }
 
-    fileprivate func buildOpenLinkPreview(for url: URL) -> UIViewController? {
+    private func buildLinkPage(for url: URL, inBackground: Bool = false, isLinkAttachmentPreview: Bool = false,
+                               errorPageHandler: SpecialErrorPageManaging) -> TabViewController {
         let tab = Tab(link: Link(title: nil, url: url), fireTab: self.tabModel.fireTab)
         let tabController = TabViewController.loadFromStoryboard(
             model: tab,
@@ -175,8 +278,8 @@ extension TabViewController {
             websiteDataManager: websiteDataManager,
             fireproofing: fireproofing,
             favicons: favicons,
-            tabInteractionStateSource: tabInteractionStateSource,
-            specialErrorPageNavigationHandler: specialErrorPageNavigationHandler,
+            tabInteractionStateSource: inBackground ? nil : tabInteractionStateSource,
+            specialErrorPageNavigationHandler: errorPageHandler,
             featureDiscovery: featureDiscovery,
             keyValueStore: keyValueStore,
             daxDialogsManager: daxDialogsManager,
@@ -193,8 +296,13 @@ extension TabViewController {
             sitePermissionsEnabled: isSitePermissionsEnabled)
 
         tabController.isLinkPreview = true
+        tabController.isLinkAttachmentPreview = isLinkAttachmentPreview
+        tabController.isBackgroundLinkAttachment = inBackground
         let configuration = WKWebViewConfiguration.nonPersistent()
         configuration.websiteDataStore = webView.configuration.websiteDataStore
+        if inBackground {
+            configuration.mediaTypesRequiringUserActionForPlayback = .all
+        }
         tabModel.recordLinkPreviewDomain(for: url)
         tabController.attachWebView(configuration: configuration, andLoadRequest: URLRequest.userInitiated(url), consumeCookies: false)
         tabController.linkPreviewNavigationCancellable = tabController.webView.publisher(for: \.url)
@@ -205,4 +313,25 @@ extension TabViewController {
         return tabController
     }
 
+}
+
+@MainActor
+final class LongPressLinkPreview {
+    weak var controller: TabViewController?
+    var menuEnded = false
+
+    private let sourceState: () -> MultiTabAttachmentPage.State?
+    private let identity: MultiTabAttachmentPage.Identity
+    private let url: URL
+
+    init(source: MultiTabAttachmentPage, identity: MultiTabAttachmentPage.Identity, url: URL) {
+        self.sourceState = source.state
+        self.identity = identity
+        self.url = url
+    }
+
+    var isSourceCurrent: Bool {
+        guard let state = sourceState(), !state.hasTerminatedProcess else { return false }
+        return state.identity == identity && state.url == url
+    }
 }

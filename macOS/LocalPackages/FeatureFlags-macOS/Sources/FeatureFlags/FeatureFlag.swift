@@ -41,7 +41,7 @@ public enum FeatureFlag: String, CaseIterable {
 
     /// Shows the browser colour picker in the onboarding customization step.
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1221479245492043?focus=true
-    case onboardingBrowserColorExperiment
+    case onboardingThemeVariantExperiment
 
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1220508765107909
     case onboardingSearchOrChat
@@ -541,6 +541,9 @@ public enum FeatureFlag: String, CaseIterable {
     /// Lets the duckduckgo.com homepage list the user's Duck.ai chats under its chat box.
     case aiChatHomepageChatSuggestions
 
+    /// Native macOS Settings pages for Duck.ai (Chats, Models, Usage, Shortcuts, Browser Access).
+    case aiChatNativeSettings
+
     /// Surfaces page read failures to the user instead of attaching nothing silently.
     /// https://app.asana.com/1/137249556945/project/1203972458584429/task/1221413723017415
     case aiChatPageContextErrors
@@ -722,8 +725,8 @@ public enum FeatureFlag: String, CaseIterable {
 
 extension FeatureFlag: FeatureFlagDescribing {
 
-    /// Cohorts for the onboarding browser colour experiment: only treatment sees the colour picker.
-    public enum OnboardingBrowserColorCohort: String, FeatureFlagCohortDescribing {
+    /// Cohorts for the onboarding theme variant experiment. Only treatment sees the colour picker.
+    public enum OnboardingThemeVariantCohort: String, FeatureFlagCohortDescribing {
         case control
         case treatment
     }
@@ -776,11 +779,11 @@ extension FeatureFlag: FeatureFlagDescribing {
             Config(defaultValue: .disabled, source: .remoteReleasable(MacOSBrowserConfigSubfeature.appRebranding))
         case .onboardingChromeExtension:
             Config(defaultValue: .enabled, source: .remoteReleasable(MacOSBrowserConfigSubfeature.onboardingChromeExtension))
-        case .onboardingBrowserColorExperiment:
+        case .onboardingThemeVariantExperiment:
             Config(
                 defaultValue: .disabled,
-                source: .remoteReleasable(MacOSBrowserConfigSubfeature.onboardingBrowserColorExperiment),
-                cohortType: OnboardingBrowserColorCohort.self,
+                source: .remoteReleasable(MacOSBrowserConfigSubfeature.onboardingThemeVariantExperiment),
+                cohortType: OnboardingThemeVariantCohort.self,
                 category: .other
             )
         case .onboardingSearchOrChat:
@@ -844,7 +847,7 @@ extension FeatureFlag: FeatureFlagDescribing {
         case .webExtensionICloudPasswords:
             Config(defaultValue: .internalOnly, source: .remoteReleasable(ExtensionsCatalogSubfeature.iCloudPasswords), category: .webExtensions)
         case .passwordManagerExtensionPromos:
-            Config(defaultValue: .internalOnly, source: .remoteReleasable(ExtensionManagementSubfeature.passwordManagerPromos), category: .webExtensions)
+            Config(defaultValue: .enabled, source: .remoteReleasable(ExtensionManagementSubfeature.passwordManagerPromos), category: .webExtensions)
         case .embeddedExtension:
             Config(source: .remoteReleasable(WebExtensionsSubfeature.embeddedExtension), category: .webExtensions)
         case .appleSurrogateRedirection:
@@ -1073,8 +1076,10 @@ extension FeatureFlag: FeatureFlagDescribing {
             Config(source: .remoteReleasable(AIChatSubfeature.nativeDataAccess), category: .duckAI)
         case .aiChatHomepageChatSuggestions:
             Config(source: .remoteReleasable(AIChatSubfeature.homepageChatSuggestions), category: .duckAI)
+        case .aiChatNativeSettings:
+            Config(defaultValue: .disabled, source: .remoteReleasable(AIChatSubfeature.nativeSettings), category: .duckAI)
         case .aiChatPageContextErrors:
-            Config(defaultValue: .internalOnly, source: .remoteReleasable(AIChatSubfeature.pageContextErrors), category: .duckAI)
+            Config(defaultValue: .enabled, source: .remoteReleasable(AIChatSubfeature.pageContextErrors), category: .duckAI)
         case .syncScopedAccessCredentials:
             Config(source: .remoteReleasable(SyncSubfeature.scopedAccessCredentials), category: .sync)
         case .syncCanUseV2ConnectFlow:
@@ -1158,7 +1163,7 @@ extension FeatureFlag: FeatureFlagDescribing {
         case .aiChatSidebarSkills:
             Config(defaultValue: .internalOnly, source: .remoteReleasable(AIChatSubfeature.sidebarSkills), category: .duckAI)
         case .aiChatImport:
-            Config(defaultValue: .internalOnly, source: .remoteReleasable(AIChatSubfeature.chatImport), category: .duckAI)
+            Config(defaultValue: .disabled, source: .remoteReleasable(AIChatSubfeature.chatImport), category: .duckAI)
         case .fastTrackingParameterFilter:
             Config(defaultValue: .internalOnly, source: .remoteReleasable(MacOSBrowserConfigSubfeature.fastTrackingParameterFilter))
         case .trafficLightObserver:

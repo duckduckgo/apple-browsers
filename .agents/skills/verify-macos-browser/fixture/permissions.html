@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>verify-macos-browser permissions</title>
+<style>
+  body{font:15px -apple-system,system-ui,sans-serif;margin:24px;line-height:1.5}
+  button{font:inherit;padding:6px 12px;margin:4px 0}
+  :root{color-scheme:light dark}
+</style>
+</head>
+<body>
+<!-- Served on 127.0.0.1, a secure context, so each button's API asks the browser for its permission. -->
+<h1>verify-macos-browser permissions</h1>
+<p>token: <span id="token" aria-label="token">none</span></p>
+<p>result: <span id="result" aria-label="result">idle</span></p>
+
+<p>
+  <button id="location" aria-label="request location">Location</button>
+  <button id="microphone" aria-label="request microphone">Microphone</button>
+  <button id="camera" aria-label="request camera">Camera</button>
+  <button id="notifications" aria-label="request notifications">Notifications</button>
+</p>
+
+<script>
+  const token = new URLSearchParams(location.search).get("token") || "none";
+  document.getElementById("token").textContent = token;
+  document.title = "permissions " + token;
+
+  // "<what> granted" or "<what> <error name>", e.g. "microphone NotAllowedError", for a proof to read.
+  const show = (what, outcome) => { document.getElementById("result").textContent = what + " " + outcome; };
+  const media = (what, constraints) => () => navigator.mediaDevices.getUserMedia(constraints)
+    .then(stream => { stream.getTracks().forEach(t => t.stop()); show(what, "granted"); }, e => show(what, e.name));
+
+  document.getElementById("location").onclick = () => navigator.geolocation.getCurrentPosition(
+    () => show("location", "granted"), e => show("location", "error " + e.code));
+  document.getElementById("microphone").onclick = media("microphone", {audio: true});
+  document.getElementById("camera").onclick = media("camera", {video: true});
+  document.getElementById("notifications").onclick = () =>
+    Notification.requestPermission().then(p => show("notifications", p));
+</script>
+</body>
+</html>

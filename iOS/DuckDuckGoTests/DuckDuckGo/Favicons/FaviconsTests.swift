@@ -17,13 +17,16 @@
 //  limitations under the License.
 //
 
+import UIKit
+import AppEnvironment
 import Bookmarks
+import BrowserData
 import CoreData
 import Kingfisher
 import FaviconCache
 import XCTest
 
-@testable import Core
+@testable import BrowserPrivacy
 @testable import DuckDuckGo
 
 class FaviconsTests: XCTestCase {

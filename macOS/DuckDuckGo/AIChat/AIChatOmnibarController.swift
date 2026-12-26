@@ -852,7 +852,7 @@ final class AIChatOmnibarController {
     var fileAttachmentsDisplayCap: Int { maxFileAttachments + 1 }
 
     /// Hardcoded cap on tabs attached as page context (not backend-driven, unlike images/files).
-    static let maxTabAttachments: Int = 3
+    nonisolated static let maxTabAttachments: Int = 3
     /// One over the cap, mirroring the image/file display cap.
     var tabAttachmentsDisplayCap: Int { Self.maxTabAttachments + 1 }
 
@@ -1387,7 +1387,8 @@ final class AIChatOmnibarController {
             Task { @MainActor in
                 continuation.yield(await AIChatUserScriptHandler.readPageContext(forTabId: attachment.id,
                                                                                  origin: originTabCollection,
-                                                                                 in: windowControllersManager))
+                                                                                 in: windowControllersManager,
+                                                                                 failsOnNavigationError: true))
             }
             Task {
                 try? await Task.sleep(nanoseconds: 5_000_000_000)

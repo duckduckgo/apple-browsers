@@ -20,7 +20,7 @@
 import BrowserServicesKit
 import Common
 import FoundationExtensions
-import Core
+import AppTelemetry
 import DDGSync
 import DesignResourcesKit
 import Foundation
@@ -167,7 +167,7 @@ final class AutofillLoginDetailsViewModel: ObservableObject {
     }
 
     var websiteIsValidUrl: Bool {
-        account?.domain?.toTrimmedURL != nil
+        account?.domain.flatMap { URL(trimmedAddressBarString: $0) } != nil
     }
     
     var userVisiblePassword: String {
@@ -361,7 +361,7 @@ final class AutofillLoginDetailsViewModel: ObservableObject {
     }
 
     func openUrl() {
-        guard let url = account?.domain?.toTrimmedURL else { return }
+        guard let url = account?.domain.flatMap({ URL(trimmedAddressBarString: $0) }) else { return }
 
         LaunchTabNotification.postLaunchTabNotification(urlString: url.absoluteString)
         delegate?.autofillLoginDetailsViewModelDismiss()

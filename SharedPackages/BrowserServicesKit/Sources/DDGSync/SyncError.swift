@@ -20,7 +20,7 @@ import Foundation
 
 public enum SyncError: Error, Equatable {
 
-    public enum AccountRemovedReason: String, Equatable {
+    public enum AccountRemovedReason: String, Equatable, Sendable {
         case authStateInactive = "auth-state-inactive"
         case syncEnabledNotSetOnKeyValueStore = "not-set-on-key-value-store2"
         case notFoundInSecureStorage = "not-found-in-secure-storage"

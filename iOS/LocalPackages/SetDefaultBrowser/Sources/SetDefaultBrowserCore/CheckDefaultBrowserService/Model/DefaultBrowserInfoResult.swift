@@ -40,7 +40,7 @@ public struct DefaultBrowserContext: Codable, Equatable, Sendable {
     }
 }
 
-public enum DefaultBrowserInfoResult: Equatable {
+public enum DefaultBrowserInfoResult: Equatable, Sendable {
     public enum Failure: Equatable, Sendable {
         case notSupportedOnCurrentOSVersion
         case unknownError(NSError)

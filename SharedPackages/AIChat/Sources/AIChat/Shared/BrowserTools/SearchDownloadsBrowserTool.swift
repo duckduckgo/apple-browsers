@@ -70,7 +70,7 @@ public final class SearchDownloadsBrowserTool: BrowserTool {
             limit = parsed
         }
 
-        guard let matches = await search(Search(query: query, limit: limit), context) else { return .failure(.unavailable) }
+        guard let matches = await search(Search(query: query, limit: limit), context) else { return .failure(.unavailableBecause(.storeUnavailable)) }
 
         let results = matches.map { match -> JSONValue in
             [

@@ -21,7 +21,8 @@ import XCTest
 import DDGSync
 import Combine
 @testable import DuckDuckGo
-@testable import Core
+@testable import AppEnvironment
+import AppTelemetry
 import Networking
 @_spi(Testing) import PixelKit
 

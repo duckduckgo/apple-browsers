@@ -1,0 +1,198 @@
+name: iOS - Native Sync UI Tests
+
+on:
+  schedule:
+    - cron: '0 1 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: native-sync-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  native:
+    name: Native Sync iOS ${{ matrix.ios-version }} / ${{ matrix.user-mode }}
+    runs-on: ["image:osx-27-edge", ui-tests]
+    timeout-minutes: 240
+    strategy:
+      fail-fast: false
+      matrix:
+        ios-version: ["26.5", "27.0"]
+        user-mode: ["production", "internal"]
+    defaults:
+      run:
+        working-directory: iOS
+
+    steps:
+    - name: Register SSH keys for private repos
+      uses: webfactory/ssh-agent@v0.10.0
+      with:
+        ssh-private-key: ${{ secrets.SSH_PRIVATE_KEY_DUCKSANS_FONT }}
+
+    - name: Check out the code
+      id: checkout
+      uses: actions/checkout@v6
+      with:
+        submodules: recursive
+        persist-credentials: false
+
+    - name: Print macOS version
+      run: sw_vers
+
+    - name: Select Xcode
+      uses: ./.github/actions/select-xcode-version
+
+    - name: Select iOS Simulator
+      id: select-simulator
+      uses: ./.github/actions/select-ios-simulator
+      with:
+        preferred-versions: ${{ matrix.ios-version }}
+
+    - name: Validate selected native iOS runtime
+      env:
+        REQUESTED_IOS_VERSION: ${{ matrix.ios-version }}
+        SELECTED_IOS_VERSION: ${{ steps.select-simulator.outputs.ios-version }}
+      run: |
+        set -euo pipefail
+        case "$REQUESTED_IOS_VERSION" in
+          26.5|27.0) ;;
+          *) echo "::error::Unsupported native iOS version."; exit 1 ;;
+        esac
+        if [[ "$SELECTED_IOS_VERSION" != "$REQUESTED_IOS_VERSION" ]]; then
+          echo "::error::Simulator action selected $SELECTED_IOS_VERSION instead of requested $REQUESTED_IOS_VERSION."
+          exit 1
+        fi
+
+    - name: Build Sync end-to-end tests
+      run: |
+        set -o pipefail && xcodebuild build-for-testing \
+          -scheme "iOS UI Tests" \
+          -testPlan "UI Tests" \
+          -destination "${{ steps.select-simulator.outputs.destination }}" \
+          -derivedDataPath "DerivedData" \
+          -skipPackagePluginValidation \
+          -skipMacroValidation \
+          ONLY_ACTIVE_ARCH=NO \
+          SWIFT_ACTIVE_COMPILATION_CONDITIONS='$(inherited) SYNC_MIGRATION_TESTS' \
+          OTHER_CODE_SIGN_FLAGS=--timestamp=none \
+        | tee -a xcodebuild.log
+
+    - name: Create a fresh Sync simulator
+      id: native-devices
+      env:
+        IOS_VERSION: ${{ steps.select-simulator.outputs.runtime-version }}
+      run: |
+        set -euo pipefail
+        runtime_id=$(xcrun simctl list runtimes --json | jq -er --arg version "$IOS_VERSION" '
+          [.runtimes[] | select(.isAvailable == true and (.identifier | startswith("com.apple.CoreSimulator.SimRuntime.iOS-")) and .version == $version)] as $matches
+          | if ($matches | length) == 1 then $matches[0].identifier
+            else error("Expected one exact iOS runtime for the selected version") end')
+        device_type_id=$(xcrun simctl list devicetypes --json | jq -er '
+          [.devicetypes[] | select(.name == "iPhone 17")] as $matches
+          | if ($matches | length) == 1 then $matches[0].identifier
+            else error("Expected one iPhone 17 simulator device type") end')
+        simulator_udid=$(xcrun simctl create "Sync $GITHUB_RUN_ID $GITHUB_RUN_ATTEMPT" "$device_type_id" "$runtime_id")
+        if [[ ! "$simulator_udid" =~ ^[[:xdigit:]-]{36}$ ]]; then
+          echo "::error::Simulator creation returned an invalid device identity."
+          exit 1
+        fi
+        echo "simulator-udid=$simulator_udid" >> "$GITHUB_OUTPUT"
+        echo "Created one dedicated clean simulator for the ordered Sync tests."
+
+    - name: Provision Development Sync fixture
+      id: sync-fixture
+      uses: duckduckgo/sync_crypto/action@c95bb934e3b7ec99efcd3e5e6fe1f9ca16c92738
+      with:
+        no-teardown: true
+
+    - name: Run Sync end-to-end tests
+      env:
+        SIMULATOR_UDID: ${{ steps.native-devices.outputs.simulator-udid }}
+        IOS_VERSION: ${{ steps.select-simulator.outputs.runtime-version }}
+        DEVICE_NAME: iPhone 17
+        DEVICE: iphone
+        CHECKOUT_SHA: ${{ steps.checkout.outputs.commit }}
+        USER_MODE: ${{ matrix.user-mode }}
+        TEST_RUNNER_INTERNAL_USER_MODE: ${{ matrix.user-mode == 'internal' && 'true' || 'false' }}
+        SYNC_FIXTURE_RECOVERY_CODE: ${{ steps.sync-fixture.outputs.recovery-code }}
+      run: |
+        set -euo pipefail
+        umask 077
+        recovery_code="$SYNC_FIXTURE_RECOVERY_CODE"
+        if [[ -z "$recovery_code" ]]; then
+          echo "::error::Sync Development fixture provisioning returned no recovery value."
+          exit 1
+        fi
+        echo "::add-mask::$recovery_code"
+        unset SYNC_FIXTURE_RECOVERY_CODE
+        app_bundle_id="com.duckduckgo.mobile.ios"
+        xctestrun_count=$(find DerivedData/Build/Products -type f -name 'iOS UI Tests_UI Tests_*.xctestrun' | wc -l | tr -d ' ')
+        if [[ "$xctestrun_count" != 1 ]]; then
+          echo "::error::Expected one iPhone UI test plan xctestrun, found $xctestrun_count"
+          exit 1
+        fi
+        xctestrun=$(find DerivedData/Build/Products -type f -name 'iOS UI Tests_UI Tests_*.xctestrun' -print -quit)
+        mkdir -p sync-create sync-sign-in sync-recover sync-upload sync-download sync-delete
+        xcrun simctl bootstatus "$SIMULATOR_UDID" -b
+
+        run_test() {
+          local scenario="$1" method="$2"
+          if [[ "$scenario" != create ]]; then
+            xcrun simctl uninstall "$SIMULATOR_UDID" "$app_bundle_id"
+            xcrun simctl keychain "$SIMULATOR_UDID" reset
+          fi
+          (
+            cd "sync-$scenario"
+            case "$scenario" in
+              sign-in|upload|download) export TEST_RUNNER_SYNC_TEST_RECOVERY_CODE="$recovery_code" ;;
+            esac
+            python3 ../../scripts/run-ios-ui-tests.py \
+              --xctestrun "../$xctestrun" \
+              --destination "platform=iOS Simulator,id=$SIMULATOR_UDID" \
+              --test-class SyncEndToEndUITests \
+              --diagnostics-mode never \
+              --no-retry \
+              --selector "UI Tests/SyncEndToEndUITests/$method"
+          )
+        }
+
+        run_test create testCreatedAccountPersistsAfterRelaunch
+        run_test sign-in testSignInWithRecoveryCode
+        run_test recover testRecoverSyncedDataAfterSigningOut
+        run_test upload testUploadLocalData
+        run_test download testDownloadSyncedData
+        run_test delete testDeletedAccountCannotBeRecovered
+        recovery_code=""
+        unset recovery_code
+        echo "All six Sync tests passed in $USER_MODE mode without retries."
+
+    - name: Shut down Sync test simulator
+      if: always()
+      env:
+        SIMULATOR_UDID: ${{ steps.native-devices.outputs.simulator-udid }}
+      run: |
+        [ -n "$SIMULATOR_UDID" ] && xcrun simctl shutdown "$SIMULATOR_UDID" || true
+
+    - name: Upload native Sync test evidence
+      if: always()
+      uses: actions/upload-artifact@v6
+      with:
+        name: duckduckgo-ios-sync-ui-tests-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.ios-version }}-${{ matrix.user-mode }}
+        path: |
+          iOS/sync-create/reports/*.xml
+          iOS/sync-create/reports/*.meta.json
+          iOS/sync-sign-in/reports/*.xml
+          iOS/sync-sign-in/reports/*.meta.json
+          iOS/sync-recover/reports/*.xml
+          iOS/sync-recover/reports/*.meta.json
+          iOS/sync-upload/reports/*.xml
+          iOS/sync-upload/reports/*.meta.json
+          iOS/sync-download/reports/*.xml
+          iOS/sync-download/reports/*.meta.json
+          iOS/sync-delete/reports/*.xml
+          iOS/sync-delete/reports/*.meta.json
+        if-no-files-found: warn
+        retention-days: 7

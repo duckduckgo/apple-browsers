@@ -201,6 +201,19 @@ final class PromoServiceFactoryTests: XCTestCase {
         XCTAssertTrue(promo.delegate === dependencies.extensionsAddressBarPromoDelegate)
     }
 
+    func testFactoryCreatesExtensionsAutofillDropdownPromoWithCorrectConfiguration() async {
+        let promo = await PromoServiceFactory.extensionsAutofillDropdown(dependencies: dependencies)
+
+        XCTAssertEqual(promo.id, "extensions-autofill-dropdown")
+        XCTAssertEqual(promo.triggers, [.appLaunched, .windowBecameKey, .extensionsPromoBecameEligible])
+        XCTAssertEqual(promo.initiated, .app)
+        XCTAssertEqual(promo.promoType.severity, .low)
+        XCTAssertEqual(promo.promoType.timeoutInterval, .days(5))
+        XCTAssertEqual(promo.promoType.timeoutResult, .ignored())
+        XCTAssertEqual(promo.context, .global)
+        XCTAssertTrue(promo.delegate === dependencies.extensionsAutofillDropdownPromoDelegate)
+    }
+
     func testWhenVPNUpsellBecameEligibleNotificationPostedThenPromoTriggerFires() {
         let expectation = expectation(description: "trigger fired")
         let cancellable = PromoTrigger.triggerPublisher
@@ -322,20 +335,29 @@ extension PromoServiceFactoryTests {
             ),
             extensionsPasswordSettingsPromoDelegate: ExtensionsPromoDelegate(
                 decider: MockPasswordManagerPromoOfferDecider(),
-                offerChanges: Empty().eraseToAnyPublisher()
+                offerChanges: Empty().eraseToAnyPublisher(),
+                source: .settings
             ),
             extensionsImportFlowPromoDelegate: ExtensionsPromoDelegate(
                 decider: MockPasswordManagerPromoOfferDecider(),
                 offersDiscovery: false,
-                offerChanges: Empty().eraseToAnyPublisher()
+                offerChanges: Empty().eraseToAnyPublisher(),
+                source: .settings
             ),
             extensionsPasswordsEmptyStatePromoDelegate: ExtensionsPromoDelegate(
                 decider: MockPasswordManagerPromoOfferDecider(),
-                offerChanges: Empty().eraseToAnyPublisher()
+                offerChanges: Empty().eraseToAnyPublisher(),
+                source: .settings
             ),
             extensionsAddressBarPromoDelegate: ExtensionsPromoDelegate(
                 decider: MockPasswordManagerPromoOfferDecider(),
-                offerChanges: Empty().eraseToAnyPublisher()
+                offerChanges: Empty().eraseToAnyPublisher(),
+                source: .settings
+            ),
+            extensionsAutofillDropdownPromoDelegate: ExtensionsPromoDelegate(
+                decider: MockPasswordManagerPromoOfferDecider(),
+                offerChanges: Empty().eraseToAnyPublisher(),
+                source: .settings
             )
         )
     }

@@ -255,7 +255,9 @@ class AutofillLoginDetailsViewController: UIViewController {
         case .edit, .new:
             saveBarButtonItem.isEnabled = viewModel.canSave
             navigationItem.rightBarButtonItem = saveBarButtonItem
-            navigationItem.leftBarButtonItem = UIBarButtonItem(barButtonSystemItem: .cancel, target: self, action: #selector(cancel))
+            let cancelBarButtonItem = UIBarButtonItem(barButtonSystemItem: .cancel, target: self, action: #selector(cancel))
+            cancelBarButtonItem.accessibilityIdentifier = "Autofill.Passwords.Editor.Cancel"
+            navigationItem.leftBarButtonItem = cancelBarButtonItem
 
         case .view:
             navigationItem.rightBarButtonItem = editBarButtonItem

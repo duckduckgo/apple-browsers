@@ -64,7 +64,7 @@ final class URLExtensionTests {
         #expect(pathComponents == ["", "Users", "user", "Library", "Application Support"])
     }
 
-    static let makeURL_from_addressBarString_args = [
+    nonisolated static let makeURL_from_addressBarString_args = [
         ("regular-domain.com/path/to/directory/", "http://regular-domain.com/path/to/directory/", #line),
         ("regular-domain.com", "http://regular-domain.com/", #line),
         ("regular-domain.com/", "http://regular-domain.com/", #line),
@@ -123,7 +123,7 @@ final class URLExtensionTests {
         #expect(url?.isExternalSchemeLink == true)
     }
 
-    static let sanitizedForQuarantine_args = [
+    nonisolated static let sanitizedForQuarantine_args = [
         ("file:///local/file/name", nil, #line),
         ("http://example.com", "http://example.com", #line),
         ("https://duckduckgo.com", "https://duckduckgo.com", #line),
@@ -143,7 +143,7 @@ final class URLExtensionTests {
         #expect(url?.absoluteString == expectation, sourceLocation: .init(fileID: #fileID, filePath: #filePath, line: Int(line), column: 1))
     }
 
-    static let whenOneSlashIsMissingAfterHypertextScheme_ThenItShouldBeAdded_args = [
+    nonisolated static let whenOneSlashIsMissingAfterHypertextScheme_ThenItShouldBeAdded_args = [
         ("http:/duckduckgo.com", "http://duckduckgo.com/", #line),
         ("http://duckduckgo.com", "http://duckduckgo.com/", #line),
         ("https:/duckduckgo.com", "https://duckduckgo.com/", #line),
@@ -442,7 +442,7 @@ final class URLExtensionTests {
 
     // MARK: - Settings Pane URL Tests
 
-    static let settingsPaneURLFormationArgs = [
+    nonisolated static let settingsPaneURLFormationArgs = [
         // Privacy Protection panes
         (PreferencePaneIdentifier.defaultBrowser, "duck://settings/defaultBrowser"),
         (.privateSearch, "duck://settings/privateSearch"),
@@ -476,7 +476,7 @@ final class URLExtensionTests {
         #expect(URL.settingsPane(pane).absoluteString == expectedURL)
     }
 
-    static let settingsPaneURLParsingArgs = [
+    nonisolated static let settingsPaneURLParsingArgs = [
         // Standard duck://settings URLs (all panes)
         (URL.settingsPane(.defaultBrowser), PreferencePaneIdentifier.defaultBrowser as PreferencePaneIdentifier?),
         (URL.settingsPane(.privateSearch), .privateSearch as PreferencePaneIdentifier?),
@@ -533,7 +533,7 @@ final class URLExtensionTests {
 
     // MARK: - History Pane URL Tests
 
-    static let historyPaneURLFormationArgs = [
+    nonisolated static let historyPaneURLFormationArgs = [
         (HistoryPaneIdentifier.all, "duck://history?range=all"),
         (.today, "duck://history?range=today"),
         (.yesterday, "duck://history?range=yesterday"),
@@ -554,7 +554,7 @@ final class URLExtensionTests {
         #expect(URL.historyPane(range).absoluteString == expectedURL)
     }
 
-    static let historyPaneURLParsingArgs = [
+    nonisolated static let historyPaneURLParsingArgs = [
         // Valid duck://history URLs with path format
         (URL(string: "duck://history/all")!, HistoryPaneIdentifier.all as HistoryPaneIdentifier?),
         (URL(string: "duck://history/today")!, .today as HistoryPaneIdentifier?),
@@ -709,7 +709,7 @@ final class URLExtensionTests {
 
     // MARK: - Round-trip Tests: URL formation → TabContent → URL validation
 
-    static let settingsPaneRoundTripArgs: [PreferencePaneIdentifier] = [
+    nonisolated static let settingsPaneRoundTripArgs: [PreferencePaneIdentifier] = [
         // Privacy Protection panes
         .defaultBrowser, .privateSearch, .webTrackingProtection, .threatProtection,
         .cookiePopupProtection, .emailProtection,
@@ -756,7 +756,7 @@ final class URLExtensionTests {
         #expect(tabContent.urlForWebView == formedURL)
     }
 
-    static let historyPaneRoundTripArgs: [HistoryPaneIdentifier] = [
+    nonisolated static let historyPaneRoundTripArgs: [HistoryPaneIdentifier] = [
         // Time-based ranges
         .all, .today, .yesterday, .older,
         // Weekday ranges

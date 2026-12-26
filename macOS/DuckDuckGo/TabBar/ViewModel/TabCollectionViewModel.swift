@@ -739,7 +739,7 @@ final class TabCollectionViewModel: NSObject {
         moveTab(at: .unpinned(fromIndex), to: otherViewModel, at: .unpinned(toIndex))
     }
 
-    func moveTab(at fromIndex: TabIndex, to otherViewModel: TabCollectionViewModel, at toIndex: TabIndex) {
+    func moveTab(at fromIndex: TabIndex, to otherViewModel: TabCollectionViewModel, at toIndex: TabIndex, selected: Bool = true) {
         assert(self !== otherViewModel)
         guard changesEnabled else { return }
 
@@ -762,11 +762,67 @@ final class TabCollectionViewModel: NSObject {
         didRemoveTab(movedTab, at: fromIndex, withParent: parentTab)
 
         // Notify the delegate before updating selection — see `insert(_:at:selected:)`.
-        otherViewModel.delegate?.tabCollectionViewModelDidInsert(otherViewModel, at: toIndex, selected: true)
-        otherViewModel.selectWithoutResettingState(at: toIndex)
+        otherViewModel.delegate?.tabCollectionViewModelDidInsert(otherViewModel, at: toIndex, selected: selected)
+        if selected {
+            otherViewModel.selectWithoutResettingState(at: toIndex)
+        } else if let selectionIndex = otherViewModel.selectionIndex, selectionIndex.isInSameSection(as: toIndex), selectionIndex >= toIndex {
+            otherViewModel.selectWithoutResettingState(at: selectionIndex.isPinnedTab ? .pinned(selectionIndex.item + 1) : .unpinned(selectionIndex.item + 1))
+        }
 
         if case .loaded(let tab) = movedTab, let oldWebExtensionIndex {
             notifyWebExtensionTabMoved(tab, from: oldWebExtensionIndex)
+        }
+    }
+
+    func moveTabs(withIDs ids: [TabIdentifier], to otherViewModel: TabCollectionViewModel, at toIndex: Int) {
+        guard changesEnabled else { return }
+
+        func move(_ id: TabIdentifier, to index: Int, selected: Bool) {
+            guard let oldIndex = tabCollection.tabs.firstIndex(where: { $0.uuid == id }) else { return }
+            moveTab(at: .unpinned(oldIndex), to: otherViewModel, at: .unpinned(index), selected: selected)
+        }
+
+        let ids = ids.filter { id in tabCollection.tabs.contains { $0.uuid == id } }
+        let selectedID = selectedTabViewModel?.uuid
+        for (offset, id) in ids.filter({ $0 != selectedID }).enumerated() {
+            move(id, to: toIndex + offset, selected: false)
+        }
+        if let selectedID, let offset = ids.firstIndex(of: selectedID) {
+            move(selectedID, to: toIndex + offset, selected: true)
+        }
+    }
+
+    func selectNearestTab(notIn ids: [TabIdentifier]) {
+        guard case .unpinned(let selected) = selectionIndex else { return }
+        let candidates = tabCollection.tabs.indices.filter { !ids.contains(tabCollection.tabs[$0].uuid) }
+        if let index = candidates.first(where: { $0 > selected }) ?? candidates.last {
+            select(at: .unpinned(index))
+        } else if let pinnedTabs = pinnedTabsCollection?.tabs, !pinnedTabs.isEmpty {
+            select(at: .pinned(pinnedTabs.count - 1))
+        }
+    }
+
+    func gatherTabs(withIDs ids: [TabIdentifier], around anchorIndex: Int) {
+        let tabs = tabCollection.tabs
+        guard changesEnabled, let anchor = tabs[safe: anchorIndex], ids.contains(anchor.uuid) else { return }
+
+        let group = ids.compactMap { id in tabs.first { $0.uuid == id } }
+        let newOrder = tabs[..<anchorIndex].filter { !ids.contains($0.uuid) } + group + tabs[anchorIndex...].filter { !ids.contains($0.uuid) }
+        guard newOrder != tabs else { return }
+
+        let selectedID = selectedTabViewModel?.uuid
+        let oldWebExtensionIndexes = group.map { tab in
+            tabs.firstIndex(of: tab).flatMap { webExtensionIndex(for: .unpinned($0)) }
+        }
+
+        tabCollection.reorderTabs(newOrder)
+        if let index = newOrder.firstIndex(where: { $0.uuid == selectedID }) {
+            selectWithoutResettingState(at: .unpinned(index))
+        }
+        delegate?.tabCollectionViewModelDidMultipleChanges(self)
+
+        for case (.loaded(let tab), let oldIndex?) in zip(group, oldWebExtensionIndexes) where webExtensionIndex(of: tab) != oldIndex {
+            notifyWebExtensionTabMoved(tab, from: oldIndex)
         }
     }
 

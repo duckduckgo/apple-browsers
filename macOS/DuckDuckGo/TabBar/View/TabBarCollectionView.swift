@@ -58,7 +58,54 @@ open class TabBarCollectionView: NSCollectionView {
     /// We account for extra room in `TabBarItemView`, as the leading + trailing Ramp(s) are rendered beyond its bounds
     var horizontalScrollInset: CGFloat = 0
 
+    var shouldChangeMultiSelection: ((IndexPath, NSEvent) -> Bool)?
+    var changeMultiSelection: ((IndexPath, NSEvent, _ isDragging: Bool) -> Void)?
+    var didClickItem: (() -> Void)?
+    var didMoveDrag: ((NSDraggingSession, NSPoint) -> Void)?
+
     open override var acceptsFirstResponder: Bool {
+        return false
+    }
+
+    open override func mouseDown(with event: NSEvent) {
+        guard let indexPath = indexPathForItem(at: convert(event.locationInWindow, from: nil)) else {
+            super.mouseDown(with: event)
+            return
+        }
+        var event = event
+        if shouldChangeMultiSelection?(indexPath, event) == true {
+            let isDragging = waitForDrag(from: event)
+            changeMultiSelection?(indexPath, event, isDragging)
+            guard isDragging, let plainEvent = event.withoutModifierFlags() else { return }
+            event = plainEvent
+        }
+
+        super.mouseDown(with: event)
+        if NSEvent.pressedMouseButtons & 1 == 0 {
+            didClickItem?()
+        }
+    }
+
+    open override func mouseUp(with event: NSEvent) {
+        super.mouseUp(with: event)
+        didClickItem?()
+    }
+
+    open override func draggingSession(_ session: NSDraggingSession, movedTo screenPoint: NSPoint) {
+        super.draggingSession(session, movedTo: screenPoint)
+        didMoveDrag?(session, screenPoint)
+    }
+
+    open override func ignoreModifierKeys(for session: NSDraggingSession) -> Bool {
+        true
+    }
+
+    private func waitForDrag(from mouseDown: NSEvent) -> Bool {
+        let start = mouseDown.locationInWindow
+        while let event = window?.nextEvent(matching: [.leftMouseDragged, .leftMouseUp]) {
+            if event.type == .leftMouseUp { return false }
+            if hypot(event.locationInWindow.x - start.x, event.locationInWindow.y - start.y) > 3 { return true }
+        }
         return false
     }
 
@@ -271,5 +318,20 @@ extension NSCollectionView {
 extension NSCollectionView {
     func isIndexPathValid(_ indexPath: IndexPath) -> Bool {
         return (0..<numberOfSections).contains(indexPath.section) && (0..<numberOfItems(inSection: indexPath.section)).contains(indexPath.item)
+    }
+}
+
+private extension NSEvent {
+
+    func withoutModifierFlags() -> NSEvent? {
+        NSEvent.mouseEvent(with: type,
+                           location: locationInWindow,
+                           modifierFlags: [],
+                           timestamp: timestamp,
+                           windowNumber: windowNumber,
+                           context: nil,
+                           eventNumber: eventNumber,
+                           clickCount: clickCount,
+                           pressure: pressure)
     }
 }

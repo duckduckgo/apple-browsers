@@ -176,6 +176,11 @@ final class TabBarViewController: NSViewController, TabBarRemoteMessagePresentin
     }
 
     private var selectionIndexCancellable: AnyCancellable?
+    private var collapsesMultiSelectionOnMouseUp = false
+    private var multiSelectionCancellable: AnyCancellable?
+    private var groupDragImage: GroupDragImage?
+    private var dragStartPoint: NSPoint = .zero
+    private var dragStartIndex: TabIndex?
     private var mouseDownCancellable: AnyCancellable?
     private var touchDragHandlers = [TabBarTouchDragHandler]()
     private var cancellables = Set<AnyCancellable>()
@@ -396,6 +401,7 @@ final class TabBarViewController: NSViewController, TabBarRemoteMessagePresentin
 
         collectionView = TabBarCollectionView(frame: .zero)
         collectionView.isSelectable = true
+        setupMultiSelection()
         collectionView.allowsEmptySelection = false
         collectionView.autoresizingMask = [.height]
         collectionView.backgroundColors = [.clear]
@@ -2212,6 +2218,311 @@ final class TabBarViewController: NSViewController, TabBarRemoteMessagePresentin
         windowDraggingViewLeadingConstraint.constant = leadingSpace
     }
 
+    private var multiSelectedTabIDs: Set<TabIdentifier> = [] {
+        didSet {
+            for item in collectionView.visibleItems() {
+                guard let item = item as? TabBarViewItem else { continue }
+                item.isMultiSelected = isMultiSelected(item)
+            }
+        }
+    }
+
+    private var tabIDsDraggedAlong: Set<TabIdentifier> = [] {
+        didSet {
+            for item in collectionView.visibleItems() {
+                guard let item = item as? TabBarViewItem else { continue }
+                item.isDraggedAlong = isDraggedAlong(item)
+            }
+        }
+    }
+
+    private func isDraggedAlong(_ item: TabBarViewItem) -> Bool {
+        item.tabViewModel.map { tabIDsDraggedAlong.contains($0.uuid) } ?? false
+    }
+
+    private func isMultiSelected(_ item: TabBarViewItem) -> Bool {
+        item.tabViewModel.map { multiSelectedTabIDs.contains($0.uuid) } ?? false
+    }
+
+    private func setupMultiSelection() {
+        guard let collectionView = collectionView else { return }
+        collectionView.shouldChangeMultiSelection = { [weak self] indexPath, event in
+            self?.shouldChangeMultiSelection(forMouseDownAt: indexPath.item, modifierFlags: event.modifierFlags) ?? false
+        }
+        collectionView.changeMultiSelection = { [weak self] indexPath, event, isDragging in
+            self?.changeMultiSelection(withClickAt: indexPath.item, isRange: event.modifierFlags.contains(.shift), isDragging: isDragging)
+        }
+        collectionView.didClickItem = { [weak self] in
+            guard let self, collapsesMultiSelectionOnMouseUp else { return }
+            multiSelectedTabIDs = []
+        }
+        collectionView.didMoveDrag = { [weak self] session, screenPoint in
+            self?.updateGroupDragImage(in: session, at: screenPoint)
+        }
+
+        multiSelectionCancellable = Publishers.Merge3(tabCollectionViewModel.$selectionIndex.map { _ in },
+                                                      tabCollectionViewModel.tabCollection.$tabs.map { _ in },
+                                                      featureFlagger.updatesPublisher)
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] in
+                self?.reconcileMultiSelection()
+            }
+    }
+
+    private func reconcileMultiSelection() {
+        guard !multiSelectedTabIDs.isEmpty else { return }
+        let reconciled = Self.reconciledMultiSelection(multiSelectedTabIDs,
+                                                       tabIDs: tabCollectionViewModel.tabCollection.tabs.map(\.uuid),
+                                                       activeTabID: tabCollectionViewModel.selectedTabViewModel?.uuid,
+                                                       isFeatureOn: featureFlagger.isFeatureOn(.tabMultiSelection))
+        if reconciled != multiSelectedTabIDs {
+            multiSelectedTabIDs = reconciled
+        }
+    }
+
+    static func reconciledMultiSelection(_ selection: Set<TabIdentifier>, tabIDs: [TabIdentifier], activeTabID: TabIdentifier?, isFeatureOn: Bool) -> Set<TabIdentifier> {
+        let remaining = selection.intersection(tabIDs)
+        guard isFeatureOn, remaining.count > 1, let activeTabID, remaining.contains(activeTabID) else { return [] }
+        return remaining
+    }
+
+    private func shouldChangeMultiSelection(forMouseDownAt index: Int, modifierFlags: NSEvent.ModifierFlags) -> Bool {
+        collapsesMultiSelectionOnMouseUp = false
+        guard let clickedID = tabCollectionViewModel.tabCollection.tabs[safe: index]?.uuid else { return false }
+
+        if featureFlagger.isFeatureOn(.tabMultiSelection),
+           !modifierFlags.isDisjoint(with: [.command, .shift]),
+           tabCollectionViewModel.selectionIndex?.isUnpinnedTab == true {
+            return true
+        }
+
+        if !multiSelectedTabIDs.contains(clickedID) {
+            multiSelectedTabIDs = []
+        }
+        collapsesMultiSelectionOnMouseUp = true
+        return false
+    }
+
+    private func changeMultiSelection(withClickAt index: Int, isRange: Bool, isDragging: Bool) {
+        let tabs = tabCollectionViewModel.tabCollection.tabs
+        guard case .unpinned(let activeIndex) = tabCollectionViewModel.selectionIndex,
+              let activeID = tabs[safe: activeIndex]?.uuid,
+              let clickedID = tabs[safe: index]?.uuid else { return }
+        hideTabPreview()
+
+        var selection = multiSelectedTabIDs
+        if isDragging, selection.contains(clickedID) {
+            return
+        } else if isRange {
+            selection = Set(tabs[min(activeIndex, index)...max(activeIndex, index)].map(\.uuid))
+        } else if clickedID != activeID {
+            selection.formSymmetricDifference([clickedID])
+            selection.insert(activeID)
+        }
+        multiSelectedTabIDs = selection.count > 1 ? selection : []
+    }
+
+    private func groupedTabIDs(forDraggingTabAt index: TabIndex) -> [TabIdentifier] {
+        let tabs = tabCollectionViewModel.tabCollection.tabs
+        guard featureFlagger.isFeatureOn(.tabMultiSelection),
+              case .unpinned(let item) = index,
+              let draggedID = tabs[safe: item]?.uuid,
+              multiSelectedTabIDs.contains(draggedID) else { return [] }
+        let ids = tabs.map(\.uuid).filter(multiSelectedTabIDs.contains)
+        return ids.count > 1 ? ids : []
+    }
+
+    private struct GroupDragImage {
+        let tab: [NSDraggingImageComponent]
+        let preview: [NSDraggingImageComponent]
+        var showsPreview = false
+    }
+
+    private enum GroupDragMetrics {
+        static let cardWidth: CGFloat = 176
+        static let maxCardHeight: CGFloat = 120
+        static let cornerRadius: CGFloat = 8
+        static let badgeHeight: CGFloat = 22
+        static let badgePadding: CGFloat = 7
+        static let badgeOverhang: CGFloat = 8
+        static let faviconSize: CGFloat = 16
+        static let padding: CGFloat = 12
+        static let pointerInset: CGFloat = 16
+    }
+
+    private func showGroup(_ ids: [TabIdentifier], in session: NSDraggingSession, draggedFrom indexPath: IndexPath, at screenPoint: NSPoint) {
+        guard let draggedItem = collectionView.item(at: indexPath),
+              let window = view.window,
+              let draggedTab = tabCollectionViewModel.tabBarViewModel(at: .unpinned(indexPath.item)) else { return }
+
+        tabIDsDraggedAlong = Set(ids).subtracting([draggedTab.uuid])
+
+        let badge = groupDragBadge(tabCount: ids.count)
+        let card = groupDragPreview(for: draggedTab)
+        let pointer = draggedItem.view.convert(window.convertPoint(fromScreen: screenPoint), from: nil)
+        let cardFrame = NSRect(x: pointer.x - card.size.width / 2,
+                               y: pointer.y + GroupDragMetrics.pointerInset - card.size.height,
+                               width: card.size.width,
+                               height: card.size.height)
+
+        func component(_ key: NSDraggingItem.ImageComponentKey, _ image: NSImage, in frame: NSRect) -> NSDraggingImageComponent {
+            let component = NSDraggingImageComponent(key: key)
+            component.contents = image
+            component.frame = frame
+            return component
+        }
+        func badgeComponent(on frame: NSRect) -> NSDraggingImageComponent {
+            let origin = NSPoint(x: frame.maxX + GroupDragMetrics.badgeOverhang - badge.size.width,
+                                 y: frame.maxY + GroupDragMetrics.badgeOverhang - badge.size.height)
+            return component(.label, badge, in: NSRect(origin: origin, size: badge.size))
+        }
+
+        session.enumerateDraggingItems(options: [], for: collectionView, classes: [NSPasteboardItem.self], searchOptions: [:]) { [weak self] item, _, _ in
+            let image = GroupDragImage(tab: (item.imageComponents ?? []) + [badgeComponent(on: draggedItem.view.bounds)],
+                                       preview: [component(.icon, card, in: cardFrame), badgeComponent(on: cardFrame)])
+            item.imageComponentsProvider = { image.tab }
+            self?.groupDragImage = image
+        }
+    }
+
+    private func updateGroupDragImage(in session: NSDraggingSession, at screenPoint: NSPoint) {
+        guard var image = groupDragImage else { return }
+        let showsPreview = !Self.isOverTabBar(screenPoint)
+        guard showsPreview != image.showsPreview else { return }
+        image.showsPreview = showsPreview
+        groupDragImage = image
+
+        session.enumerateDraggingItems(options: [], for: collectionView, classes: [NSPasteboardItem.self], searchOptions: [:]) { item, _, _ in
+            item.imageComponentsProvider = { showsPreview ? image.preview : image.tab }
+        }
+    }
+
+    private static func isOverTabBar(_ screenPoint: NSPoint) -> Bool {
+        let frontmost = NSApp.orderedWindows.first { $0.windowController is MainWindowController && $0.frame.contains(screenPoint) }
+        guard let window = frontmost,
+              let tabBarView = (window.windowController as? MainWindowController)?.mainViewController.tabBarViewController.view,
+              tabBarView.window === window else { return false }
+        return window.convertToScreen(tabBarView.convert(tabBarView.bounds, to: nil)).contains(screenPoint)
+    }
+
+    private func groupDragBadge(tabCount: Int) -> NSImage {
+        let count = "\(tabCount)" as NSString
+        let attributes: [NSAttributedString.Key: Any] = [
+            .font: NSFont.systemFont(ofSize: 13, weight: .semibold),
+            .foregroundColor: NSColor.white
+        ]
+        let countSize = count.size(withAttributes: attributes)
+        let height = GroupDragMetrics.badgeHeight
+        let size = NSSize(width: max(height, countSize.width + 2 * GroupDragMetrics.badgePadding), height: height)
+        return NSImage(size: size, flipped: false) { rect in
+            NSColor.systemRed.setFill()
+            NSBezierPath(roundedRect: rect, xRadius: height / 2, yRadius: height / 2).fill()
+            count.draw(at: NSPoint(x: rect.midX - countSize.width / 2, y: rect.midY - countSize.height / 2), withAttributes: attributes)
+            return true
+        }
+    }
+
+    private func groupDragPreview(for tab: TabBarViewModel) -> NSImage {
+        typealias Metrics = GroupDragMetrics
+        let previewable = tab as? Previewable
+        let snapshot = previewable?.shouldShowPreview == true ? previewable?.snapshot.flatMap { $0.size.width > 0 && $0.size.height > 0 ? $0 : nil } : nil
+        let title = tab.title as NSString
+        let favicon = tab.favicon
+        let backgroundColor = theme.palette.surfaceTertiary
+        let borderColor = theme.palette.surfaceDecorationPrimary
+        let paragraphStyle = NSMutableParagraphStyle()
+        paragraphStyle.lineBreakMode = .byTruncatingTail
+        let titleAttributes: [NSAttributedString.Key: Any] = [
+            .font: NSFont.systemFont(ofSize: 13),
+            .foregroundColor: theme.palette.textPrimary,
+            .paragraphStyle: paragraphStyle
+        ]
+        let appearance = view.effectiveAppearance
+
+        let snapshotScale = snapshot.map { Metrics.cardWidth / $0.size.width } ?? 1
+        let cardHeight = min(Metrics.maxCardHeight, snapshot.map { $0.size.height * snapshotScale } ?? Metrics.maxCardHeight)
+        let card = NSRect(x: 0, y: 0, width: Metrics.cardWidth, height: cardHeight)
+
+        return NSImage(size: card.size, flipped: false) { _ in
+            appearance.performAsCurrentDrawingAppearance {
+                let shape = NSBezierPath(roundedRect: card.insetBy(dx: 0.5, dy: 0.5), xRadius: Metrics.cornerRadius, yRadius: Metrics.cornerRadius)
+                NSGraphicsContext.saveGraphicsState()
+                shape.addClip()
+                backgroundColor.setFill()
+                card.fill()
+                if let snapshot {
+                    let visibleHeight = card.height / snapshotScale
+                    snapshot.draw(in: card,
+                                  from: NSRect(x: 0, y: snapshot.size.height - visibleHeight, width: snapshot.size.width, height: visibleHeight),
+                                  operation: .sourceOver,
+                                  fraction: 1)
+                } else {
+                    var titleRect = card.insetBy(dx: Metrics.padding, dy: 0)
+                    if let favicon {
+                        favicon.draw(in: NSRect(x: titleRect.minX, y: card.midY - Metrics.faviconSize / 2, width: Metrics.faviconSize, height: Metrics.faviconSize))
+                        titleRect.origin.x += Metrics.faviconSize + Metrics.padding / 2
+                        titleRect.size.width -= Metrics.faviconSize + Metrics.padding / 2
+                    }
+                    let titleHeight = title.size(withAttributes: titleAttributes).height
+                    title.draw(in: NSRect(x: titleRect.minX, y: card.midY - titleHeight / 2, width: titleRect.width, height: titleHeight), withAttributes: titleAttributes)
+                }
+                NSGraphicsContext.restoreGraphicsState()
+                borderColor.setStroke()
+                shape.stroke()
+            }
+            return true
+        }
+    }
+
+    private func isWholeWindow(_ ids: [TabIdentifier]) -> Bool {
+        let hasPinnedTabs = tabCollectionViewModel.pinnedTabsCollection?.tabs.isEmpty == false
+        return !hasPinnedTabs && ids.count >= tabCollectionViewModel.tabCollection.tabs.count
+    }
+
+    private func opensNewWindow(droppedAt screenPoint: NSPoint) -> Bool {
+        guard let frame = view.window?.convertToScreen(view.convert(view.bounds, to: nil)) else { return false }
+        return TabDrop.opensNewWindow(droppedAt: screenPoint, outside: frame, pastEdges: [.maxY])
+    }
+
+    private func gatherGroupIfItStaysInWindow(droppedAt screenPoint: NSPoint, operation: NSDragOperation) {
+        guard let sourceUnit = tabDragAndDropManager.sourceUnit,
+              sourceUnit.tabCollectionViewModel === tabCollectionViewModel,
+              !sourceUnit.groupedTabIDs.isEmpty else { return }
+
+        let isDroppedInBar = operation == .private && tabDragAndDropManager.destinationUnit?.tabCollectionViewModel === tabCollectionViewModel
+        let leavesWindow: Bool
+        if tabCollectionViewModel.isBurner {
+            leavesWindow = false
+        } else if operation == .private {
+            leavesWindow = !isDroppedInBar
+        } else {
+            leavesWindow = opensNewWindow(droppedAt: screenPoint) && !isWholeWindow(sourceUnit.groupedTabIDs)
+        }
+        guard !leavesWindow, isDroppedInBar || sourceUnit.index != dragStartIndex else { return }
+
+        collectionView.visibleItems().forEach { ($0 as? TabBarViewItem)?.endHover() }
+        tabDragAndDropManager.gatherGroupedTabs()
+    }
+
+    private func moveToNewWindow(groupedTabIDs ids: [TabIdentifier], draggedIndex: Int, droppingPoint: NSPoint) {
+        guard !isWholeWindow(ids) else {
+            if let window = view.window, !window.styleMask.contains(.fullScreen) {
+                window.setFrameOrigin(NSPoint(x: window.frame.minX + droppingPoint.x - dragStartPoint.x,
+                                              y: window.frame.minY + droppingPoint.y - dragStartPoint.y))
+            }
+            return
+        }
+        guard let draggedID = tabCollectionViewModel.tabCollection.tabs[safe: draggedIndex]?.uuid else { return }
+        tabCollectionViewModel.selectNearestTab(notIn: ids)
+        guard let newWindow = moveToNewWindow(unpinnedIndex: draggedIndex, droppingPoint: droppingPoint, burner: tabCollectionViewModel.isBurner),
+              let newViewModel = (newWindow.windowController as? MainWindowController)?.mainViewController.tabCollectionViewModel,
+              let position = ids.firstIndex(of: draggedID) else { return }
+
+        tabCollectionViewModel.moveTabs(withIDs: Array(ids[..<position]), to: newViewModel, at: 0)
+        tabCollectionViewModel.moveTabs(withIDs: Array(ids[(position + 1)...]), to: newViewModel, at: position + 1)
+        newViewModel.select(at: .unpinned(position))
+    }
+
     // MARK: - Drag and Drop
 
     private func moveItemIfNeeded(to newIndex: TabIndex) {
@@ -2219,32 +2530,36 @@ final class TabBarViewController: NSViewController, TabBarRemoteMessagePresentin
         guard let tabCollection,
               tabDragAndDropManager.sourceUnit?.tabCollectionViewModel === tabCollectionViewModel,
               tabCollection.tabs.indices.contains(newIndex.item),
-              let oldIndex = tabDragAndDropManager.sourceUnit?.index,
+              let sourceUnit = tabDragAndDropManager.sourceUnit,
+              case let oldIndex = sourceUnit.index,
               oldIndex != newIndex else { return }
 
         tabCollectionViewModel.moveTab(at: oldIndex, to: newIndex)
-        tabDragAndDropManager.setSource(tabCollectionViewModel: tabCollectionViewModel, index: newIndex)
+        tabDragAndDropManager.setSource(tabCollectionViewModel: tabCollectionViewModel, index: newIndex, groupedTabIDs: sourceUnit.groupedTabIDs)
     }
 
-    func moveToNewWindow(unpinnedIndex: Int, droppingPoint: NSPoint? = nil, burner: Bool) {
+    @discardableResult
+    func moveToNewWindow(unpinnedIndex: Int, droppingPoint: NSPoint? = nil, burner: Bool) -> NSWindow? {
         let sourceTab: TabIndex = .unpinned(unpinnedIndex)
         guard tabCollectionViewModel.canMoveTabToNewWindow(tabIndex: sourceTab) else {
-            return
+            return nil
         }
 
         guard let tab = tabCollectionViewModel.materialize(at: sourceTab) else {
             assertionFailure("TabBarViewController: Failed to get tab")
-            return
+            return nil
         }
 
-        guard let oldWebExtensionIndex = tabCollectionViewModel.webExtensionIndex(for: sourceTab) else { return }
+        guard let oldWebExtensionIndex = tabCollectionViewModel.webExtensionIndex(for: sourceTab) else { return nil }
 
         // The tab moves to a new window; it isn't closed and reopened.
+        var newWindow: NSWindow?
         TabCollectionViewModel.withWebExtensionTabLifecycleEventsSuppressed {
             tabCollectionViewModel.remove(at: sourceTab, published: false)
-            WindowsManager.openNewWindow(with: tab, droppingPoint: droppingPoint)
+            newWindow = WindowsManager.openNewWindow(with: tab, droppingPoint: droppingPoint)
         }
         tabCollectionViewModel.notifyWebExtensionTabMoved(tab, from: oldWebExtensionIndex)
+        return newWindow
     }
 
     // MARK: - Touch Drag
@@ -3034,6 +3349,8 @@ extension TabBarViewController: NSCollectionViewDataSource {
         tabBarViewItem.delegate = self
         tabBarViewItem.isBurner = tabCollectionViewModel.isBurner
         tabBarViewItem.subscribe(to: viewModel)
+        tabBarViewItem.isMultiSelected = tabIndex.isUnpinnedTab && isMultiSelected(tabBarViewItem)
+        tabBarViewItem.isDraggedAlong = tabIndex.isUnpinnedTab && isDraggedAlong(tabBarViewItem)
 
         if let pinnedTabsCollectionView, pinnedTabsCollectionView == collectionView {
             tabBarViewItem.isLeftToSelected = pinnedTabsCollectionView.isLastItemInSection(indexPath: indexPath) && shouldHideLastPinnedSeparator
@@ -3095,7 +3412,14 @@ extension TabBarViewController: NSCollectionViewDelegate {
 
         let tabIndex: TabIndex = collectionView == pinnedTabsCollectionView ? .pinned(indexPath.item) : .unpinned(indexPath.item)
 
-        tabDragAndDropManager.setSource(tabCollectionViewModel: tabCollectionViewModel, index: tabIndex)
+        collapsesMultiSelectionOnMouseUp = false
+        dragStartPoint = screenPoint
+        dragStartIndex = tabIndex
+        let groupedTabIDs = groupedTabIDs(forDraggingTabAt: tabIndex)
+        tabDragAndDropManager.setSource(tabCollectionViewModel: tabCollectionViewModel, index: tabIndex, groupedTabIDs: groupedTabIDs)
+        if !groupedTabIDs.isEmpty {
+            showGroup(groupedTabIDs, in: session, draggedFrom: indexPath, at: screenPoint)
+        }
         hideTabPreview()
     }
 
@@ -3165,6 +3489,12 @@ extension TabBarViewController: NSCollectionViewDelegate {
         // dropping a tab, dropping of url handled in collectionView:acceptDrop:
         guard TabDrop.carriesTab(session.draggingPasteboard) else { return }
 
+        tabIDsDraggedAlong = []
+        groupDragImage = nil
+        multiSelectedTabIDs = []
+
+        gatherGroupIfItStaysInWindow(droppedAt: screenPoint, operation: operation)
+
         // Don't allow drag and drop from Burner Window
         guard !tabCollectionViewModel.burnerMode.isBurner else { return }
 
@@ -3186,7 +3516,7 @@ extension TabBarViewController: NSCollectionViewDelegate {
         // Create a new window if dragged upward or too distant
         let frameRelativeToWindow = view.convert(view.bounds, to: nil)
         guard tabDragAndDropManager.sourceUnit?.tabCollectionViewModel === tabCollectionViewModel,
-              let sourceIndex = tabDragAndDropManager.sourceUnit?.index,
+              let sourceUnit = tabDragAndDropManager.sourceUnit,
               let frameRelativeToScreen = view.window?.convertToScreen(frameRelativeToWindow) else {
             return
         }
@@ -3194,7 +3524,11 @@ extension TabBarViewController: NSCollectionViewDelegate {
         // Create new window if dropped more than 10pt above the tab bar or too far away
         // But not for pinned tabs
         if collectionView != pinnedTabsCollectionView && TabDrop.opensNewWindow(droppedAt: screenPoint, outside: frameRelativeToScreen, pastEdges: [.maxY]) {
-            moveToNewWindow(unpinnedIndex: sourceIndex.item,
+            guard sourceUnit.groupedTabIDs.isEmpty else {
+                moveToNewWindow(groupedTabIDs: sourceUnit.groupedTabIDs, draggedIndex: sourceUnit.index.item, droppingPoint: screenPoint)
+                return
+            }
+            moveToNewWindow(unpinnedIndex: sourceUnit.index.item,
                            droppingPoint: screenPoint,
                            burner: tabCollectionViewModel.isBurner)
         }

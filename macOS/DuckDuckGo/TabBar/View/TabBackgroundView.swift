@@ -46,6 +46,7 @@ final class TabBackgroundView: NSView {
 
     private let backgroundShapeView = TabBackgroundShapeView()
     private let overlayView = ColorView(frame: .zero)
+    private let multiSelectionView = ColorView(frame: .zero)
 
     // MARK: - State
 
@@ -71,6 +72,13 @@ final class TabBackgroundView: NSView {
         }
     }
 
+    var multiSelectionColor: NSColor? {
+        didSet {
+            multiSelectionView.backgroundColor = multiSelectionColor
+            refreshMultiSelectionVisibility()
+        }
+    }
+
     /// False draws a plain rounded rect, for the vertical tab sidebar.
     var displaysRamps: Bool {
         get {
@@ -91,6 +99,7 @@ final class TabBackgroundView: NSView {
 
         addSubview(overlayView)
         addSubview(backgroundShapeView)
+        addSubview(multiSelectionView)
         setupView()
     }
 
@@ -120,6 +129,8 @@ private extension TabBackgroundView {
         backgroundShapeView.tabCornerRadius = Metrics.tabCornerRadius
 
         overlayView.cornerRadius = Metrics.overlayCornerRadius
+        multiSelectionView.cornerRadius = Metrics.overlayCornerRadius
+        multiSelectionView.isHidden = true
 
         // By default, both Background + Overlay will not be visible
         backgroundShapeView.alphaValue = .zero
@@ -152,6 +163,7 @@ private extension TabBackgroundView {
         if overlayView.frame != overlayFrame {
             overlayView.frame = overlayFrame
         }
+        multiSelectionView.frame = overlayFrame
     }
 }
 
@@ -169,6 +181,11 @@ extension TabBackgroundView {
         applyStateChange(state, entering: false, animated: animateExit)
         applyStateChange(newState, entering: true, animated: animated)
         state = newState
+        refreshMultiSelectionVisibility()
+    }
+
+    private func refreshMultiSelectionVisibility() {
+        multiSelectionView.isHidden = multiSelectionColor == nil || state == .selected
     }
 
     private func shouldSkipExitAnimation(from oldState: TabBackgroundState, to newState: TabBackgroundState) -> Bool {

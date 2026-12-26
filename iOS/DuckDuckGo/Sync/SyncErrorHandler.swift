@@ -112,9 +112,13 @@ public class SyncErrorHandler: EventMapping<SyncError> {
     var isSyncPausedChangedPublisher = PassthroughSubject<Void, Never>()
     let dateProvider: CurrentDateProviding
     public weak var alertPresenter: SyncAlertsPresenting?
+    /// `nil` resolves `PixelKit.shared` at fire time, because this handler can be created before PixelKit is set up.
+    private let injectedPixelFiring: PixelFiring?
+    private var pixelFiring: PixelFiring? { injectedPixelFiring ?? PixelKit.shared }
 
-    public init(dateProvider: CurrentDateProviding = DefaultCurrentDateProvider()) {
+    public init(dateProvider: CurrentDateProviding = DefaultCurrentDateProvider(), pixelFiring: PixelFiring? = nil) {
         self.dateProvider = dateProvider
+        self.injectedPixelFiring = pixelFiring
         super.init { event, error, _, _ in
             switch event {
             case .migratedToFileStore:
@@ -201,7 +205,7 @@ extension SyncErrorHandler {
             PixelKit.fire(modelType.patchPayloadCompressionFailedPixel, options: .parameters(["error": "\(errorCode)"]))
         case let syncError as SyncError:
             handleSyncError(syncError, modelType: modelType)
-            PixelKit.fire(modelType.syncFailedPixel.withError(syncError))
+            pixelFiring?.fire(modelType.syncFailedPixel.withError(syncError), frequency: .dailyAndStandard)
         case let settingsMetadataError as SettingsSyncMetadataSaveError:
             let underlyingError = settingsMetadataError.underlyingError
             let processedErrors = CoreDataErrorsParser.parse(error: underlyingError as NSError)
@@ -212,7 +216,7 @@ extension SyncErrorHandler {
             if nsError.domain != NSURLErrorDomain {
                 let processedErrors = CoreDataErrorsParser.parse(error: error as NSError)
                 let params = processedErrors.errorPixelParameters
-                PixelKit.fire(modelType.syncFailedPixel.withError(error), options: .parameters(params))
+                pixelFiring?.fire(modelType.syncFailedPixel.withError(error), frequency: .dailyAndStandard, options: .parameters(params))
             }
         }
         let modelTypeString = modelType.rawValue.capitalized

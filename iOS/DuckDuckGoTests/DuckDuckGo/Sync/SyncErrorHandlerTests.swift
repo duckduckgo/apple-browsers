@@ -22,6 +22,9 @@ import DDGSync
 import Combine
 @testable import DuckDuckGo
 @testable import AppEnvironment
+import AppTelemetry
+import Networking
+@_spi(Testing) import PixelKit
 
 final class SyncErrorHandlerTests: XCTestCase {
 
@@ -426,5 +429,34 @@ final class SyncErrorHandlerTests: XCTestCase {
         XCTAssertFalse(handler.didShowInvalidLoginSyncPausedError)
         XCTAssertNil(handler.lastErrorNotificationTime)
         XCTAssertEqual(handler.nonActionableErrorCount, 0)
+    }
+
+    // MARK: - Sync failed pixel
+
+    func test_WhenCredentialsSyncFailsWithNetworkError_ThenSyncFailedPixelFiresDailyAndStandardWithURLErrorAsCause() {
+        let pixelKit = PixelKitMock()
+        let handler = SyncErrorHandler(pixelFiring: pixelKit)
+        let urlError = URLError(.cannotFindHost)
+
+        handler.handleCredentialError(APIRequest.Error.urlSession(urlError))
+
+        XCTAssertEqual(pixelKit.actualFireCalls.count, 1)
+        let fireCall = pixelKit.actualFireCalls.first
+        XCTAssertEqual(fireCall?.pixel.name, Pixel.Event.syncCredentialsFailed.name)
+        XCTAssertEqual(fireCall?.frequency, .dailyAndStandard)
+        XCTAssertEqual(fireCall?.pixel.error?.domain, "Networking.APIRequest.Error")
+        let cause = fireCall?.pixel.error?.userInfo[NSUnderlyingErrorKey] as? NSError
+        XCTAssertEqual(cause?.domain, NSURLErrorDomain)
+        XCTAssertEqual(cause?.code, URLError.cannotFindHost.rawValue)
+    }
+
+    func test_WhenCredentialsSyncFailsWithServerError_ThenSyncFailedPixelFiresDailyAndStandard() {
+        let pixelKit = PixelKitMock()
+        let handler = SyncErrorHandler(pixelFiring: pixelKit)
+
+        handler.handleCredentialError(SyncError.unexpectedStatusCode(500))
+
+        XCTAssertEqual(pixelKit.actualFireCalls.map(\.pixel.name), [Pixel.Event.syncCredentialsFailed.name])
+        XCTAssertEqual(pixelKit.actualFireCalls.map(\.frequency), [.dailyAndStandard])
     }
 }

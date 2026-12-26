@@ -33,9 +33,12 @@ protocol ModalPromptCoordinationManaging {
     /// Drops a handler that `runOnceModalPromptCloses(while:_:)` is still holding.
     func cancelModalPromptCloseHandler()
 
+    /// `stillWanted` is checked again just before presenting, since the launch can turn out to be
+    /// unsuitable after admission, for example when a notification response arrives late.
     func presentModalPromptIfNeeded(
         from presenter: ModalPromptPresenter,
-        with lease: PromoQueueModalLease
+        with lease: PromoQueueModalLease,
+        while stillWanted: @escaping @MainActor () -> Bool
     )
     func reconcilePresentedModal()
 
@@ -45,6 +48,12 @@ protocol ModalPromptCoordinationManaging {
 
     /// Frees a held deferred slot without a cooldown, because nothing was shown.
     func releaseDeferredModal()
+}
+
+extension ModalPromptCoordinationManaging {
+    func presentModalPromptIfNeeded(from presenter: ModalPromptPresenter, with lease: PromoQueueModalLease) {
+        presentModalPromptIfNeeded(from: presenter, with: lease, while: { true })
+    }
 }
 
 enum ModalPromptAttemptPhase: Equatable {
@@ -79,6 +88,7 @@ final class ModalPromptCoordinationManager: ModalPromptCoordinationManaging {
         let lease: PromoQueueModalLease
         let configuration: ModalPromptConfiguration
         let provider: any ModalPromptProvider
+        let stillWanted: @MainActor () -> Bool
     }
 
     /// Weak holder for a presented modal root, since an enum payload cannot itself be `weak`.
@@ -189,9 +199,11 @@ final class ModalPromptCoordinationManager: ModalPromptCoordinationManaging {
     /// - Parameters:
     ///   - presenter: The view controller to present from.
     ///   - lease: The Promo Queue modal lease the attempt holds until the modal leaves the screen.
+    ///   - stillWanted: Checked again when the scheduled presentation runs; `false` releases the lease without presenting.
     func presentModalPromptIfNeeded(
         from presenter: ModalPromptPresenter,
-        with lease: PromoQueueModalLease
+        with lease: PromoQueueModalLease,
+        while stillWanted: @escaping @MainActor () -> Bool
     ) {
         guard modalAttemptPhase == .idle else {
             assertionFailure("A coordinated modal lease cannot replace an active modal attempt.")
@@ -217,7 +229,8 @@ final class ModalPromptCoordinationManager: ModalPromptCoordinationManaging {
             let committedAttempt = CommittedAttempt(
                 lease: lease,
                 configuration: configuration,
-                provider: provider
+                provider: provider,
+                stillWanted: stillWanted
             )
             attemptState = .committed(committedAttempt)
             isPromptAwaitingHandOff = true
@@ -332,6 +345,12 @@ private extension ModalPromptCoordinationManager {
             guard let self,
                   case .committed(let currentAttempt) = self.attemptState,
                   currentAttempt.lease.ownershipIdentity == committedAttempt.lease.ownershipIdentity else {
+                return
+            }
+
+            guard committedAttempt.stillWanted() else {
+                Logger.modalPrompt.info("[Modal Prompt Coordination] - Skipping modal prompt - No longer wanted at presentation.")
+                self.releaseCoordinationAttempt()
                 return
             }
 

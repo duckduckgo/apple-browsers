@@ -21,7 +21,9 @@ import FeatureFlags_iOS
 import UIKit
 import WebKit
 import XCTest
-@testable import Core
+@testable import AppEnvironment
+@testable import AppStatistics
+@testable import BrowserUtilities
 @testable import DuckDuckGo
 
 final class FloatingUIFeatureFlagTests: XCTestCase {
@@ -2610,6 +2612,15 @@ private final class FakeSnapshottingWebView: WebViewSnapshotting {
 }
 
 final class BrowserKeyboardLayoutTests: XCTestCase {
+
+    func testShownKeyboardWithZeroHeightFrameIsNotVisible() {
+        let stuck = CGRect(x: 0, y: 678, width: 466, height: 0)
+        let keyboard = CGRect(x: 0, y: 400, width: 466, height: 278)
+        XCTAssertFalse(BrowserKeyboardLayout.isVisible(keyboardShowing: true, latestFrame: stuck, isOverlappingContent: false))
+        XCTAssertTrue(BrowserKeyboardLayout.isVisible(keyboardShowing: true, latestFrame: keyboard, isOverlappingContent: false))
+        XCTAssertTrue(BrowserKeyboardLayout.isVisible(keyboardShowing: false, latestFrame: .zero, isOverlappingContent: true))
+        XCTAssertFalse(BrowserKeyboardLayout.isVisible(keyboardShowing: false, latestFrame: keyboard, isOverlappingContent: false))
+    }
 
     func testHardwareKeyboardAccessoryUsesLayoutGuideWhenNotificationReportsNoKeyboard() {
         let frame = BrowserKeyboardLayout.webInputFrame(notificationFrame: CGRect(x: 0, y: 874, width: 402, height: 0),

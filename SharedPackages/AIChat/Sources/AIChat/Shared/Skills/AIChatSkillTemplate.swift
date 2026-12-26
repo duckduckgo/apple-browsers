@@ -37,17 +37,22 @@ public enum AIChatSkillTemplate {
         prompt.replacingOccurrences(of: tonePlaceholder, with: tone.lowercased())
     }
 
-    /// Names the language in itself, such as "français" for `fr-CA`.
+    /// Names the language in itself, such as "français" for `fr-CA` or "繁體中文" for `zh-Hant-TW`.
     public static func applyingLanguage(_ languageTag: String, to prompt: String) -> String {
         guard hasLanguage(prompt) else { return prompt }
         return prompt.replacingOccurrences(of: languagePlaceholder, with: nativeName(of: languageTag))
     }
 
     private static func nativeName(of languageTag: String) -> String {
-        let subtag = languageTag.trimmingCharacters(in: .whitespaces).lowercased()
-            .split(separator: "-", omittingEmptySubsequences: false).first.map(String.init) ?? ""
-        guard !subtag.isEmpty else { return subtag }
+        let identifier = languageTag.trimmingCharacters(in: .whitespaces).replacingOccurrences(of: "-", with: "_")
+        // The script stays because it picks the writing system, such as Traditional over Simplified Chinese; the region
+        // goes because it rarely changes the language. Unlike Locale.Language, this doesn't infer a script the tag lacks.
+        let components = Locale.components(fromIdentifier: identifier)
+        let languageAndScript = [components[NSLocale.Key.languageCode.rawValue], components[NSLocale.Key.scriptCode.rawValue]]
+            .compactMap { $0 }
+            .joined(separator: "-")
+        guard !languageAndScript.isEmpty else { return languageAndScript }
         // Falls back to the tag so the prompt still reads when Foundation doesn't know the language.
-        return Locale(identifier: subtag).localizedString(forLanguageCode: subtag) ?? subtag
+        return Locale(identifier: languageAndScript).localizedString(forIdentifier: languageAndScript) ?? languageAndScript
     }
 }

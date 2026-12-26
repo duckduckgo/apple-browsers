@@ -17,6 +17,7 @@ let package = Package(
         .library(name: "BrowserServicesKitTestsUtils", targets: ["BrowserServicesKitTestsUtils"]),
         .library(name: "DuckAiDataStore", targets: ["DuckAiDataStore"]),
         .library(name: "Bookmarks", targets: ["Bookmarks"]),
+        .library(name: "BookmarksTestsUtils", targets: ["BookmarksTestsUtils"]),
         .library(name: "BloomFilterWrapper", targets: ["BloomFilterWrapper"]),
         .library(name: "Crashes", targets: ["Crashes"]),
         .library(name: "CxxCrashHandler", targets: ["CxxCrashHandler"]),
@@ -28,10 +29,10 @@ let package = Package(
         .library(name: "RemoteMessaging", targets: ["RemoteMessaging"]),
         .library(name: "RemoteMessagingTestsUtils", targets: ["RemoteMessagingTestsUtils"]),
         .library(name: "DDGNavigation", targets: ["DDGNavigation"]),
-        .library(name: "SyncDataProviders", targets: ["SyncDataProviders"]),
         .library(name: "History", targets: ["History"]),
         .library(name: "Suggestions", targets: ["Suggestions"]),
         .library(name: "SpecialErrorPages", targets: ["SpecialErrorPages"]),
+        .library(name: "OfflineGames", targets: ["OfflineGames"]),
         .library(name: "DuckPlayer", targets: ["DuckPlayer"]),
         .library(name: "MaliciousSiteProtection", targets: ["MaliciousSiteProtection"]),
         .library(name: "PixelExperimentKit", targets: ["PixelExperimentKit"]),
@@ -44,14 +45,14 @@ let package = Package(
     ],
     dependencies: [
         .package(path: "../WideEvent"),
-        .package(url: "https://github.com/duckduckgo/duckduckgo-autofill.git", exact: "19.3.0"),
-        .package(url: "https://github.com/duckduckgo/TrackerRadarKit.git", exact: "4.0.0"),
+        .package(url: "https://github.com/duckduckgo/duckduckgo-autofill.git", exact: "19.4.0"),
+        .package(url: "https://github.com/duckduckgo/TrackerRadarKit.git", exact: "4.1.0"),
         .package(url: "https://github.com/duckduckgo/sync_crypto", exact: "0.7.0"),
-        .package(url: "https://github.com/duckduckgo/privacy-dashboard", exact: "9.12.1"),
+        .package(url: "https://github.com/duckduckgo/privacy-dashboard", exact: "9.13.0"),
         .package(url: "https://github.com/httpswift/swifter.git", exact: "1.5.0"),
         .package(url: "https://github.com/1024jp/GzipSwift.git", exact: "6.0.1"),
         .package(url: "https://github.com/pointfreeco/swift-clocks.git", exact: "1.1.1"),
-        .package(url: "https://github.com/duckduckgo/content-scope-scripts.git", exact: "24.2.0"),
+        .package(url: "https://github.com/duckduckgo/content-scope-scripts.git", exact: "26.3.0"),
         .package(path: "../DDGError"),
         .package(path: "../Common"),
         .package(path: "../Persistence"),
@@ -377,24 +378,6 @@ let package = Package(
             swiftSettings: [.enableExperimentalFeature("StrictConcurrency")]
         ),
         .target(
-            name: "SyncDataProviders",
-            dependencies: [
-                "Bookmarks",
-                "BrowserServicesKit",
-                .product(name: "Common", package: "Common"),
-                .product(name: "FoundationExtensions", package: "SystemFrameworksExtensions"),
-                .product(name: "CombineExtensions", package: "SystemFrameworksExtensions"),
-                .product(name: "ConcurrencyExtensions", package: "SystemFrameworksExtensions"),
-                "DDGSync",
-                .product(name: "GRDB", package: "SecureStorage"),
-                .product(name: "Persistence", package: "Persistence"),
-                .product(name: "SecureStorage", package: "SecureStorage"),
-            ],
-            swiftSettings: [
-                .define("DEBUG", .when(configuration: .debug))
-            ]
-        ),
-        .target(
             name: "SpecialErrorPages",
             dependencies: [
                 .product(name: "Common", package: "Common"),
@@ -409,6 +392,14 @@ let package = Package(
             swiftSettings: [
                 .define("DEBUG", .when(configuration: .debug))
             ]
+        ),
+        .target(
+            name: "OfflineGames",
+            exclude: ["games-offline.json"],
+            resources: [
+                .copy("Resources/games")
+            ],
+            swiftSettings: [.enableExperimentalFeature("StrictConcurrency")]
         ),
         .target(
             name: "DuckPlayer",
@@ -719,16 +710,6 @@ let package = Package(
             swiftSettings: [.enableExperimentalFeature("StrictConcurrency")]
         ),
         .testTarget(
-            name: "SyncDataProvidersTests",
-            dependencies: [
-                "SharedObjCTestsUtils",
-                "BookmarksTestsUtils",
-                .product(name: "Persistence", package: "Persistence"),
-                .product(name: "SecureStorage", package: "SecureStorage"),
-                "SyncDataProviders",
-            ]
-        ),
-        .testTarget(
             name: "PrivacyDashboardTests",
             dependencies: [
                 "SharedObjCTestsUtils",
@@ -777,6 +758,11 @@ let package = Package(
                 .product(name: "SecureStorage", package: "SecureStorage"),
                 .product(name: "UserScript", package: "UserScript"),
             ],
+            swiftSettings: [.enableExperimentalFeature("StrictConcurrency")]
+        ),
+        .testTarget(
+            name: "OfflineGamesTests",
+            dependencies: ["OfflineGames"],
             swiftSettings: [.enableExperimentalFeature("StrictConcurrency")]
         ),
         .testTarget(

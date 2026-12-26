@@ -123,7 +123,7 @@ final class AIChatMentionPickerCoordinator {
         // Refresh the rows. The filter (M11) applies `token.query` over title+url with
         // a scoring rule that prefers title matches; when the query is empty (just typed `@`)
         // the full open-tabs list comes back unchanged.
-        let attachedIds = Set(omnibarController.activeTabAttachments.map(\.id))
+        let attachedIds = Set(omnibarController.pickedTabAttachments.map(\.id))
         let currentTabId = omnibarController.currentTabUUID
         let openTabs = omnibarController.openTabsForOmnibarPicker()
         let filtered = AIChatMentionPickerFilter.filter(openTabs, query: token.query, currentTabId: currentTabId)
@@ -236,7 +236,7 @@ final class AIChatMentionPickerCoordinator {
         // action (chosen vs removed). The splice runs inside the `isSplicing` window so
         // its re-entrant `dismiss(reason: .tokenGone)` is a no-op; we then dismiss
         // explicitly with `.accept` to tear the panel down and skip the canceled pixel.
-        let wasAttached = omnibarController.activeTabAttachments.contains(where: { $0.id == attachment.id })
+        let wasAttached = omnibarController.pickedTabAttachments.contains(where: { $0.id == attachment.id })
         // Toggle first: when the tab has closed or moved on since the picker listed it nothing is
         // attached, and splicing would have eaten the mention the user typed for no result.
         guard omnibarController.togglePickedTabAttachment(attachment) else {

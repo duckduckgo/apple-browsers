@@ -18,7 +18,8 @@
 //
 
 import BrowserServicesKit
-import Core
+import AppEnvironment
+import AppTelemetry
 import SwiftUI
 import DesignResourcesKit
 import DesignResourcesKitIcons
@@ -96,6 +97,7 @@ struct SettingsYouTubeAdBlockingView: View {
                 }
                 .listRowBackground(Color(designSystemColor: .surfaceTertiary))
                 .disabled(viewModel.shouldDisplayDuckPlayerContingencyMessage)
+                .accessibilityIdentifier("Settings.DuckPlayer.Entry")
             }
         }
         .applySettingsListModifiers(title: UserText.youTubeAdBlockingTitle,

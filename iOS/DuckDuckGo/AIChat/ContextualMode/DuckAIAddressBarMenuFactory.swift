@@ -50,17 +50,20 @@ enum DuckAIAddressBarMenuFactory {
                 UserText.aiChatAttachmentOptionAskAboutDocument
             }
         }()
-        var chatActions: [UIMenuElement] = [
-            UIAction(title: UserText.duckAiAddressBarMenuNewChat,
-                     image: DesignSystemImages.Glyphs.Size16.compose) { _ in
-                onNewChat()
-            }
-        ]
+        let newChat = UIAction(title: UserText.duckAiAddressBarMenuNewChat,
+                               image: DesignSystemImages.Glyphs.Size16.compose) { _ in
+            onNewChat()
+        }
+        newChat.accessibilityIdentifier = "AIChat.AddressBar.Menu.NewChat"
+
+        var chatActions: [UIMenuElement] = [newChat]
         if !isHomeTab {
-            chatActions.append(UIAction(title: contextActionTitle,
-                                        image: DesignSystemImages.Glyphs.Size16.chevronCircleDown) { _ in
+            let context = UIAction(title: contextActionTitle,
+                                   image: DesignSystemImages.Glyphs.Size16.chevronCircleDown) { _ in
                 onContextAction()
-            })
+            }
+            context.accessibilityIdentifier = "AIChat.AddressMenu.Context"
+            chatActions.append(context)
         }
         var groups: [UIMenuElement] = [UIMenu(title: "", options: .displayInline, children: chatActions)]
         let showsRecentChats = featureFlagger.isFeatureOn(.aiChatAddressBarRecentChats)

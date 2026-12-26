@@ -19,7 +19,8 @@
 
 import Foundation
 import BrowserServicesKit
-import Core
+import AppStatistics
+import AppTelemetry
 import SpecialErrorPages
 import WebKit
 import MaliciousSiteProtection

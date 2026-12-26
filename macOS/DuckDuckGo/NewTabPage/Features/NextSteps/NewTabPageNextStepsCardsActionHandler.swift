@@ -49,6 +49,7 @@ final class NewTabPageNextStepsCardsActionHandler: NewTabPageNextStepsCardsActio
     private let syncLauncher: SyncDeviceFlowLaunching?
     private let pixelFiring: (any PixelKitFiring)?
     private let videoPresenter: AddToDockVideoPresenting
+    private let windowControllersManager: WindowControllersManagerProtocol
 
     var duckPlayerURL: String {
         let duckPlayerSettings = privacyConfigurationManager.privacyConfig.settings(for: .duckPlayer)
@@ -67,7 +68,8 @@ final class NewTabPageNextStepsCardsActionHandler: NewTabPageNextStepsCardsActio
          syncLauncher: SyncDeviceFlowLaunching? = nil,
          pixelFiring: (any PixelKitFiring)? = PixelKit.shared,
          featureFlagger: FeatureFlagger = Application.appDelegate.featureFlagger,
-         videoPresenter: AddToDockVideoPresenting) {
+         videoPresenter: AddToDockVideoPresenting,
+         windowControllersManager: WindowControllersManagerProtocol) {
 
         self.defaultBrowserProvider = defaultBrowserProvider
         self.dockCustomizer = dockCustomizer
@@ -80,6 +82,7 @@ final class NewTabPageNextStepsCardsActionHandler: NewTabPageNextStepsCardsActio
         self.syncLauncher = syncLauncher
         self.pixelFiring = pixelFiring
         self.videoPresenter = videoPresenter
+        self.windowControllersManager = windowControllersManager
     }
 
     @MainActor func performAction(for card: NewTabPageDataModel.CardID, refreshCardsAction: (() -> Void)?) {
@@ -103,6 +106,8 @@ final class NewTabPageNextStepsCardsActionHandler: NewTabPageNextStepsCardsActio
             performSyncAction(completion: refreshCardsAction)
         case .youtubeAdBlocking:
             performYoutubeAdBlockingAction()
+        case .passwordManagerDiscover, .passwordManagerInstall:
+            performPasswordManagerAction()
         }
     }
 }
@@ -156,6 +161,11 @@ private extension NewTabPageNextStepsCardsActionHandler {
 
         let tab = Tab(content: .url(url, source: .link), shouldLoadInBackground: true)
         tabOpener.openTab(tab)
+    }
+
+    @MainActor
+    func performPasswordManagerAction() {
+        windowControllersManager.showTab(with: .settings(pane: .extensions))
     }
 
     func performPersonalizeBrowserAction() {

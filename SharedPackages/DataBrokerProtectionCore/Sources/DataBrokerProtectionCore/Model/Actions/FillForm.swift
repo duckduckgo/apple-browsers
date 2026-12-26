@@ -66,7 +66,11 @@ struct FillFormAction: Action {
     /// the new generateEmail flow uses dataSource "fetchedEmail" to opt out of it so the runner's
     /// cached email isn't overwritten by a second fetch.
     var needsEmail: Bool {
-        elements.contains { $0.type == "email" } && dataSource != "fetchedEmail"
+        fillsEmail && dataSource != "fetchedEmail"
+    }
+
+    var fillsEmail: Bool {
+        elements.contains { $0.type == "email" }
     }
 
     func with(json: Data?) -> FillFormAction {

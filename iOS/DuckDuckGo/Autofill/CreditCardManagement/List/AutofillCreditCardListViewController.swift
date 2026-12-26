@@ -24,7 +24,6 @@ import SwiftUI
 import DesignResourcesKit
 import DesignResourcesKitIcons
 import DDGSync
-import Core
 
 final class AutofillCreditCardListViewController: UIViewController {
     
@@ -36,10 +35,12 @@ final class AutofillCreditCardListViewController: UIViewController {
     private var syncUpdatesCancellable: AnyCancellable?
 
     private lazy var addBarButtonItem: UIBarButtonItem = {
-        UIBarButtonItem(image: DesignSystemImages.Glyphs.Size24.add,
-                        style: .plain,
-                        target: self,
-                        action: #selector(addButtonPressed))
+        let item = UIBarButtonItem(image: DesignSystemImages.Glyphs.Size24.add,
+                                   style: .plain,
+                                   target: self,
+                                   action: #selector(addButtonPressed))
+        item.accessibilityIdentifier = "Autofill.CreditCards.Add"
+        return item
     }()
     
     init(secureVault: (any AutofillSecureVault)? = nil, syncService: DDGSyncing, syncDataProviders: SyncDataProviders, selectedCard: SecureVaultModels.CreditCard? = nil, source: AutofillSettingsSource) {

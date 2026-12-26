@@ -1,13 +1,13 @@
 {
-  "originHash" : "a5fc7ce3eff1791fc794846532f52bc99791fcb808a8cd739f5afdaf1fdf5517",
+  "originHash" : "0a860e63d50fdbb22a9f7ad921ea09e9afe35ce142413bb4d386e5dbf001cd09",
   "pins" : [
     {
       "identity" : "content-scope-scripts",
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/duckduckgo/content-scope-scripts.git",
       "state" : {
-        "revision" : "79ceaba4c372c32430329ee0f68001e05662121a",
-        "version" : "24.2.0"
+        "revision" : "2a2b1a500f49473f6af252d097581687bea41828",
+        "version" : "26.3.0"
       }
     },
     {
@@ -15,8 +15,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/duckduckgo/duckduckgo-autofill.git",
       "state" : {
-        "revision" : "064b1f4075d3655e526e2a68de664f41feb72a3a",
-        "version" : "19.3.0"
+        "revision" : "88c67549b4d4bcaa41d395f0db5beaf90b2666cc",
+        "version" : "19.4.0"
       }
     },
     {
@@ -42,8 +42,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/duckduckgo/privacy-dashboard",
       "state" : {
-        "revision" : "dba9831bb93b9d01425fa1d65ad28f0596cad4c6",
-        "version" : "9.12.0"
+        "revision" : "52fb749ab1900175441eec1329df5bd92106650e",
+        "version" : "9.13.0"
       }
     },
     {
@@ -51,8 +51,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/gumob/PunycodeSwift.git",
       "state" : {
-        "revision" : "01d1465a1ab47d7ba43ae573ba277a13538f852f",
-        "version" : "4.0.4"
+        "revision" : "810da54dfd481f2d1e3e63767430df53badd2039",
+        "version" : "5.0.0"
       }
     },
     {
@@ -105,8 +105,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/duckduckgo/TrackerRadarKit.git",
       "state" : {
-        "revision" : "6ae7e79e77a4deb03fb5f21a73d701cae4132281",
-        "version" : "4.0.0"
+        "revision" : "5f10f47bafb944a9e81f0ea67d6e7981267de827",
+        "version" : "4.1.0"
       }
     },
     {
@@ -114,8 +114,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/weichsel/ZIPFoundation.git",
       "state" : {
-        "revision" : "22787ffb59de99e5dc1fbfe80b19c97a904ad48d",
-        "version" : "0.9.20"
+        "revision" : "e7048f0569f0ba37df26f8357f560b9d25e9a284",
+        "version" : "0.9.21"
       }
     }
   ],

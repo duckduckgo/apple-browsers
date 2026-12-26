@@ -53,6 +53,8 @@ final class UTIFooterController {
     private let createImagePixelFiring: CreateImagePixelFiring
     private let animator: Animator
     private let allowsSubscriptionUpsell: () -> Bool
+    private let isAttachmentErrorEnabled: () -> Bool
+    let attachmentErrors: UTIAttachmentErrorSlot
 
     private var isSuppressed = false
     private var isEditing = false
@@ -63,9 +65,13 @@ final class UTIFooterController {
     private var isTermsOfServiceShownOnPage = false
     private var promptOverLimit: AIChatPromptLength?
     private var voiceUnavailableReason: String?
+    private var longPressAttachmentFailure: String?
+    private var longPressAttachmentFailureHide: DispatchWorkItem?
     static let voiceUnavailableDisplayDuration: TimeInterval = 4
     private let scheduleVoiceUnavailableHide: (TimeInterval, DispatchWorkItem) -> Void
     private var voiceUnavailableHide: DispatchWorkItem?
+    private var sharedFilesNotAttached: String?
+    private var sharedFilesNotAttachedHide: DispatchWorkItem?
     private var visibleIDs: Set<UTIFooterItem.ID> = []
     private var reportedTermsOfServiceState = (isVisible: false, isInEffect: false)
     private var retainedMessageIDs: Set<UTIFooterItem.ID>?
@@ -97,6 +103,7 @@ final class UTIFooterController {
          highUsageMeasurement: DuckAiUsageWarningMeasurement = DuckAiUsageWarningMeasurement(),
          createImagePixelFiring: CreateImagePixelFiring,
          allowsSubscriptionUpsell: @escaping () -> Bool = { true },
+         isAttachmentErrorEnabled: @escaping () -> Bool = { false },
          animator: Animator? = nil,
          scheduleVoiceUnavailableHide: @escaping (TimeInterval, DispatchWorkItem) -> Void = {
              DispatchQueue.main.asyncAfter(deadline: .now() + $0, execute: $1)
@@ -114,6 +121,12 @@ final class UTIFooterController {
         self.createImagePixelFiring = createImagePixelFiring
         self.animator = animator ?? Self.springAnimator
         self.allowsSubscriptionUpsell = allowsSubscriptionUpsell
+        self.isAttachmentErrorEnabled = isAttachmentErrorEnabled
+        self.attachmentErrors = UTIAttachmentErrorSlot(schedule: scheduleVoiceUnavailableHide)
+        attachmentErrors.onChange = { [weak self] in
+            self?.releaseWaitingMessages()
+            self?.applyCurrentState()
+        }
     }
 
     func refresh() {
@@ -140,6 +153,10 @@ final class UTIFooterController {
         applyCurrentState()
     }
 
+    func refreshAttachmentError() {
+        applyCurrentState()
+    }
+
     func resetForPoseChange() {
         releaseWaitingMessages()
         measurement.inputSessionEnded()
@@ -150,6 +167,13 @@ final class UTIFooterController {
         voiceUnavailableReason = nil
         voiceUnavailableHide?.cancel()
         voiceUnavailableHide = nil
+        sharedFilesNotAttached = nil
+        sharedFilesNotAttachedHide?.cancel()
+        sharedFilesNotAttachedHide = nil
+        longPressAttachmentFailure = nil
+        longPressAttachmentFailureHide?.cancel()
+        longPressAttachmentFailureHide = nil
+        attachmentErrors.dropTemporary()
         currentMessages = []
         applicableIDs = []
         applicableHighUsageModelID = nil
@@ -184,8 +208,8 @@ final class UTIFooterController {
         applyCurrentState()
     }
 
-    func clearModelSwitchNotice() {
-        guard modelSwitchNotice != nil else { return }
+    func clearModelSwitchNotice(reason: CreateImageModelSwitchNotice.Reason? = nil) {
+        guard let notice = modelSwitchNotice, reason == nil || notice.reason == reason else { return }
         modelSwitchNotice = nil
         applyCurrentState()
     }
@@ -231,6 +255,45 @@ final class UTIFooterController {
         scheduleVoiceUnavailableHide(Self.voiceUnavailableDisplayDuration, hide)
     }
 
+    func clearSharedFilesModelSwitchNotice(ifNotUsing modelShortName: String?) {
+        guard let notice = modelSwitchNotice, notice.reason == .sharedFiles, notice.newModelShortName != modelShortName else { return }
+        modelSwitchNotice = nil
+        applyCurrentState()
+    }
+
+    func clearSharedFilesNotAttached() {
+        sharedFilesNotAttachedHide?.cancel()
+        sharedFilesNotAttachedHide = nil
+        guard sharedFilesNotAttached != nil else { return }
+        sharedFilesNotAttached = nil
+        applyCurrentState()
+    }
+
+    func showSharedFilesNotAttached() {
+        let message = UserText.aiChatShareFilesNotAttached
+        sharedFilesNotAttachedHide?.cancel()
+        sharedFilesNotAttachedHide = nil
+        if sharedFilesNotAttached != message {
+            releaseWaitingMessages()
+            sharedFilesNotAttached = message
+            applyCurrentState()
+        }
+        startSharedFilesNotAttachedHideIfShown()
+    }
+
+    private func startSharedFilesNotAttachedHideIfShown() {
+        guard sharedFilesNotAttached != nil, sharedFilesNotAttachedHide == nil,
+              currentMessages.contains(where: { $0.id == .sharedFilesNotAttached }) else { return }
+        let hide = DispatchWorkItem { [weak self] in
+            guard let self, sharedFilesNotAttached != nil else { return }
+            sharedFilesNotAttached = nil
+            sharedFilesNotAttachedHide = nil
+            applyCurrentState()
+        }
+        sharedFilesNotAttachedHide = hide
+        scheduleVoiceUnavailableHide(Self.voiceUnavailableDisplayDuration, hide)
+    }
+
     func syncVoiceUnavailable(_ reason: String?) {
         guard voiceUnavailableReason != nil, voiceUnavailableReason != reason else { return }
         voiceUnavailableReason = reason
@@ -241,16 +304,53 @@ final class UTIFooterController {
         applyCurrentState()
     }
 
+    /// A temporary error: nothing was attached, so it ends on its own and the newest failure restarts the time.
+    /// It never replaces a required notice: it stacks under one, and it does not show when two fill the footer.
+    /// The time starts once the error is on screen, so it does not run out while hidden.
+    func showLongPressAttachmentFailure(_ message: String) {
+        guard requiredNoticeCount() < 2 else {
+            clearLongPressAttachmentFailure()
+            return
+        }
+        longPressAttachmentFailureHide?.cancel()
+        longPressAttachmentFailureHide = nil
+        if longPressAttachmentFailure != message {
+            longPressAttachmentFailure = message
+            applyCurrentState()
+        }
+        if visibleIDs.contains(.longPressAttachmentFailure) {
+            startLongPressAttachmentFailureHide()
+        }
+    }
+
+    private func startLongPressAttachmentFailureHide() {
+        guard longPressAttachmentFailure != nil, longPressAttachmentFailureHide == nil else { return }
+        let hide = DispatchWorkItem { [weak self] in self?.clearLongPressAttachmentFailure() }
+        longPressAttachmentFailureHide = hide
+        scheduleVoiceUnavailableHide(UTIAttachmentErrorSlot.temporaryDisplayDuration, hide)
+    }
+
+    func clearLongPressAttachmentFailure() {
+        longPressAttachmentFailureHide?.cancel()
+        longPressAttachmentFailureHide = nil
+        guard longPressAttachmentFailure != nil else { return }
+        longPressAttachmentFailure = nil
+        applyCurrentState()
+    }
+
     func dismiss(_ id: UTIFooterItem.ID) {
         guard visibleIDs.contains(id), currentMessages.first(where: { $0.id == id })?.message.isDismissible == true else { return }
         beginDismissal()
         defer { finishDismissal() }
         switch id {
         case .termsConsent: return
-        case .outOfUsage, .attachmentPrivacy, .promptTooLong, .voiceUnavailable: return
+        case .outOfUsage, .attachmentPrivacy, .promptTooLong, .voiceUnavailable, .sharedFilesNotAttached, .attachmentError,
+             .longPressAttachmentFailure: return
         case .modelSwitch:
+            if modelSwitchNotice?.reason == .imageCreation {
+                createImagePixelFiring.modelSwitchNoticeDismissed()
+            }
             modelSwitchNotice = nil
-            createImagePixelFiring.modelSwitchNoticeDismissed()
         case .usageWarning:
             measurement.warningDismissed()
             viewModel?.dismiss()
@@ -274,6 +374,13 @@ final class UTIFooterController {
         }
         if entered.contains(.defaultModelNudge) {
             defaultModelNudge?.recordDisplay()
+        }
+        if entered.contains(.sharedFilesNotAttached), let sharedFilesNotAttached {
+            UIAccessibility.post(notification: .announcement, argument: sharedFilesNotAttached)
+        }
+        if entered.contains(.longPressAttachmentFailure), let longPressAttachmentFailure {
+            startLongPressAttachmentFailureHide()
+            UIAccessibility.post(notification: .announcement, argument: longPressAttachmentFailure)
         }
         if entered.contains(.attachmentPrivacy), attachmentPrivacyNotice?.recordDisplay() == true {
             if let kind = attachmentPrivacyNotice?.kind { onAttachmentPrivacyEvent?(.shown, kind) }
@@ -399,6 +506,7 @@ final class UTIFooterController {
         guard messages != currentMessages else { return }
         currentMessages = messages
         visibleIDs.formIntersection(messages.map(\.id))
+        startSharedFilesNotAttachedHideIfShown()
         onMessagesChanged?()
         let isPrivacyHiddenByError = nextIDs.contains(.attachmentPrivacy)
             && messages.contains { $0.type == .error(.persistent) }
@@ -422,6 +530,20 @@ final class UTIFooterController {
         onInputBlockChanged?(blocked)
     }
 
+    private func temporaryErrors() -> [UTIFooterItem] {
+        var items: [UTIFooterItem] = []
+        if let voiceUnavailableReason {
+            items.append(.init(id: .voiceUnavailable, message: mapper.temporaryErrorMessage(voiceUnavailableReason)))
+        }
+        if let sharedFilesNotAttached {
+            items.append(.init(id: .sharedFilesNotAttached, message: mapper.temporaryErrorMessage(sharedFilesNotAttached)))
+        }
+        if let longPressAttachmentFailure {
+            items.append(.init(id: .longPressAttachmentFailure, message: mapper.temporaryErrorMessage(longPressAttachmentFailure)))
+        }
+        return items
+    }
+
     private func applicableMessages() -> [UTIFooterItem] {
         var items: [UTIFooterItem] = []
         if isTermsOfServiceApplicable {
@@ -434,10 +556,11 @@ final class UTIFooterController {
             items.append(.init(id: .promptTooLong,
                                message: mapper.promptTooLongMessage(count: promptOverLimit.count, limit: promptOverLimit.limit)))
         }
-        if let voiceUnavailableReason {
-            items.append(.init(id: .voiceUnavailable, message: mapper.voiceUnavailableMessage(voiceUnavailableReason)))
+        items += temporaryErrors()
+        if let modelSwitchNotice {
+            let type: UTIFooterItem.MessageType? = modelSwitchNotice.leavesExtraPrivacyProtections ? .required(blocksSend: false) : nil
+            items.append(.init(id: .modelSwitch, message: mapper.message(for: modelSwitchNotice), type: type))
         }
-        if let modelSwitchNotice { items.append(.init(id: .modelSwitch, message: mapper.message(for: modelSwitchNotice))) }
         if let warning = viewModel?.warning {
             let message = mapper.message(for: warning, allowsSubscriptionUpsell: allowsSubscriptionUpsell())
             if viewModel?.hasActedOnCurrentNotice != true || message != actedOnMessage {
@@ -451,7 +574,32 @@ final class UTIFooterController {
         if multiTabPromotion?.isPresented == true {
             items.append(.init(id: .multiTabPromotion, message: mapper.multiTabPromotionMessage()))
         }
-        return items
+        return appendingAttachmentError(to: stackingLongPressAttachmentFailure(in: items))
+    }
+
+    /// The footer shows at most two required notices.
+    private func requiredNoticeCount() -> Int {
+        applicableMessages().filter { item in
+            guard item.id != .longPressAttachmentFailure, case .required = item.type else { return false }
+            return true
+        }.count
+    }
+
+    /// The long-press failure stacks under a required notice instead of being hidden by it.
+    /// It sorts after every required notice, so it is the one that drops when the footer is full.
+    private func stackingLongPressAttachmentFailure(in items: [UTIFooterItem]) -> [UTIFooterItem] {
+        guard items.contains(where: { if case .required = $0.type { true } else { false } }) else { return items }
+        return items.map { item in
+            guard item.id == .longPressAttachmentFailure else { return item }
+            return UTIFooterItem(id: item.id, message: item.message, type: .required(blocksSend: false))
+        }
+    }
+
+    private func appendingAttachmentError(to items: [UTIFooterItem]) -> [UTIFooterItem] {
+        guard isAttachmentErrorEnabled(), let attachmentError = attachmentErrors.footerItem(stackingWith: items, mapper: mapper) else {
+            return items
+        }
+        return items + [attachmentError]
     }
 
     static let springAnimator: Animator = { changes in

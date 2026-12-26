@@ -20,7 +20,7 @@
 import UIKit
 import Persistence
 import SwiftUI
-import Core
+import AppTelemetry
 import PixelKit
 
 class ImportPasswordsPromptViewController: UIViewController {

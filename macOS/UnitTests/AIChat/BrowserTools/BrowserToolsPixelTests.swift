@@ -112,6 +112,31 @@ struct BrowserToolsPixelTests {
     }
 
     @available(iOS 16, macOS 13, *)
+    @Test("An unavailable call carries its reason, other when none was traced", .timeLimit(.minutes(1)),
+          arguments: zip([BrowserToolUnavailableReason.duckAITab, .nonWebTab, .excludedPage, .suspended, .pageTimeout, .scriptError, .pageUnreadable,
+                          .featureOff, .noWindow, .storeUnavailable, .openFailed, .findBarOpen, .ownTab, .invalidOutput, .other, nil],
+                         ["duckai_tab", "non_web_tab", "excluded_page", "suspended", "page_timeout", "script_error", "page_unreadable",
+                          "feature_off", "no_window", "store_unavailable", "open_failed", "find_bar_open", "own_tab", "invalid_output", "other", "other"]))
+    func unavailableCallCarriesItsReason(reason: BrowserToolUnavailableReason?, expected: String) {
+        instrumentation.toolCallDidFinish(tool: "readTabContent", response: .failure(callId: "call", error: .unavailable),
+                                          trace: BrowserToolCallTrace(permissionPath: .chat, executionDuration: 0.01, unavailableReason: reason))
+
+        #expect(pixels.actualFireCalls.map(\.pixel.name) == ["aichat_tools_call_macos"])
+        #expect(pixels.actualFireCalls[0].pixel.parameters == ["tool": "read_tab_content", "result": "unavailable", "permission_path": "chat",
+                                                               "duration": "lt_100ms", "unavailable_reason": expected])
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("A result other than unavailable never carries a reason", .timeLimit(.minutes(1)))
+    func otherResultsCarryNoUnavailableReason() {
+        let trace = BrowserToolCallTrace(permissionPath: .chat, unavailableReason: .duckAITab)
+        instrumentation.toolCallDidFinish(tool: "readTabContent", response: .failure(callId: "call", error: .notFound), trace: trace)
+        instrumentation.toolCallDidFinish(tool: "readTabContent", response: .success(callId: "call", value: [:]), trace: trace)
+
+        #expect(pixels.actualFireCalls.filter { $0.pixel.name == "aichat_tools_call_macos" }.map { $0.pixel.parameters?["unavailable_reason"] } == [nil, nil])
+    }
+
+    @available(iOS 16, macOS 13, *)
     @Test("A success over the result limit reports execution_failed and is not a use", .timeLimit(.minutes(1)))
     func oversizedSuccessReportsExecutionFailed() {
         let oversized = ExecuteClientToolResponse.success(callId: "call", value: .string(String(repeating: "a", count: 600_000)))

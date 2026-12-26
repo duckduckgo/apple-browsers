@@ -59,6 +59,8 @@ final class SubscriptionPagesUseSubscriptionFeature: Subfeature {
         static let duckduckgo = "duckduckgo.com"
     }
 
+    private static let stripeCheckoutHost = "checkout.stripe.com"
+
     weak var broker: UserScriptMessageBroker?
 
     let featureName = "useSubscription"
@@ -83,6 +85,7 @@ final class SubscriptionPagesUseSubscriptionFeature: Subfeature {
     private let aiChatConversationSourceHandler: AIChatConversationSourceHandler
     private let requestValidator: any ScriptRequestValidator
     private let buildType: ApplicationBuildType
+    private let pixelFiring: PixelFiring?
 
     // Wide Event
     private let wideEvent: WideEventManaging
@@ -111,7 +114,8 @@ final class SubscriptionPagesUseSubscriptionFeature: Subfeature {
                 pendingTransactionHandler: PendingTransactionHandling,
                 flowPerformer: any SubscriptionFlowsExecuting,
                 requestValidator: any ScriptRequestValidator,
-                buildType: ApplicationBuildType = StandardApplicationBuildType()) {
+                buildType: ApplicationBuildType = StandardApplicationBuildType(),
+                pixelFiring: PixelFiring? = PixelKit.shared) {
         self.subscriptionManager = subscriptionManager
         self.stripePurchaseFlow = stripePurchaseFlow
         self.subscriptionSuccessPixelHandler = subscriptionSuccessPixelHandler
@@ -130,6 +134,7 @@ final class SubscriptionPagesUseSubscriptionFeature: Subfeature {
         self.flowPerformer = flowPerformer
         self.requestValidator = requestValidator
         self.buildType = buildType
+        self.pixelFiring = pixelFiring
     }
 
     func with(broker: UserScriptMessageBroker) {
@@ -188,7 +193,10 @@ final class SubscriptionPagesUseSubscriptionFeature: Subfeature {
     // MARK: - Subscription + Auth
     func setAuthTokens(params: Any, original: WKScriptMessage) async throws -> Encodable? {
 
-        PixelKit.fire(SubscriptionPixel.subscriptionRestorePurchaseEmailSuccess, frequency: .legacyDailyAndCount)
+        let stripePurchaseData = purchaseWideEventData?.purchasePlatform == .stripe ? purchaseWideEventData : nil
+        if stripePurchaseData == nil {
+            pixelFiring?.fire(SubscriptionPixel.subscriptionRestorePurchaseEmailSuccess, frequency: .legacyDailyAndCount)
+        }
 
         retrieveRestoreEmailAppSettingsWideEventDataIfNeeded()
         let restoreDataList: [SubscriptionRestoreWideEventData] = [
@@ -209,6 +217,10 @@ final class SubscriptionPagesUseSubscriptionFeature: Subfeature {
             Logger.subscription.fault("Empty access token or refresh token provided")
             markEmailAddressRestoreAsFailure(data: restoreDataList)
             return nil
+        }
+
+        if let stripePurchaseData {
+            startActivationIfNeeded(for: stripePurchaseData)
         }
 
         do {
@@ -441,13 +453,7 @@ final class SubscriptionPagesUseSubscriptionFeature: Subfeature {
         } else if subscriptionPlatform == .stripe {
             let emailAccessToken = try? EmailManager().getToken()
 
-            let data = SubscriptionPurchaseWideEventData(purchasePlatform: .stripe,
-                                                         subscriptionIdentifier: nil, // Not available for Stripe
-                                                         freeTrialEligible: true, // Always true for Stripe
-                                                         entryPoint: SubscriptionFunnelOrigin.purchaseWideEventEntryPoint(for: origin ?? planChangeEntry))
-
-            wideEvent.startFlow(data)
-            self.purchaseWideEventData = data
+            startStripePurchaseWideEvent(entryPointOrigin: origin ?? planChangeEntry)
 
             let result = await stripePurchaseFlow.prepareSubscriptionPurchase(emailAccessToken: emailAccessToken)
             switch result {
@@ -632,8 +638,9 @@ final class SubscriptionPagesUseSubscriptionFeature: Subfeature {
         let completion: StripePaymentCompletion? = CodableHelper.decode(from: params)
         let changeType = completion?.change
 
-        var accountActivationDuration = WideEvent.MeasuredInterval.startingNow()
-        purchaseWideEventData?.activateAccountDuration = accountActivationDuration
+        if let purchaseWideEventData {
+            startActivationIfNeeded(for: purchaseWideEventData)
+        }
 
         let completingTitle = planChangeWideEventData != nil ? UserText.completePlanChangeTitle : UserText.completingPurchaseTitle
         await uiHandler.presentProgressViewController(withTitle: completingTitle)
@@ -664,14 +671,44 @@ final class SubscriptionPagesUseSubscriptionFeature: Subfeature {
             self.planChangeWideEventData = nil
         } else if let data = self.purchaseWideEventData {
             // New purchase - complete purchase wide event
-            accountActivationDuration.complete()
-            data.activateAccountDuration = accountActivationDuration
+            data.activateAccountDuration?.complete()
             wideEvent.updateFlow(data)
             wideEvent.completeFlow(data, status: .success, onComplete: { _, _ in })
             self.purchaseWideEventData = nil
         }
 
         return [String: String]() // cannot be nil, the web app expect something back before redirecting the user to the final page
+    }
+
+    func mainFrameNavigationWillStart(to url: URL, from sourceURL: URL) {
+        guard url.host == Self.stripeCheckoutHost,
+              purchaseWideEventData == nil,
+              planChangeWideEventData == nil,
+              subscriptionPlatform == .stripe,
+              buildType.isSparkleBuild,
+              sourceURL.host == subscriptionManager.url(for: .baseURL).host,
+              subscriptionFeatureAvailability.isSupportsAlternateStripePaymentFlowEnabled else { return }
+
+        let origin = sourceURL.getParameter(named: AttributionParameter.origin)
+        let planChangeEntry = sourceURL.getParameter(named: SubscriptionURL.PlanChangeParameter.entry)
+        subscriptionSuccessPixelHandler.origin = origin
+        pixelFiring?.fire(SubscriptionPixel.subscriptionPurchaseAttempt(origin: origin), frequency: .legacyDailyAndCount)
+        startStripePurchaseWideEvent(entryPointOrigin: origin ?? planChangeEntry)
+    }
+
+    private func startStripePurchaseWideEvent(entryPointOrigin: String?) {
+        let data = SubscriptionPurchaseWideEventData(purchasePlatform: .stripe,
+                                                     subscriptionIdentifier: nil, // Not available for Stripe
+                                                     freeTrialEligible: true, // Always true for Stripe
+                                                     entryPoint: SubscriptionFunnelOrigin.purchaseWideEventEntryPoint(for: entryPointOrigin))
+        wideEvent.startFlow(data)
+        purchaseWideEventData = data
+    }
+
+    private func startActivationIfNeeded(for data: SubscriptionPurchaseWideEventData) {
+        guard data.activateAccountDuration == nil else { return }
+        data.activateAccountDuration = WideEvent.MeasuredInterval.startingNow()
+        wideEvent.updateFlow(data)
     }
 
     // MARK: Pixel related actions
@@ -828,7 +865,7 @@ final class SubscriptionPagesUseSubscriptionFeature: Subfeature {
     /// This maps `AppStorePurchaseFlowError` to the appropriate `SubscriptionActivationError` for analytics.
     private func reportPurchaseFlowError(_ error: AppStorePurchaseFlowError) {
         switch error {
-        case .noProductsFound:
+        case .noProductsFound, .productNotOwned:
             subscriptionEventReporter.report(subscriptionActivationError: .failedToGetSubscriptionOptions)
         case .activeSubscriptionAlreadyPresent:
             subscriptionEventReporter.report(subscriptionActivationError: .activeSubscriptionAlreadyPresent)
@@ -847,6 +884,8 @@ final class SubscriptionPagesUseSubscriptionFeature: Subfeature {
             subscriptionEventReporter.report(subscriptionActivationError: .missingEntitlements)
         case .internalError:
             assertionFailure("Internal error")
+        case .confirmationFailed(let confirmationError):
+            reportPurchaseFlowError(confirmationError)
         }
     }
 
@@ -861,6 +900,8 @@ final class SubscriptionPagesUseSubscriptionFeature: Subfeature {
         return origin
     }
 }
+
+extension SubscriptionPagesUseSubscriptionFeature: StripeCheckoutNavigationHandling {}
 
 /// For handling subscription access actions when presented as modal VC on purchase page via "I Have a Subscription" link
 extension SubscriptionPagesUseSubscriptionFeature: SubscriptionAccessActionHandling {

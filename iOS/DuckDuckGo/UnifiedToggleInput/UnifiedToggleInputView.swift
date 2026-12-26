@@ -197,6 +197,9 @@ final class UnifiedToggleInputView: UIView {
     var isAITab: Bool = false {
         didSet {
             textEntryView.usesFloatingAIStopButtonSpacing = hasFloatingInputGlass && isAITab
+            if isAITab != oldValue {
+                updateFooterSurface()
+            }
         }
     }
 
@@ -255,6 +258,10 @@ final class UnifiedToggleInputView: UIView {
 
     var isPreparingInitialPrompt: Bool = false {
         didSet { toolsToolbar.isPreparingInitialPrompt = isPreparingInitialPrompt }
+    }
+
+    func setLongPressImageLoading(_ isLoading: Bool) {
+        attachmentsStrip.setLongPressImageLoading(isLoading)
     }
 
     var isInputFrozenForInitialPromptPreparation = false {
@@ -545,7 +552,7 @@ final class UnifiedToggleInputView: UIView {
                 let row = existingRow ?? makeFooterRow(with: item.message)
                 row.accessibilityIdentifier = "AIChat.Footer.Card.\(item.id)"
                 row.isBelowAnotherCard = index > 0
-                row.usesGlassSurface = usesFooterGlassSurface
+                row.surface = footerSurface
                 if !previousMessages.contains(item) {
                     existingRow?.configure(with: item.message, animateIcon: true)
                 }
@@ -912,13 +919,21 @@ final class UnifiedToggleInputView: UIView {
         didSet {
             guard oldValue != usesNewTabPageCardBackground else { return }
             applyFireModeAppearance(isFireTab: handler.isFireTab)
-            footerCard.arrangedSubviews.compactMap { $0 as? UTIFooterCardView }.forEach { $0.usesGlassSurface = usesFooterGlassSurface }
+            updateFooterSurface()
         }
     }
 
-    /// Over the redesigned New Tab Page, the glass card casts no shadow around the footer, so the footer takes the same glass.
-    private var usesFooterGlassSurface: Bool {
-        usesNewTabPageCardBackground && hasFloatingInputGlass
+    private var footerSurface: UTIFooterCardView.Surface {
+        guard hasFloatingInputGlass else { return .standard }
+        if isAITab { return .contrasting }
+        return usesNewTabPageCardBackground ? .glass : .standard
+    }
+
+    private func updateFooterSurface() {
+        let surface = footerSurface
+        for case let row as UTIFooterCardView in footerCard.arrangedSubviews {
+            row.surface = surface
+        }
     }
 
     private func cardBackgroundColor(isFireTab: Bool) -> UIColor {
@@ -1048,6 +1063,8 @@ final class UnifiedToggleInputView: UIView {
         }
         // Show the voice button as cleanly disabled (design-system icon tint) rather than dimmed.
         aiTabCollapsedMenuButton.isEnabled = !dimmed
+        // The iPad Chats button opens the chats list, so it must not take taps.
+        aiTabCollapsedChatsButton.isEnabled = !dimmed
         // Block the text view from directly becoming first responder when the user taps the pill.
         textEntryView.isUserInteractionEnabled = !dimmed
         // Suppress the stop-generating button during onboarding — its red color is distracting even when dimmed.
@@ -1345,13 +1362,22 @@ final class UnifiedToggleInputView: UIView {
         }
     }
 
+    /// The keys show `mode` at once; `setInputMode` follows with the rest of the input. Returns whether the keyboard changes.
+    func switchKeyboardAhead(to mode: TextEntryMode) -> Bool {
+        textEntryView.switchKeyboardAhead(to: mode, style: textEntryStyle(for: mode))
+    }
+
+    private func textEntryStyle(for mode: TextEntryMode) -> SwitchBarTextEntryView.Style {
+        mode == .aiChat ? .multiLine : .singleLine
+    }
+
     func setInputMode(_ mode: TextEntryMode, animated: Bool) {
         if handler.currentToggleState != mode {
             handler.setToggleState(mode)
         }
         setSelectedInputMode(mode, animated: animated)
         textEntryView.refreshPlaceholderForCurrentMode()
-        textEntryView.style = mode == .aiChat ? .multiLine : .singleLine
+        textEntryView.style = textEntryStyle(for: mode)
         // Drive textView pose synchronously inside the caller's UIView.animate so the
         // placeholder constraint switch animates rather than snapping when the publisher
         // subscriber fires after the animation transaction has already committed.
@@ -1423,7 +1449,9 @@ final class UnifiedToggleInputView: UIView {
                        delay: Constants.aiTabCollapsedAccessoryFadeDelay,
                        options: .curveEaseOut) {
             for (accessory, button) in self.flankingButtons where appearing.contains(accessory) {
-                button.alpha = 1
+                // The Chats button stays dimmed while onboarding locks the input.
+                let isDimmed = button === self.aiTabCollapsedChatsButton && self.handler.isOnboardingLocked
+                button.alpha = isDimmed ? 0.5 : 1
             }
         }
     }
@@ -1903,12 +1931,26 @@ final class UnifiedToggleInputView: UIView {
         cardTrailingConstraint.constant = -restingCardHorizontalMargin
     }
 
+    /// Lays the toolbar out as `mode` shows it, leaving the selected mode for a later show pose to reveal.
+    func stageToolbar(for mode: TextEntryMode) {
+        guard isExpanded else { return }
+        let showToolbar = mode == .aiChat
+        toolbarHeightConstraint.constant = showToolbar ? Constants.toolbarHeight : 0
+        if isToggleEnabled {
+            toolbarBottomConstraint.constant = showToolbar ? 0 : -Constants.inputBottomPadding
+        }
+        if case .expanded(let showsToggle, _) = currentLayout {
+            currentLayout = .expanded(showsToggle: showsToggle, showsToolbar: showToolbar)
+        }
+        toolsToolbar.alpha = showToolbar ? 1 : 0
+        updateAttachmentsStripLayout()
+    }
+
     private func updateToolbarVisibility(for mode: TextEntryMode, animated: Bool) {
         guard isExpanded else { return }
 
         let showToolbar = mode == .aiChat
-        // The handler's "Ask" label reaches the toolbar a run loop late; read it now, so the revealed
-        // submit button doesn't shrink to the arrow and grow back.
+        // Sync the submit style before the reveal, so the revealed button starts at its final width.
         updateSubmitButtonStyle()
         toolsToolbar.prepareForToolbarVisibilityChange(showToolbar: showToolbar)
         toolbarHeightConstraint.constant = showToolbar ? Constants.toolbarHeight : 0
@@ -1958,6 +2000,7 @@ final class UnifiedToggleInputView: UIView {
 
     private func updateAttachmentsStripLayout() {
         let hasVisibleStripItems = !attachmentsStrip.attachments.isEmpty
+            || attachmentsStrip.showsLongPressImageLoading
             || attachmentsStrip.hasVisiblePageContext
             || attachmentsStrip.hasVisibleSelectionContext
         let showStrip = hasVisibleStripItems && isExpanded && handler.currentToggleState == .aiChat
@@ -1971,8 +2014,10 @@ final class UnifiedToggleInputView: UIView {
         let hasValidAttachment = isAIChatMode && attachmentsStrip.attachments.contains { !$0.isInvalid }
         let hasInvalidAttachment = isAIChatMode && attachmentsStrip.attachments.contains(where: \.isInvalid)
 
-        toolsToolbar.isSubmitBlockedByMissingPromptText = tabAttachmentsRequirePromptText && isAIChatMode
+        let requiresPromptText = tabAttachmentsRequirePromptText || attachmentsStrip.attachments.hasLinkPreview
+        toolsToolbar.isSubmitBlockedByMissingPromptText = requiresPromptText && isAIChatMode
             && !hasText && hasValidAttachment && attachmentsStrip.attachments.allSatisfy(\.isTab)
+        toolsToolbar.isSubmitBlockedByImageLoading = isAIChatMode && attachmentsStrip.showsLongPressImageLoading
         toolsToolbar.isSubmitEnabled = !hasInvalidAttachment && (hasText || hasValidAttachment)
         updateSubmitButtonStyle()
     }
@@ -2434,17 +2479,16 @@ private extension UnifiedToggleInputView {
             }
             .store(in: &cancellables)
 
+        // Applied in the same pass, so the voice button never shows for a frame before "Ask".
         handler.termsOfServiceSendButtonPublisher
-            .receive(on: DispatchQueue.main)
-            .sink { [weak self] _ in
-                self?.updateSubmitButtonStyle()
+            .sink { [weak self] sendButton in
+                self?.toolsToolbar.termsOfServiceSendButton = sendButton
             }
             .store(in: &cancellables)
 
         handler.reservesTermsOfServiceSendButtonPublisher
-            .receive(on: DispatchQueue.main)
-            .sink { [weak self] _ in
-                self?.updateSubmitButtonStyle()
+            .sink { [weak self] reserves in
+                self?.toolsToolbar.reservesTermsOfServiceSendButton = reserves
             }
             .store(in: &cancellables)
 

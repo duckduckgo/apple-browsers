@@ -97,6 +97,14 @@ final class DefaultOmniBarView: UIView, OmniBarView, ExpandableOmniBarView {
 
     // iPad elements
 
+    var isHomeButtonHidden: Bool {
+        get { homeButtonView.isHidden }
+        set {
+            homeButtonView.isHidden = newValue
+            homeButtonSeparatorView.isHidden = newValue
+        }
+    }
+
     var isBackButtonHidden: Bool {
         get { backButtonView.isHidden }
         set { backButtonView.isHidden = newValue }
@@ -317,6 +325,7 @@ final class DefaultOmniBarView: UIView, OmniBarView, ExpandableOmniBarView {
     var onCancelPressed: (() -> Void)?
     var onRefreshPressed: (() -> Void)?
     var onCustomizableButtonPressed: (() -> Void)?
+    var onHomePressed: (() -> Void)?
     var onBackPressed: (() -> Void)?
     var onForwardPressed: (() -> Void)?
     var onBookmarksPressed: (() -> Void)?
@@ -359,6 +368,8 @@ final class DefaultOmniBarView: UIView, OmniBarView, ExpandableOmniBarView {
     let menuButtonView = BrowserChromeButton()
     let forwardButtonView = BrowserChromeButton()
     let backButtonView = BrowserChromeButton()
+    let homeButtonView = BrowserChromeButton()
+    let homeButtonSeparatorView = URLSeparatorView()
     let externalRefreshButtonView = BrowserChromeButton()
     let fireButtonView = BrowserChromeButton()
     let tabSwitcherContainerView = UIView()
@@ -554,6 +565,8 @@ final class DefaultOmniBarView: UIView, OmniBarView, ExpandableOmniBarView {
     var onSelectedToolClearTapped: (() -> Void)?
     var onCreateImageModelSwitchNoticeDismissed: (() -> Void)?
     var onFooterLinkTapped: ((UTIFooterItem.ID, URL) -> Void)?
+    var onFooterPrimaryTapped: ((UTIFooterItem.ID) -> Void)?
+    var onFooterDismissTapped: ((UTIFooterItem.ID) -> Void)?
     var onFooterVisibilityChanged: (([UTIFooterItem.ID]) -> Void)?
 
     private var canShowToolPicker: Bool {
@@ -694,6 +707,18 @@ final class DefaultOmniBarView: UIView, OmniBarView, ExpandableOmniBarView {
     var isPromptOverLimit = false {
         didSet {
             guard oldValue != isPromptOverLimit else { return }
+            updateAIChatSendButton(hasText: !(aiChatTextView.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+        }
+    }
+
+    /// A spent allowance blocks sending, voice and the controls that shape a prompt, as on iPhone.
+    var isInputBlockedByUsageLimit = false {
+        didSet {
+            guard oldValue != isInputBlockedByUsageLimit else { return }
+            for button in [modelPickerButton, reasoningPickerButton, toolPickerButton] {
+                button.isEnabled = !isInputBlockedByUsageLimit
+            }
+            refreshAttachButtonVisibility()
             updateAIChatSendButton(hasText: !(aiChatTextView.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
         }
     }
@@ -1133,6 +1158,8 @@ final class DefaultOmniBarView: UIView, OmniBarView, ExpandableOmniBarView {
         stackView.addArrangedSubview(searchAreaAlignmentView)
         stackView.addArrangedSubview(trailingButtonsContainer)
 
+        leadingButtonsContainer.addArrangedSubview(homeButtonView)
+        leadingButtonsContainer.addArrangedSubview(homeButtonSeparatorView)
         leadingButtonsContainer.addArrangedSubview(backButtonView)
         leadingButtonsContainer.addArrangedSubview(forwardButtonView)
         leadingButtonsContainer.addArrangedSubview(externalRefreshButtonView)
@@ -1264,6 +1291,7 @@ final class DefaultOmniBarView: UIView, OmniBarView, ExpandableOmniBarView {
             fieldContainerLayoutGuide.bottomAnchor.constraint(equalTo: chromeContentContainerView.bottomAnchor)
         ])
 
+        DefaultOmniBarView.activateItemSizeConstraints(for: homeButtonView)
         DefaultOmniBarView.activateItemSizeConstraints(for: backButtonView)
         DefaultOmniBarView.activateItemSizeConstraints(for: forwardButtonView)
         DefaultOmniBarView.activateItemSizeConstraints(for: externalRefreshButtonView)
@@ -1320,6 +1348,10 @@ final class DefaultOmniBarView: UIView, OmniBarView, ExpandableOmniBarView {
 
         leadingButtonsContainer.isHidden = true
 
+        homeButtonView.setImage(DesignSystemImages.Glyphs.Size24.home)
+        DefaultOmniBarView.setUpCommonProperties(for: homeButtonView)
+        homeButtonSeparatorView.isHidden = true
+
         backButtonView.setImage(DesignSystemImages.Glyphs.Size24.arrowLeft)
         DefaultOmniBarView.setUpCommonProperties(for: backButtonView)
 
@@ -1348,6 +1380,7 @@ final class DefaultOmniBarView: UIView, OmniBarView, ExpandableOmniBarView {
         fireButtonView.setImage(DesignSystemImages.Glyphs.Size24.fireSolid)
         DefaultOmniBarView.setUpCommonProperties(for: fireButtonView)
         fireButtonView.accessibilityIdentifier = "Browser.Toolbar.Button.Fire"
+        fireButtonView.accessibilityLabel = UserText.actionForgetAll
         fireButtonView.isHidden = true
 
         tabSwitcherContainerView.translatesAutoresizingMaskIntoConstraints = false
@@ -1380,6 +1413,7 @@ final class DefaultOmniBarView: UIView, OmniBarView, ExpandableOmniBarView {
         searchAreaView.aiChatButton.addTarget(self, action: #selector(aiChatButtonTap), for: .touchUpInside)
 
         forwardButtonView.addTarget(self, action: #selector(forwardButtonTap), for: .touchUpInside)
+        homeButtonView.addTarget(self, action: #selector(homeButtonTap), for: .touchUpInside)
         backButtonView.addTarget(self, action: #selector(backButtonTap), for: .touchUpInside)
         settingsButtonView.addTarget(self, action: #selector(settingsButtonTap), for: .touchUpInside)
         bookmarksButtonView.addTarget(self, action: #selector(bookmarksButtonTap), for: .touchUpInside)
@@ -1473,6 +1507,10 @@ final class DefaultOmniBarView: UIView, OmniBarView, ExpandableOmniBarView {
     }
 
     private func setUpAccessibility() {
+
+        homeButtonView.accessibilityLabel = "Home"
+        homeButtonView.accessibilityIdentifier = "\(Constant.accessibilityPrefix).Button.Home"
+        homeButtonView.accessibilityTraits = .button
 
         backButtonView.accessibilityLabel = "Browse back"
         backButtonView.accessibilityIdentifier = "\(Constant.accessibilityPrefix).Button.BrowseBack"
@@ -1687,6 +1725,10 @@ final class DefaultOmniBarView: UIView, OmniBarView, ExpandableOmniBarView {
 
     @objc private func forwardButtonTap() {
         onForwardPressed?()
+    }
+
+    @objc private func homeButtonTap() {
+        onHomePressed?()
     }
 
     @objc private func backButtonTap() {
@@ -2156,8 +2198,12 @@ extension DefaultOmniBarView {
             if !renderedFooterMessages.contains(item) {
                 row.configure(with: item.message, animateIcon: false)
             }
+            row.onPrimaryTap = { [weak self] in self?.onFooterPrimaryTapped?(item.id) }
             row.onDismissTap = { [weak self] in
-                guard item.id == .modelSwitch else { return }
+                guard item.id == .modelSwitch else {
+                    self?.onFooterDismissTapped?(item.id)
+                    return
+                }
                 self?.onCreateImageModelSwitchNoticeDismissed?()
             }
             row.onLinkTap = { [weak self] url in self?.onFooterLinkTapped?(item.id, url) }
@@ -2550,7 +2596,7 @@ extension DefaultOmniBarView {
     }
 
     private func refreshAttachButtonVisibility() {
-        attachButton.isEnabled = isAttachButtonEnabled && attachButton.menu != nil
+        attachButton.isEnabled = isAttachButtonEnabled && attachButton.menu != nil && !isInputBlockedByUsageLimit
         // Attach availability drives where the tool picker anchors, so re-evaluate it on every call
         // (including the early-return paths below).
         updateToolPickerLeadingConstraint()
@@ -2650,9 +2696,9 @@ extension DefaultOmniBarView {
         // stands in when the input is truly empty (no text and no attachments) and the Terms of Service
         // disclaimer isn't asking for Ask.
         let attachments = attachmentsStripView.attachments
-        let hasValidAttachment = attachments.contains { !$0.isInvalid }
+        let hasValidAttachment = attachments.contains { !$0.isInvalid && !$0.isTab }
         let hasInvalidAttachment = attachments.contains(where: \.isInvalid)
-        let canSubmit = !hasInvalidAttachment && !isPromptOverLimit && (hasText || hasValidAttachment)
+        let canSubmit = !isInputBlockedByUsageLimit && !hasInvalidAttachment && !isPromptOverLimit && (hasText || hasValidAttachment)
         let accentColor = fireMode ? UIColor(singleUseColor: .fireModeAccent) : UIColor(designSystemColor: .accentPrimary)
         if canSubmit {
             setAIChatSendButtonContent(DesignSystemImages.Glyphs.Size24.arrowRightSmall)
@@ -2661,7 +2707,7 @@ extension DefaultOmniBarView {
             aiChatSendButton.backgroundColor = isTermsLabel ? UIColor(designSystemColor: .buttonsPrimaryDefault) : accentColor
             aiChatSendButton.tintColor = UIColor(designSystemColor: isTermsLabel ? .buttonsPrimaryText : .accentContentPrimary)
             aiChatSendButton.isEnabled = true
-        } else if !hasText && attachments.isEmpty && termsOfServiceSendButton == nil {
+        } else if !isInputBlockedByUsageLimit && !hasText && attachments.isEmpty && termsOfServiceSendButton == nil {
             setAIChatSendButtonContent(DesignSystemImages.Glyphs.Size24.voice)
             aiChatSendButton.backgroundColor = accentColor
             aiChatSendButton.tintColor = UIColor(designSystemColor: .accentContentPrimary)

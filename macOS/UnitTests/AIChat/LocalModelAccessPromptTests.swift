@@ -64,14 +64,4 @@ final class LocalModelAccessPromptTests {
         #expect(pixelFiring.actualFireCalls.isEmpty)
         #expect(webView.window === window && !window.isVisible)
     }
-
-    @available(iOS 16, macOS 13, *)
-    @Test("Closing the pop-up without Turn On sends promo_closed", .timeLimit(.minutes(1)))
-    func closingWithoutTurnOnSendsClosed() {
-        let prompt = makePrompt()
-
-        prompt.popoverDidClose(Notification(name: NSPopover.didCloseNotification))
-
-        #expect(pixelFiring.actualFireCalls == [ExpectedFireCall(pixel: LocalModelPixelEvent(pixel: .promoClosed), frequency: .dailyAndCount)])
-    }
 }

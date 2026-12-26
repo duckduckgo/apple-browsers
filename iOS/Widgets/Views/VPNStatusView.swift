@@ -20,7 +20,7 @@
 
 import Foundation
 import AppIntents
-import Core
+import AppEnvironment
 import DesignResourcesKit
 import SwiftUI
 import WidgetKit

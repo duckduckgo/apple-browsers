@@ -17,7 +17,7 @@
 //  limitations under the License.
 //
 
-import Core
+import AppTelemetry
 import SwiftUI
 import DesignResourcesKit
 import DesignResourcesKitIcons
@@ -73,6 +73,7 @@ struct SettingsDataClearingView: View {
                                  accessory: .rightDetail(viewModel.autoClearAccessibilityLabel),
                                   disclosureIndicator: true,
                                   isButton: true)
+                    .accessibilityIdentifier("Settings.DataClearing.Button.AutomaticallyDelete")
             }
                 
             Section {

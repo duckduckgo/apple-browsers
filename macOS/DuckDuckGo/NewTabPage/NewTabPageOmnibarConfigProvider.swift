@@ -78,7 +78,6 @@ final class NewTabPageAIChatShortcutSettingProvider: NewTabPageAIChatShortcutSet
 
 final class NewTabPageOmnibarConfigProvider: NewTabPageOmnibarConfigProviding {
     private enum Key: String {
-        case newTabPageOmnibarMode
         case newTabPageSuggestedPromptsPromptCount
         case newTabPageSuggestedPromptsHidden
     }
@@ -94,6 +93,7 @@ final class NewTabPageOmnibarConfigProvider: NewTabPageOmnibarConfigProviding {
     }
 
     private let keyValueStore: ThrowingKeyValueStoring
+    private let modeStore: NewTabPageOmnibarModeStore
     private let aiChatShortcutSettingProvider: NewTabPageAIChatShortcutSettingProviding
     private let featureFlagger: FeatureFlagger
     private let remoteSettings: AIChatRemoteSettings
@@ -158,6 +158,7 @@ final class NewTabPageOmnibarConfigProvider: NewTabPageOmnibarConfigProviding {
          promptSuggestionsProvider: AIChatPromptSuggestionsProvider? = nil,
          firePixel: @escaping (PixelKit.Event) -> Void = { PixelKit.fire($0, frequency: .dailyAndStandard) }) {
         self.keyValueStore = keyValueStore
+        self.modeStore = NewTabPageOmnibarModeStore(keyValueStore: keyValueStore)
         self.promptSuggestionsProvider = promptSuggestionsProvider ?? AIChatPromptSuggestionsProvider(
             keyValueStore: keyValueStore,
             featureFlagger: featureFlagger,
@@ -249,31 +250,13 @@ final class NewTabPageOmnibarConfigProvider: NewTabPageOmnibarConfigProviding {
             guard isAIChatShortcutEnabled && isAIChatSettingVisible else {
                 return .search
             }
-            return Self.storedMode(in: keyValueStore)
+            return modeStore.mode
         }
         set {
             firePixel(NewTabPagePixel.omnibarModeChanged(mode: newValue == .search ? .search : .duckAI))
-            do {
-                try keyValueStore.set(newValue.rawValue, forKey: Key.newTabPageOmnibarMode.rawValue)
-            } catch {
-                Logger.newTabPageOmnibar.error("Failed to set omnibar mode in keyValueStore: \(error.localizedDescription)")
-            }
+            modeStore.mode = newValue
             modeSubject.send(newValue)
         }
-    }
-
-    /// The mode last picked on the New Tab Page, whether or not Duck.ai is currently offered there.
-    /// Static so it can be read without building a provider.
-    static func storedMode(in keyValueStore: ThrowingKeyValueStoring) -> NewTabPageDataModel.OmnibarMode {
-        do {
-            if let rawValue = try keyValueStore.object(forKey: Key.newTabPageOmnibarMode.rawValue) as? String,
-               let mode = NewTabPageDataModel.OmnibarMode(rawValue: rawValue) {
-                return mode
-            }
-        } catch {
-            Logger.newTabPageOmnibar.error("Failed to retrieve omnibar mode from keyValueStore: \(error.localizedDescription)")
-        }
-        return .search
     }
 
     var isAIChatShortcutEnabled: Bool {
@@ -380,7 +363,7 @@ final class NewTabPageOmnibarConfigProvider: NewTabPageOmnibarConfigProviding {
     var isReasoningEffortEnabled: Bool {
         // Reasoning effort depends on the model picker being available — if tools aren't
         // enabled, there's no model picker and reasoning has nothing to attach to.
-        isAIChatToolsEnabled && featureFlagger.isFeatureOn(.aiChatOmnibarReasoningEffort)
+        isAIChatToolsEnabled
     }
 
     var selectedReasoningEffort: String? {
@@ -468,8 +451,7 @@ final class NewTabPageOmnibarConfigProvider: NewTabPageOmnibarConfigProviding {
     }
 
     var isCustomizeResponsesEnabled: Bool {
-        // Gated by the dedicated Customize Responses flag, matching the native omnibar entry point.
-        featureFlagger.isFeatureOn(.aiChatCustomizeResponses)
+        true
     }
 
     @MainActor
@@ -501,11 +483,13 @@ final class NewTabPageOmnibarConfigProvider: NewTabPageOmnibarConfigProviding {
         let store = DuckAiUsageLimitsStore(storageHandler: duckAiStorageHandlerProvider(burnerMode),
                                            featureFlagger: featureFlagger)
         usageLimitsCancellables.removeAll()
+        let selectedModelIdProvider: () -> String? = { [weak self] in self?.selectedModelId }
         usageWarningViewModel = store.makeWarningViewModel(
             modelSuggester: DuckAiModelSuggester(
                 modelsProvider: availableModelsProvider,
-                currentModelIdProvider: { [weak self] in self?.selectedModelId }
+                currentModelIdProvider: selectedModelIdProvider
             ),
+            selectedModelId: selectedModelIdProvider,
             isTrialEligible: isTrialEligibleProvider,
             allowsSubscriptionUpsell: allowsSubscriptionUpsellProvider,
             isFireMode: { burnerMode.isBurner }
@@ -695,22 +679,8 @@ final class NewTabPageOmnibarConfigProvider: NewTabPageOmnibarConfigProviding {
         customizeResponsesChangedSubject.send(())
     }
 
-    /// The kill switch needs its own leg: every other config publisher dedupes on its own flag,
-    /// so a flip of this one alone would never reach an open NTP.
     var attachmentPrivacyDisclaimerPublisher: AnyPublisher<Void, Never> {
-        Publishers.Merge(
-            attachmentPrivacyChangedSubject,
-            featureFlagger.updatesPublisher
-                .compactMap { [weak self] in self?.isAttachmentPrivacyDisclosureEnabled }
-                .prepend(isAttachmentPrivacyDisclosureEnabled)
-                .removeDuplicates()
-                .dropFirst()
-                .map { _ in () }
-        ).eraseToAnyPublisher()
-    }
-
-    private var isAttachmentPrivacyDisclosureEnabled: Bool {
-        featureFlagger.isFeatureOn(.aiChatAttachmentPrivacyDisclosure)
+        attachmentPrivacyChangedSubject.eraseToAnyPublisher()
     }
 
     @MainActor
@@ -775,8 +745,7 @@ final class NewTabPageOmnibarConfigProvider: NewTabPageOmnibarConfigProviding {
         guard let attachmentPrivacyDisclosureStore else { return nil }
 
         return AttachmentPrivacyDisclosure(store: attachmentPrivacyDisclosureStore,
-                                           webKeySource: duckAiStorageHandlerProvider(.regular),
-                                           featureFlagger: featureFlagger)
+                                           webKeySource: duckAiStorageHandlerProvider(.regular))
     }
 
     var isAttachTabsEnabled: Bool {
@@ -798,6 +767,10 @@ final class NewTabPageOmnibarConfigProvider: NewTabPageOmnibarConfigProviding {
         featureFlagger.isFeatureOn(.aiChatNtpPastedText)
     }
 
+    var isPdfInspectionEnabled: Bool {
+        featureFlagger.isFeatureOn(.aiChatPageContextErrors)
+    }
+
     var pastedTextLimits: NewTabPageDataModel.OmnibarPastedTextLimits? {
         guard isPastedTextEnabled else { return nil }
         let limits = AIChatPromptLimits(privacyConfig: privacyConfigurationManager.privacyConfig, subfeature: AIChatSubfeature.ntpPastedText)
@@ -813,21 +786,6 @@ final class NewTabPageOmnibarConfigProvider: NewTabPageOmnibarConfigProviding {
             .removeDuplicates { $0 == $1 }
             .dropFirst()
             .map { _ in () }
-            .eraseToAnyPublisher()
-    }
-
-    var isVoiceChatAccessEnabled: Bool {
-        featureFlagger.isFeatureOn(.aiChatOmnibarVoiceChatAccess)
-    }
-
-    /// Re-emits the current `isVoiceChatAccessEnabled` value whenever the feature-flagger reports
-    /// any change. The client uses this to push `omnibar_onConfigUpdate` so an open NTP swaps in
-    /// or out of voice-chat mode without a reload.
-    var isVoiceChatAccessEnabledPublisher: AnyPublisher<Bool, Never> {
-        featureFlagger.updatesPublisher
-            .compactMap { [weak self] in self?.isVoiceChatAccessEnabled }
-            .prepend(isVoiceChatAccessEnabled)
-            .removeDuplicates()
             .eraseToAnyPublisher()
     }
 
@@ -974,7 +932,6 @@ final class NewTabPageOmnibarConfigProvider: NewTabPageOmnibarConfigProviding {
 
     var showViewAllAiChats: Bool {
         featureFlagger.isFeatureOn(.aiChatNtpRecentChats)
-            && featureFlagger.isFeatureOn(.aiChatNtpViewAllChats)
             && searchPreferences.showAutocompleteSuggestions
             && hasExcessChats
     }
@@ -997,7 +954,6 @@ final class NewTabPageOmnibarConfigProvider: NewTabPageOmnibarConfigProviding {
         .map { [weak self] hasExcess, showAutocomplete in
             guard let self else { return false }
             return self.featureFlagger.isFeatureOn(.aiChatNtpRecentChats)
-                && self.featureFlagger.isFeatureOn(.aiChatNtpViewAllChats)
                 && showAutocomplete
                 && hasExcess
         }

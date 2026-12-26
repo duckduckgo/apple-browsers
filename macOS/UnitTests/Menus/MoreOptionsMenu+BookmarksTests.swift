@@ -25,7 +25,9 @@ final class MoreOptionsMenu_BookmarksTests: XCTestCase {
     @MainActor
     func testWhenBookmarkSubmenuIsInitThenBookmarkAllTabsKeyIsCmdShiftD() throws {
         // GIVEN
-        let sut = BookmarksSubMenu(targetting: self, tabCollectionViewModel: .init(isPopup: false), bookmarkManager: MockBookmarkManager(), moreOptionsMenuIconsProvider: MockMoreOpationsMenuIconProvider(), featureFlagger: MockFeatureFlagger())
+        let tabCollectionViewModel = TabCollectionViewModel(isPopup: false)
+        let sut = BookmarksSubMenu(targetting: self, tabCollectionViewModel: tabCollectionViewModel, bookmarkManager: MockBookmarkManager(), moreOptionsMenuIconsProvider: MockMoreOpationsMenuIconProvider())
+        sut.menuNeedsUpdate(sut)
 
         // WHEN
         let result = try XCTUnwrap(sut.item(withTitle: UserText.bookmarkAllTabs))
@@ -40,7 +42,9 @@ final class MoreOptionsMenu_BookmarksTests: XCTestCase {
         // GIVEN
         let tab1 = Tab(content: .url(.duckDuckGo, credential: nil, source: .ui))
         let tab2 = Tab(content: .url(.duckDuckGoEmail, credential: nil, source: .ui))
-        let sut = BookmarksSubMenu(targetting: self, tabCollectionViewModel: .init(tabCollection: .init(tabs: [tab1, tab2])), bookmarkManager: MockBookmarkManager(), moreOptionsMenuIconsProvider: MockMoreOpationsMenuIconProvider(), featureFlagger: MockFeatureFlagger())
+        let tabCollectionViewModel = TabCollectionViewModel(tabCollection: .init(tabs: [tab1, tab2]))
+        let sut = BookmarksSubMenu(targetting: self, tabCollectionViewModel: tabCollectionViewModel, bookmarkManager: MockBookmarkManager(), moreOptionsMenuIconsProvider: MockMoreOpationsMenuIconProvider())
+        sut.menuNeedsUpdate(sut)
 
         // WHEN
         let result = try XCTUnwrap(sut.item(withTitle: UserText.bookmarkAllTabs))
@@ -52,7 +56,9 @@ final class MoreOptionsMenu_BookmarksTests: XCTestCase {
     @MainActor
     func testWhenTabCollectionCannotBookmarkAllTabsThenBookmarkAllTabsMenuItemIsDisabled() throws {
         // GIVEN
-        let sut = BookmarksSubMenu(targetting: self, tabCollectionViewModel: .init(tabCollection: .init()), bookmarkManager: MockBookmarkManager(), moreOptionsMenuIconsProvider: MockMoreOpationsMenuIconProvider(), featureFlagger: MockFeatureFlagger())
+        let tabCollectionViewModel = TabCollectionViewModel(tabCollection: .init())
+        let sut = BookmarksSubMenu(targetting: self, tabCollectionViewModel: tabCollectionViewModel, bookmarkManager: MockBookmarkManager(), moreOptionsMenuIconsProvider: MockMoreOpationsMenuIconProvider())
+        sut.menuNeedsUpdate(sut)
 
         // WHEN
         let result = try XCTUnwrap(sut.item(withTitle: UserText.bookmarkAllTabs))
@@ -70,7 +76,6 @@ final class MockMoreOpationsMenuIconProvider: MoreOptionsMenuIconsProviding {
     var newTabIcon: NSImage = NSImage(resource: .logo)
     var newWindowIcon: NSImage = NSImage(resource: .logo)
     var newFireWindowIcon: NSImage = NSImage(resource: .logo)
-    var newAIChatIcon: NSImage = NSImage(resource: .logo)
     var zoomIcon: NSImage = NSImage(resource: .logo)
     var zoomInIcon: NSImage = NSImage(resource: .logo)
     var zoomOutIcon: NSImage = NSImage(resource: .logo)
@@ -80,6 +85,7 @@ final class MockMoreOpationsMenuIconProvider: MoreOptionsMenuIconsProviding {
     var downloadsIcon: NSImage = NSImage(resource: .logo)
     var historyIcon: NSImage = NSImage(resource: .logo)
     var passwordsIcon: NSImage = NSImage(resource: .logo)
+    var passwordManagerExtensionsIcon: NSImage = NSImage(resource: .logo)
     var deleteBrowsingDataIcon: NSImage = NSImage(resource: .logo)
     var syncIcon: NSImage = NSImage(resource: .logo)
     var emailProtectionIcon: NSImage = NSImage(resource: .logo)

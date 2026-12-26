@@ -18,7 +18,7 @@
 //
 
 import XCTest
-@testable import Core
+@testable import AppStatistics
 @testable import BrowserServicesKit
 
 class ImproveOnboardingExperiment1Tests: XCTestCase {

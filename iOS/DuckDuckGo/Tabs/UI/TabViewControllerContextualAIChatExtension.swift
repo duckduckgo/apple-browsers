@@ -18,7 +18,6 @@
 //
 
 import AIChat
-import Core
 import UIKit
 
 // MARK: - Contextual AI Chat
@@ -65,6 +64,17 @@ extension TabViewController {
             ),
             restoreURL: restoreURLForContextualSheet(),
             from: presentingViewController
+        )
+    }
+
+    @MainActor
+    func presentContextualAIChat(withLongPressImage load: @escaping @MainActor (AIChatAttachmentFileLimits?) async -> UIImage?,
+                                 from presentingViewController: UIViewController,
+                                 canPresent: @MainActor () -> Bool) async -> Bool {
+        // A persisted conversation has no live model until its sheet has been restored.
+        guard aiChatContextualSheetCoordinator.hasActiveSheet || tabModel.contextualChatURL == nil else { return false }
+        return await aiChatContextualSheetCoordinator.presentSheetWithLongPressImage(
+            from: presentingViewController, canPresent: canPresent, load: load
         )
     }
 

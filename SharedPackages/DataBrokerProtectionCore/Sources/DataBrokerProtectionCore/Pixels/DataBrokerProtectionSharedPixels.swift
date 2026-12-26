@@ -138,7 +138,7 @@ public enum DataBrokerProtectionSharedPixels {
 
     // Process Pixels
     case optOutSubmitSuccess(dataBroker: String, attemptId: UUID, duration: Double, awakeDuration: Double, tries: Int, parent: String, emailPattern: String?, vpnConnectionState: String, vpnBypassStatus: String, emailSent: Bool = false)
-    case optOutSuccess(dataBroker: String, attemptId: UUID, duration: Double, parent: String, brokerType: DataBrokerHierarchy, vpnConnectionState: String, vpnBypassStatus: String, emailSent: Bool = false)
+    case optOutSuccess(dataBroker: String, attemptId: UUID, duration: Double, parent: String, brokerType: DataBrokerHierarchy, vpnConnectionState: String, vpnBypassStatus: String, emailSent: Bool = false, userAssisted: Bool = false)
     case optOutFailure(dataBroker: String, dataBrokerVersion: String, attemptId: UUID, duration: Double, awakeDuration: Double, parent: String, errorCategory: String, errorDetails: String, stage: String, tries: Int, emailPattern: String?, actionId: String, actionType: String, vpnConnectionState: String, vpnBypassStatus: String)
 
     // Scan/Search pixels
@@ -450,7 +450,7 @@ extension DataBrokerProtectionSharedPixels: PixelKit.Event {
                 params[Consts.emailSent] = "true"
             }
             return params
-        case .optOutSuccess(let dataBroker, let attemptId, let duration, let parent, let type, let vpnConnectionState, let vpnBypassStatus, let emailSent):
+        case .optOutSuccess(let dataBroker, let attemptId, let duration, let parent, let type, let vpnConnectionState, let vpnBypassStatus, let emailSent, let userAssisted):
             var params = [Consts.dataBrokerParamKey: dataBroker,
                           Consts.attemptIdParamKey: attemptId.uuidString,
                           Consts.durationParamKey: String(duration),
@@ -460,6 +460,9 @@ extension DataBrokerProtectionSharedPixels: PixelKit.Event {
                           Consts.vpnBypassStatusParamKey: vpnBypassStatus]
             if emailSent {
                 params[Consts.emailSent] = "true"
+            }
+            if userAssisted {
+                params[Consts.userAssistedKey] = "true"
             }
             return params
         case .optOutFailure(let dataBroker, let dataBrokerVersion, let attemptId, let duration, let awakeDuration, let parent, let errorCategory, let errorDetails, let stage, let tries, let pattern, let actionId, let actionType, let vpnConnectionState, let vpnBypassStatus):

@@ -387,10 +387,6 @@ extension SubscriptionDebugViewController {
     // MARK: - On-device progress utilities
 
     private func resetOnboardingProgress() {
-        guard let keyValueStore else {
-            showAlert(title: "Failed to reset onboarding progress")
-            return
-        }
         var store = SubscriptionOnboardingProgressPersistor(keyValueStore: keyValueStore)
         store.reset()
         showAlert(title: "Onboarding progress reset")
@@ -399,20 +395,12 @@ extension SubscriptionDebugViewController {
     /// Backdates the card's first display so its 14-day window has already closed. The session latch is
     /// process-scoped, so a relaunch is still needed to test the "hidden after completion" rule.
     private func expireSetupCardWindow() {
-        guard let keyValueStore else {
-            showAlert(title: "Failed to age setup card")
-            return
-        }
         var store = SubscriptionOnboardingProgressPersistor(keyValueStore: keyValueStore)
         store.cardFirstShownDate = Date().addingTimeInterval(-TimeInterval.days(15))
         showAlert(title: "Setup card aged past 14 days")
     }
 
     private func simulatePostCheckoutFlowStarted() {
-        guard let keyValueStore else {
-            showAlert(title: "Failed to simulate flow start")
-            return
-        }
         var store = SubscriptionOnboardingProgressPersistor(keyValueStore: keyValueStore)
         store.postCheckoutFlowStartedAt = Date()
         showAlert(title: "Post-checkout flow start simulated")

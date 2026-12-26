@@ -17,13 +17,15 @@
 //  limitations under the License.
 //
 
+import AppExtensionTelemetry
 import SwiftUI
 import DesignResourcesKit
 import DesignResourcesKitIcons
 import DuckUI
 import MetricBuilder
 import RemoteMessaging
-import Core
+import AppStatistics
+import AppTelemetry
 import PixelKit
 
 struct HomeMessageView: View {

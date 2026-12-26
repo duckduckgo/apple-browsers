@@ -17,7 +17,8 @@
 //  limitations under the License.
 //
 
-import Core
+import AppTelemetry
+import BrowserUtilities
 import Common
 import FoundationExtensions
 import WebKit
@@ -28,6 +29,7 @@ import WideEvent
 import PrivacyConfig
 
 import WKAbstractions
+import OfflineGames
 
 /// Result structure containing per-action results from website data clearing.
 /// Returned to FireExecutor for wide event instrumentation.
@@ -150,6 +152,7 @@ public class WebCacheManager: WebsiteDataManaging {
     let dataStoreIDManager: DataStoreIDManaging
     let dataStoreCleaner: WebsiteDataStoreCleaning
     let observationsCleaner: ObservationsDataCleaning
+    let offlineGamesSavedData: OfflineGamesSavedData
     private let featureFlagger: FeatureFlagger
     private let memoryCacheCleaner: MemoryCacheCleaning
     private let fireModeMemoryCacheCleaner: MemoryCacheCleaning
@@ -159,6 +162,7 @@ public class WebCacheManager: WebsiteDataManaging {
          dataStoreIDManager: DataStoreIDManaging,
          dataStoreCleaner: WebsiteDataStoreCleaning = DefaultWebsiteDataStoreCleaner(),
          observationsCleaner: ObservationsDataCleaning = DefaultObservationsDataCleaner(),
+         offlineGamesSavedData: OfflineGamesSavedData = OfflineGamesSavedData(),
          featureFlagger: FeatureFlagger,
          memoryCacheCleaner: MemoryCacheCleaning,
          fireModeMemoryCacheCleaner: MemoryCacheCleaning) {
@@ -167,6 +171,7 @@ public class WebCacheManager: WebsiteDataManaging {
         self.dataStoreIDManager = dataStoreIDManager
         self.dataStoreCleaner = dataStoreCleaner
         self.observationsCleaner = observationsCleaner
+        self.offlineGamesSavedData = offlineGamesSavedData
         self.featureFlagger = featureFlagger
         self.memoryCacheCleaner = memoryCacheCleaner
         self.fireModeMemoryCacheCleaner = fireModeMemoryCacheCleaner
@@ -385,6 +390,10 @@ extension WebCacheManager {
         }
 
         await dataStore.removeData(ofTypes: fireproofableTypesExceptCookies, for: removableRecords)
+        // Even with the flag off, so turning the games off remotely never keeps what they saved.
+        if case .all = scope {
+            offlineGamesSavedData.erase()
+        }
         return .success(())
     }
 

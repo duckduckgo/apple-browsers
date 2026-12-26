@@ -29,6 +29,11 @@ struct RedesignedFocusedSearchModulesView: View {
     var showsEscapeHatch = true
     var syncPromo: AnyView?
     var isAddressBarAtBottom = false
+    /// The input card sits at the bottom, where the Duck.ai welcome stacks the hatch above it instead.
+    var placesEscapeHatchAboveInput = false
+    /// Hidden while the card moves, until the hatch rides in with it.
+    var isEscapeHatchHeld = false
+    var cardRide = FocusedCardRide()
     var contentTopInset: CGFloat = 0
     var usesScrollableEscapeHatch = true
     var onEscapeHatchGeometryChange: ((EmbeddedEscapeHatchGeometry?) -> Void)?
@@ -37,16 +42,18 @@ struct RedesignedFocusedSearchModulesView: View {
         GeometryReader { geometry in
             ScrollView {
                 VStack(spacing: 0) {
-                    if let escapeHatch {
+                    if let escapeHatch, !placesEscapeHatchAboveInput {
                         RedesignedEscapeHatchView(model: escapeHatch)
                             .modifier(EmbeddedEscapeHatchGeometryReader())
                             .frame(maxWidth: .infinity)
                             .padding(.top, RedesignedNewTabPageModulesView.Metrics.moduleGap)
                             .padding(.horizontal, 16)
-                            .opacity(showsEscapeHatch ? 1 : 0)
+                            .opacity(showsEscapeHatch && !isEscapeHatchHeld ? 1 : 0)
                             .allowsHitTesting(showsEscapeHatch)
                             .accessibilityHidden(!showsEscapeHatch)
                             .modifier(RedesignedEscapeHatchVisibility(model: escapeHatch))
+                            .modifier(RidesWithFocusedCard(ride: cardRide))
+                            .transition(.identity)
                     }
                     if let embeddedModules {
                         RedesignedNewTabPageModulesView(favoritesModel: embeddedModules.favoritesModel)
@@ -78,6 +85,7 @@ struct RedesignedFocusedSearchModulesView: View {
                 .animation(nil, value: embeddedModules?.isVisible)
                 .animation(nil, value: showsEscapeHatch)
                 .animation(nil, value: recentChats != nil)
+                .animation(nil, value: placesEscapeHatchAboveInput)
                 .modifier(FocusedContentGeometryGroup(isEnabled: usesScrollableEscapeHatch))
                 .modifier(FocusedContentTopInset(topInset: contentTopInset,
                                                  fixedTopInset: fixedContentTopInset,

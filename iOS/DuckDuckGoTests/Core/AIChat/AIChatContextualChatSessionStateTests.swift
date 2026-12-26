@@ -1987,6 +1987,74 @@ final class AIChatContextualChatSessionStateTests: XCTestCase {
         wait(for: [loaded], timeout: 1.0)
     }
 
+    func testStandaloneImageReplacesPageSuggestionsUntilRemoved() {
+        let pageSuggestions = makeSuggestedPrompts(ids: ["summarize-page"])
+        mockFeatureFlagger.enabledFeatureFlags = [.aiChatTabSwitcherMenus]
+        sessionState = AIChatContextualChatSessionState(
+            aiChatSettings: mockSettings,
+            pixelHandler: mockPixelHandler,
+            featureFlagger: mockFeatureFlagger,
+            suggestedPromptsProvider: MockContextualSuggestedPromptsProvider(suggestions: pageSuggestions)
+        )
+        let loaded = expectation(description: "page suggestions loaded")
+        sessionState.$viewState
+            .first { $0.suggestions == pageSuggestions }
+            .sink { _ in loaded.fulfill() }
+            .store(in: &cancellables)
+        sessionState.beginLoadingSuggestions()
+        sessionState.updateContext(makeTestContext())
+        wait(for: [loaded], timeout: 1.0)
+
+        var imageID: UUID? = UUID()
+        sessionState.inputAttachmentCount = { imageID == nil ? 0 : 1 }
+        sessionState.inputSingleImageAttachmentID = { imageID }
+        sessionState.refreshForAttachmentChange()
+
+        XCTAssertEqual(sessionState.viewState.suggestions.map(\.id), ["describe-image", "explain-simply"])
+
+        var canEditImage = true
+        sessionState.inputCanEditAttachedImage = { canEditImage }
+        sessionState.refreshForModelChange()
+
+        XCTAssertEqual(sessionState.viewState.suggestions.map(\.id), ["describe-image", "explain-simply", "edit-image"])
+        XCTAssertEqual(sessionState.viewState.suggestions.map(\.imageAttachmentID), [imageID, imageID, imageID])
+        if let imageID {
+            XCTAssertEqual(sessionState.viewState.suggestions.last?.action, .editImage(attachmentID: imageID))
+        } else {
+            XCTFail("Expected an attached image")
+        }
+        XCTAssertTrue(sessionState.viewState.quickActions.isEmpty)
+        XCTAssertEqual(sessionState.viewState.suggestionsScope, .image)
+
+        canEditImage = false
+        sessionState.refreshForModelChange()
+        XCTAssertEqual(sessionState.viewState.suggestions.map(\.id), ["describe-image", "explain-simply"])
+
+        mockFeatureFlagger.enabledFeatureFlags = []
+        sessionState.refreshForAttachmentChange()
+        XCTAssertEqual(sessionState.viewState.suggestions, pageSuggestions)
+
+        mockFeatureFlagger.enabledFeatureFlags = [.aiChatTabSwitcherMenus]
+        sessionState.attachContextFromSuggestionTap(makeTestContext())
+        XCTAssertTrue(sessionState.viewState.suggestions.isEmpty)
+
+        XCTAssertTrue(sessionState.handleChipRemoval())
+        XCTAssertEqual(sessionState.viewState.suggestionsScope, .image)
+
+        imageID = nil
+        sessionState.refreshForAttachmentChange()
+        XCTAssertEqual(sessionState.viewState.suggestions, pageSuggestions)
+    }
+
+    func testStandaloneImageUsesPageSuggestionsWhenFeatureIsDisabled() {
+        sessionState.inputAttachmentCount = { 1 }
+        sessionState.inputSingleImageAttachmentID = { UUID() }
+        sessionState.refreshForAttachmentChange()
+
+        XCTAssertEqual(sessionState.viewState.suggestionsScope, .page)
+        XCTAssertFalse(sessionState.viewState.suggestions.contains { $0.id == "describe-image" })
+    }
+
     func testSuggestionsFallBackToDefaultsOnNilContext() {
         // Given
         let defaults = [ContextualSuggestedPrompt(id: "summarize-page", label: "Summarize this page", prompt: "Summarize this page.", icon: "summary")]
@@ -2822,11 +2890,11 @@ private final class MockContextualModePixelHandler: AIChatContextualModePixelFir
     func fireViewAllChatsTapped() {}
     func fireFireButtonTapped() { fireButtonTappedFired = true }
     func fireFireButtonConfirmed() { fireButtonConfirmedFired = true }
-    func fireAddressBarMenuShown(source: DuckAIMenuSource) {}
-    func fireAddressBarMenuNewChatSelected(source: DuckAIMenuSource) {}
-    func fireAddressBarMenuAskAboutPageSelected(source: DuckAIMenuSource) {}
-    func fireAddressBarMenuAskAboutSearchSelected(source: DuckAIMenuSource) {}
-    func fireAddressBarMenuRecentChatsSelected(source: DuckAIMenuSource) {}
+    func fireAddressBarMenuShown(context: DuckAIMenuContext) {}
+    func fireAddressBarMenuNewChatSelected(context: DuckAIMenuContext) {}
+    func fireAddressBarMenuAskAboutPageSelected(context: DuckAIMenuContext) {}
+    func fireAddressBarMenuAskAboutSearchSelected(context: DuckAIMenuContext) {}
+    func fireAddressBarMenuRecentChatsSelected(context: DuckAIMenuContext) {}
     func fireFloatingInputDismissedWithoutSubmission(hadUnsubmittedSelections: Bool) {}
     func fireFloatingInputPromotedToSheet() {}
     func firePageContextAutoAttached() { pageContextAutoAttachedFired = true }

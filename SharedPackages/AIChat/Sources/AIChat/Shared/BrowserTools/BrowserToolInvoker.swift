@@ -51,9 +51,31 @@ public final class BrowserToolInvoker {
         if request.capability == .requestAccess {
             return (await requestAccess(request, context: context, permissionPrompter: permissionPrompter), nil)
         }
+        if let tool = catalog.tool(for: request.capability), !tool.isBrowserAction {
+            return (await invokeIndependentTool(tool, request, context: context), nil)
+        }
         var trace = BrowserToolCallTrace()
         let response = await invokeTool(request, context: context, permissionPrompter: permissionPrompter, trace: &trace)
         return (response, context.isBurner ? nil : trace)
+    }
+
+    /// A tool that isn't a browser action runs without a prompt or an in-use indicator.
+    private func invokeIndependentTool(_ tool: any BrowserTool, _ request: ExecuteClientToolRequest,
+                                       context: BrowserToolCallContext) async -> ExecuteClientToolResponse {
+        guard !context.isBurner else { return .failure(callId: request.callId, error: .unavailable) }
+        guard Self.isAcceptedInput(request.input, for: tool), tool.acceptsArguments(request.input) else {
+            return .failure(callId: request.callId, error: .invalidArguments)
+        }
+        let result = await tool.execute(arguments: request.input, context: context)
+        guard !Task.isCancelled else { return .failure(callId: request.callId, error: .cancelled) }
+        // Its flag may have turned off while it ran.
+        guard catalog.tool(for: request.capability) != nil else { return .failure(callId: request.callId, error: .unavailable) }
+        switch result {
+        case .success(let value):
+            return .success(callId: request.callId, value: value)
+        case .failure(let error):
+            return .failure(callId: request.callId, error: Self.clientToolError(error))
+        }
     }
 
     private func invokeTool(_ request: ExecuteClientToolRequest,
@@ -62,6 +84,7 @@ public final class BrowserToolInvoker {
                             trace: inout BrowserToolCallTrace) async -> ExecuteClientToolResponse {
         guard !context.isBurner,
               let tool = catalog.tool(for: request.capability) else {
+            trace.unavailableReason = .featureOff
             return .failure(callId: request.callId, error: .unavailable)
         }
         // Malformed inputs are rejected before asking. Each tool still validates its values after permission.
@@ -71,7 +94,9 @@ public final class BrowserToolInvoker {
         let bookmarkInvocation: BookmarkTabBrowserTool.PreparedInvocation?
         switch prepareBookmarkInvocation(for: tool, arguments: request.input, context: context, trace: &trace) {
         case .success(let prepared): bookmarkInvocation = prepared
-        case .failure(let error): return .failure(callId: request.callId, error: Self.clientToolError(error))
+        case .failure(let error):
+            trace.unavailableReason = error.unavailableReason
+            return .failure(callId: request.callId, error: Self.clientToolError(error))
         }
         let target = bookmarkInvocation?.target ?? tool.permissionTarget(arguments: request.input, context: context)
         guard !tool.requiresPermissionTarget || target != nil else {
@@ -93,12 +118,13 @@ public final class BrowserToolInvoker {
         }
         let currentTool = context.isBurner ? nil : catalog.tool(for: request.capability)
         if case .refused(let error, _, _) = authorization {
+            trace.unavailableReason = currentTool == nil ? .featureOff : nil
             return .failure(callId: request.callId, error: currentTool == nil ? .unavailable : error)
         }
         let executionStart = ProcessInfo.processInfo.systemUptime
         guard case .granted(_, let performExecution) = authorization,
               let executionResult = await performExecution({
-                  guard let currentTool else { return .failure(.unavailable) }
+                  guard let currentTool else { return .failure(.unavailableBecause(.featureOff)) }
                   guard !Task.isCancelled else { return .failure(.cancelled) }
                   let result: BrowserToolResult
                   if let bookmarkInvocation {
@@ -123,6 +149,7 @@ public final class BrowserToolInvoker {
             trace.resultCount = tool.resultCount(of: value)
             return .success(callId: request.callId, value: value)
         case .failure(let error):
+            trace.unavailableReason = error.unavailableReason
             return .failure(callId: request.callId, error: Self.clientToolError(error))
         }
     }
@@ -136,7 +163,7 @@ public final class BrowserToolInvoker {
         case .success(let prepared):
             return .success(prepared)
         case .failure(let error):
-            if error == .notFound || error == .unavailable, clientToolPermissions.state(for: tool, chatID: nil) == .deny {
+            if error == .notFound || error.unavailableReason != nil, clientToolPermissions.state(for: tool, chatID: nil) == .deny {
                 trace.permissionPath = .never
                 return .failure(.denied)
             }
@@ -248,7 +275,7 @@ public final class BrowserToolInvoker {
     private static func clientToolError(_ error: BrowserToolFailure) -> ClientToolError {
         switch error {
         case .invalidArguments: .invalidArguments
-        case .unavailable: .unavailable
+        case .unavailable, .unavailableBecause: .unavailable
         case .notFound: .notFound
         case .denied: .denied
         case .cancelled: .cancelled

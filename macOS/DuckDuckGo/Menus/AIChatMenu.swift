@@ -31,6 +31,13 @@ final class AIChatMenu: NSMenu {
     enum Origin {
         case mainMenu
         case moreOptionsMenu
+
+        var importEntryPoint: AIChatImportEntryPoint {
+            switch self {
+            case .mainMenu: .mainMenu
+            case .moreOptionsMenu: .moreOptionsMenu
+            }
+        }
     }
 
     // MARK: - Actions
@@ -105,6 +112,15 @@ final class AIChatMenu: NSMenu {
         return item
     }()
 
+    private let importChatsSeparator = NSMenuItem.separator()
+
+    private lazy var importChatsItem: NSMenuItem = {
+        let item = NSMenuItem(title: UserText.aiChatMenuImportChats, action: #selector(importChatsTapped), keyEquivalent: "")
+        item.target = self
+        item.withImage(DesignSystemImages.Glyphs.Size12.import, visibleOnMacOS27: origin == .moreOptionsMenu)
+        return item
+    }()
+
     private lazy var deleteAllChatsItem: NSMenuItem = {
         let item = NSMenuItem(title: UserText.aiChatMenuDeleteAllChats, action: #selector(deleteAllChatsTapped), keyEquivalent: "")
         item.target = self
@@ -130,6 +146,7 @@ final class AIChatMenu: NSMenu {
 
     private let suggestionsReader: AIChatSuggestionsReading
     private let actions: Actions
+    private let chatImport: AIChatImportOpening
     /// When set, limits the number of chat items shown in the menu.
     private let maxChatItems: Int?
     private let origin: Origin
@@ -147,6 +164,7 @@ final class AIChatMenu: NSMenu {
 
     init(suggestionsReader: AIChatSuggestionsReading,
          actions: Actions,
+         chatImport: AIChatImportOpening,
          maxChatItems: Int? = nil,
          origin: Origin = .mainMenu,
          shouldShowAskAboutPage: @escaping () -> Bool = { false },
@@ -154,6 +172,7 @@ final class AIChatMenu: NSMenu {
          isChatPresented: @escaping () -> Bool = { false }) {
         self.suggestionsReader = suggestionsReader
         self.actions = actions
+        self.chatImport = chatImport
         self.maxChatItems = maxChatItems
         self.origin = origin
         self.shouldShowAskAboutPage = shouldShowAskAboutPage
@@ -182,7 +201,10 @@ final class AIChatMenu: NSMenu {
         }
         addItem(.separator())
         addItem(recentChatsLabel)
-        // Dynamic chat items are inserted after recentChatsLabel by insertChatItems(_:)
+        // Dynamic chat items are inserted after recentChatsLabel by insertChatItems(_:), so Import Chats stays last in the section.
+        addItem(importChatsSeparator)
+        addItem(importChatsItem)
+        refreshImportChatsItem()
         addItem(.separator())
         addItem(deleteAllChatsItem)
         addItem(.separator())
@@ -196,6 +218,7 @@ final class AIChatMenu: NSMenu {
         if origin == .mainMenu {
             refreshAskAboutPageItem()
         }
+        refreshImportChatsItem()
         fetchTask?.cancel()
         fetchTask = Task { @MainActor [weak self] in
             guard let self else { return }
@@ -296,6 +319,16 @@ final class AIChatMenu: NSMenu {
             askAboutPageItem.keyEquivalent = isShown ? "l" : ""
             askAboutPageItem.keyEquivalentModifierMask = isShown ? [.command, .option] : []
         }
+    }
+
+    /// The flag can change while the app runs, so availability is read each time the menu opens.
+    private func refreshImportChatsItem() {
+        importChatsItem.isHidden = !chatImport.isAvailable
+        importChatsSeparator.isHidden = importChatsItem.isHidden
+    }
+
+    @objc private func importChatsTapped() {
+        chatImport.open(from: origin.importEntryPoint)
     }
 
     @objc private func chatItemTapped(_ sender: NSMenuItem) {
@@ -418,17 +451,27 @@ extension AIChatMenu.Actions {
                 windowControllersManager.showTab(with: .settings(pane: .aiChat))
             },
             deleteAllChats: {
-                if case .failure(let error) = await historyCleaner.cleanAIChatHistory() {
-                    Logger.aiChat.error("Failed to delete all Duck.ai chats: \(error.localizedDescription)")
-                    return
-                }
-                await aiChatSyncCleaner()?.recordLocalClear(date: Date())
-                for windowController in windowControllersManager.mainWindowControllers {
-                    for tab in windowController.mainViewController.tabCollectionViewModel.tabs where tab.url?.isDuckAIURL == true {
-                        tab.reload()
-                    }
-                }
+                await AIChatMenu.Actions.deleteAllChats(historyCleaner: historyCleaner,
+                                                        windowControllersManager: windowControllersManager,
+                                                        aiChatSyncCleaner: aiChatSyncCleaner())
             }
         )
+    }
+
+    /// Deletes every Duck.ai chat, from sync too, and reloads open Duck.ai tabs so they stop showing them.
+    @MainActor
+    static func deleteAllChats(historyCleaner: AIChatHistoryCleaning,
+                               windowControllersManager: WindowControllersManagerProtocol,
+                               aiChatSyncCleaner: AIChatSyncCleaning?) async {
+        if case .failure(let error) = await historyCleaner.cleanAIChatHistory() {
+            Logger.aiChat.error("Failed to delete all Duck.ai chats: \(error.localizedDescription)")
+            return
+        }
+        await aiChatSyncCleaner?.recordLocalClear(date: Date())
+        for windowController in windowControllersManager.mainWindowControllers {
+            for tab in windowController.mainViewController.tabCollectionViewModel.tabs where tab.url?.isDuckAIURL == true {
+                tab.reload()
+            }
+        }
     }
 }

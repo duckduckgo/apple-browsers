@@ -17,6 +17,7 @@
 //  limitations under the License.
 //
 
+import AppExtensionTelemetry
 import UserScript
 import Foundation
 import Combine
@@ -28,7 +29,11 @@ import WebKit
 import Common
 import FoundationExtensions
 import DDGSync
-import Core
+import AppEnvironment
+import AppStatistics
+import AppTelemetry
+import BrowserUtilities
+import InstallStatistics
 import Persistence
 import FeatureFlags_iOS
 import PixelKit
@@ -152,6 +157,7 @@ final class AIChatUserScriptErrorEventMapper: EventMapping<AIChatUserScriptError
 protocol AIChatUserScriptHandling: AnyObject {
     var displayMode: AIChatDisplayMode? { get set }
     var isFireModeProvider: (() -> Bool)? { get set }
+    var isBrowserMenuAttachmentChat: (() -> Bool)? { get set }
     var focusChatInputHandler: (@MainActor () -> Void)? { get set }
     func setPageContextProvider(_ provider: PageContextAsyncProvider?)
     func setChatStatusHandler(_ handler: (@MainActor (AIChatStatusValue) -> Void)?)
@@ -316,6 +322,7 @@ final class AIChatUserScriptHandler: AIChatUserScriptHandling {
     /// Provider that returns whether the current context is fire mode.
     /// Each owner (tab, contextual sheet, modal) is responsible for setting this.
     var isFireModeProvider: (() -> Bool)?
+    var isBrowserMenuAttachmentChat: (() -> Bool)?
 
     /// Called when the FE requests focus on the native address bar via `focusChatInput`.
     var focusChatInputHandler: (@MainActor () -> Void)?
@@ -583,7 +590,9 @@ final class AIChatUserScriptHandler: AIChatUserScriptHandling {
 
     private var supportsBrowserTabContexts: Bool {
         guard displayMode == .fullTab, nativeModeSupport.supportsNativeChatInput else { return false }
-        let feature = AIChatContextualAttachMoreTabsFeature(featureFlagger: featureFlagger, devicePlatform: devicePlatform)
+        let feature = AIChatContextualAttachMoreTabsFeature(featureFlagger: featureFlagger,
+                                                          devicePlatform: devicePlatform,
+                                                          unifiedToggleInputFeature: unifiedToggleInputFeature)
         guard case .available = feature.state else { return false }
         return true
     }
@@ -592,14 +601,16 @@ final class AIChatUserScriptHandler: AIChatUserScriptHandling {
     public func getAIChatNativeConfigValues(params: Any, message: UserScriptMessage) -> Encodable? {
         let defaults = AIChatNativeConfigValues.defaultValues
         let (supportsFullMode, supportsContextualMode, supportsNativeChatInput) = nativeModeSupport
-        let supportsTabContexts = supportsContextualMode || supportsBrowserTabContexts
+        let supportsBrowserMenuContexts = displayMode == .fullTab && supportsNativeChatInput
+            && isBrowserMenuAttachmentChat?() == true && featureFlagger.isFeatureOn(.aiChatTabSwitcherMenus)
+        let supportsTabContexts = supportsContextualMode || supportsBrowserTabContexts || supportsBrowserMenuContexts
         let supportsNativePrompt = supportsNativeChatInput || defaults.supportsNativePrompt || iPadDuckAIControlsFeature.isAvailable
         let fireMode = isFireModeProvider?() ?? false
         restoreTermsOfServiceRecordIfNeeded()
         termsOfServicePageLoadState = readTermsOfServicePageLoadState()
 
+        // Every native input shows the warnings, so the page hides its own banner wherever native takes the input.
         let supportsNativeUsageWarnings = featureFlagger.isFeatureOn(.utiDuckAIWarnings)
-            && (devicePlatform.isIphone || displayMode == .fullTab)
             && supportsNativeChatInput
             && isNativeStorageBridgeAvailable
         var config = AIChatNativeConfigValues(

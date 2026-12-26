@@ -19,7 +19,9 @@
 
 import SwiftUI
 import AppIntents
-import Core
+import AppEnvironment
+import AppRouting
+import AppTelemetry
 import PixelKit
 
 @available(iOS 17.0, *)
@@ -36,6 +38,7 @@ struct AIChatIntent: AppIntent {
     
     @MainActor
     public func perform() async throws -> some IntentResult & OpensIntent {
+        OpenedWithIntentSignal.send()
         PixelKit.fire(Pixel.Event.appIntentPerformed, options: .parameters(["type": "duckai"]))
         await UIApplication.shared.open(AppDeepLinkSchemes.openAIChat.url)
         return .result()

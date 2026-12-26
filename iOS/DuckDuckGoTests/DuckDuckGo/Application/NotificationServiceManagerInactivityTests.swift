@@ -21,7 +21,7 @@ import XCTest
 import UserNotifications
 @_spi(Testing) import PixelKit
 @testable import DuckDuckGo
-@testable import Core
+@testable import AppTelemetry
 
 final class NotificationServiceManagerInactivityTests: XCTestCase {
 
@@ -40,6 +40,19 @@ final class NotificationServiceManagerInactivityTests: XCTestCase {
         stateStore = nil
         pixelKitMock = nil
         super.tearDown()
+    }
+
+    // MARK: - Opened with intent
+
+    @MainActor
+    func test_markOpenedWithIntentIfTapped_marksOnlyTheDefaultAction() {
+        let tapped = LaunchSourceManager()
+        NotificationServiceManager.markOpenedWithIntentIfTapped(actionIdentifier: UNNotificationDefaultActionIdentifier, launchSourceManager: tapped)
+        XCTAssertTrue(tapped.isOpenedWithIntent)
+
+        let dismissed = LaunchSourceManager()
+        NotificationServiceManager.markOpenedWithIntentIfTapped(actionIdentifier: UNNotificationDismissActionIdentifier, launchSourceManager: dismissed)
+        XCTAssertFalse(dismissed.isOpenedWithIntent)
     }
 
     // MARK: - Category registration

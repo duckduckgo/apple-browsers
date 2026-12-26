@@ -17,8 +17,13 @@
 //  limitations under the License.
 //
 
+import AppExtensionTelemetry
 import UIKit
-import Core
+import AppStatistics
+import AppTelemetry
+import BrowserPrivacy
+import BrowserUtilities
+import EmbeddedPrivacyConfiguration
 import BrowserServicesKit
 import Bookmarks
 import simd
@@ -33,6 +38,7 @@ import DuckPlayer
 import UIComponents
 import FeatureFlags_iOS
 import PixelKit
+import Subscription
 import AIChat
 import WebPageTranslation
 
@@ -118,6 +124,10 @@ extension TabViewController {
 
         if shouldShowReportBrokenSite {
             entries.append(buildReportBrokenSiteEntry())
+        }
+
+        if let hideToolbarEntry = buildHideToolbarEntry(useSmallIcon: true) {
+            entries.append(hideToolbarEntry)
         }
 
         if link != nil {
@@ -242,6 +252,7 @@ extension TabViewController {
                         accessibilityLabel: UserText.keyCommandNewTab,
                         image: DesignSystemImages.Glyphs.Size24.add,
                         tag: .newTab,
+                        accessibilityIdentifier: "Browser.Menu.NewTab",
                         action: { [weak self] in
             self?.onNewTabAction()
         })
@@ -274,6 +285,7 @@ extension TabViewController {
     private func buildAutoFillEntry(useSmallIcon: Bool = true) -> BrowsingMenuEntry {
         .regular(name: UserText.actionAutofillLogins,
                  image: useSmallIcon ? DesignSystemImages.Glyphs.Size16.keyLogin : DesignSystemImages.Glyphs.Size24.key,
+                 accessibilityIdentifier: "Browser.Menu.Passwords",
                  action: { [weak self] in
             self?.onOpenAutofillLoginsAction()
         })
@@ -282,6 +294,7 @@ extension TabViewController {
     private func buildChatEntry(withSmallIcon smallIcon: Bool) -> BrowsingMenuEntry {
         .regular(name: UserText.actionOpenAIChat,
                  image: smallIcon ? DesignSystemImages.Glyphs.Size16.aiChat : DesignSystemImages.Glyphs.Size24.aiChat,
+                 accessibilityIdentifier: "Browser.Menu.DuckAI",
                  action: { [weak self] in
             self?.openAIChat()
             PixelKit.fire(Pixel.Event.browsingMenuAIChat)
@@ -291,6 +304,7 @@ extension TabViewController {
     private func buildSettingsEntry(useSmallIcon: Bool = true) -> BrowsingMenuEntry {
         .regular(name: UserText.actionSettings,
                  image: useSmallIcon ? DesignSystemImages.Glyphs.Size16.settings : DesignSystemImages.Glyphs.Size24.settings,
+                 accessibilityIdentifier: "Browser.Menu.Settings",
                  action: { [weak self] in
             self?.onBrowsingSettingsAction()
         })
@@ -303,6 +317,7 @@ extension TabViewController {
             entries.append(BrowsingMenuEntry.regular(name: UserText.actionTabNew,
                                                      image: DesignSystemImages.Glyphs.Size16.add,
                                                      tag: .newTab,
+                                                     accessibilityIdentifier: "Browser.Menu.NewTab",
                                                      action: { [weak self] in
                 self?.onNewTabAction()
             }))
@@ -414,6 +429,7 @@ extension TabViewController {
         if isFireproofed {
             return BrowsingMenuEntry.regular(name: UserText.disablePreservingLogins,
                                              image: useSmallIcon ? DesignSystemImages.Glyphs.Size16.fireSolid : DesignSystemImages.Glyphs.Size24.fireproofSolid,
+                                             accessibilityIdentifier: "Browser.Menu.RemoveFireproofing",
                                              action: { [weak self] in
                                                 self?.disableFireproofingForDomain(domain)
                                              })
@@ -421,6 +437,7 @@ extension TabViewController {
 
         return BrowsingMenuEntry.regular(name: UserText.enablePreservingLogins,
                                          image: useSmallIcon ? DesignSystemImages.Glyphs.Size16.fireproofSolid : DesignSystemImages.Glyphs.Size24.fireproof,
+                                         accessibilityIdentifier: "Browser.Menu.FireproofSite",
                                          action: { [weak self] in
                                             self?.enableFireproofingForDomain(domain)
                                          })
@@ -527,6 +544,19 @@ extension TabViewController {
             self?.onReportBrokenSiteAction()
         })
     }
+
+    private func buildHideToolbarEntry(useSmallIcon: Bool) -> BrowsingMenuEntry? {
+        let hideToolbar = makeHideToolbarAction { [pixelFiring] in
+            pixelFiring?.fire(BrowsingMenuPixel.hideToolbar, frequency: .standard)
+        }
+        guard let hideToolbar else { return nil }
+        return .regular(name: UserText.actionHideToolbar,
+                        image: useSmallIcon ? DesignSystemImages.Glyphs.Size16.expand : DesignSystemImages.Glyphs.Size24.expand,
+                        showNotificationDot: showsHideToolbarMenuDot,
+                        tag: .hideToolbar,
+                        accessibilityIdentifier: "BrowsingMenu.HideToolbar",
+                        action: hideToolbar)
+    }
     
     private func buildClearDataEntry(clearTabsAndData: @escaping () -> Void, useSmallIcon: Bool = true) -> BrowsingMenuEntry {
         let title = UserText.settingsDeleteTabsAndData
@@ -589,6 +619,7 @@ extension TabViewController {
         .regular(name: UserText.actionNewAIChat,
                  accessibilityLabel: UserText.actionNewAIChat,
                  image: smallIcon ? DesignSystemImages.Glyphs.Size16.aiChatAdd : DesignSystemImages.Glyphs.Size24.aiChatAdd,
+                 accessibilityIdentifier: "Browser.Menu.NewChat",
                  action: { [weak self] in
             PixelKit.fire(Pixel.Event.aiChatSettingsMenuNewChatTabTapped, frequency: .dailyAndCount)
             PixelKit.fire(Pixel.Event.browsingMenuAIChat)
@@ -602,6 +633,7 @@ extension TabViewController {
         .regular(name: UserText.duckAiFeatureName,
                  accessibilityLabel: UserText.duckAiFeatureName,
                  image: DesignSystemImages.Glyphs.Size24.duckAi,
+                 accessibilityIdentifier: "Browser.Menu.DuckAI",
                  action: { [weak self] in
             PixelKit.fire(Pixel.Event.aiChatSettingsMenuNewChatTabTapped, frequency: .dailyAndCount)
             PixelKit.fire(Pixel.Event.browsingMenuAIChat)
@@ -938,7 +970,10 @@ extension TabViewController {
             image = isProtected ? DesignSystemImages.Glyphs.Size24.shieldBlocked : DesignSystemImages.Glyphs.Size24.shield
         }
 
-        return BrowsingMenuEntry.regular(name: title, image: image, action: { [weak self] in
+        return BrowsingMenuEntry.regular(name: title,
+                                         image: image,
+                                         accessibilityIdentifier: "Browser.Menu.PrivacyProtection.Toggle",
+                                         action: { [weak self] in
             self?.onToggleProtectionAction(forDomain: domain, isProtected: isProtected)
         })
     }
@@ -983,11 +1018,13 @@ extension TabViewController {
         
         ContentBlocking.shared.contentBlockingManager.scheduleCompilation()
         
-        ActionMessageView.present(message: message, actionTitle: UserText.actionGenericUndo,
-                                  presentationLocation: .withBottomBar(andAddressBarBottom: appSettings.currentAddressBarPosition.isBottom),
-                                  onAction: { [weak self] in
-            self?.togglePrivacyProtection(domain: domain)
-        })
+        let messageView = ActionMessageView.presentTracked(
+            message: message, actionTitle: UserText.actionGenericUndo,
+            presentationLocation: .withBottomBar(andAddressBarBottom: appSettings.currentAddressBarPosition.isBottom),
+            onAction: { [weak self] in
+                self?.togglePrivacyProtection(domain: domain)
+            })
+        messageView?.actionButton.accessibilityIdentifier = "Browser.Menu.PrivacyProtection.Undo"
     }
 
     /// Only the sheet menu can render badges; the legacy popover cell falls back to the notification dot.
@@ -995,7 +1032,7 @@ extension TabViewController {
                                showStatusStringInDetail: Bool = false,
                                showPromoBadge: Bool,
                                origin: SubscriptionFunnelOrigin) -> BrowsingMenuEntry {
-        let vpnPromoHelper = VPNSubscriptionPromotionHelper(origin: origin)
+        let vpnPromoHelper = VPNSubscriptionPromotionHelper()
         let promoStatus = vpnPromoHelper.subscriptionPromoStatus
         var image: UIImage = useSmallIcon ? DesignSystemImages.Glyphs.Size16.vpnOff : DesignSystemImages.Glyphs.Size24.vpnUnlocked
         var showNotificationDot: Bool = true
@@ -1012,10 +1049,12 @@ extension TabViewController {
                 detailBadge = UserText.actionVPNFreeTrialBadge
                 accessibilityLabel = "\(UserText.actionVPN), \(UserText.actionVPNFreeTrialBadge)"
             }
-            PixelKit.fire(Pixel.Event.subscriptionEntryAppMenuImpression)
+            pixelFiring?.fire(Pixel.Event.subscriptionEntryAppMenuImpression,
+                              options: .parameters([AttributionParameter.origin: origin.rawValue]))
         case .noPromo:
             showNotificationDot = false
-            PixelKit.fire(Pixel.Event.subscriptionEntryAppMenuImpression)
+            pixelFiring?.fire(Pixel.Event.subscriptionEntryAppMenuImpression,
+                              options: .parameters([AttributionParameter.origin: origin.rawValue]))
         case .subscribed:
             if case .connected = AppDependencyProvider.shared.connectionObserver.recentValue {
                 image = useSmallIcon ? DesignSystemImages.Glyphs.Size16.vpnOn : DesignSystemImages.Glyphs.Size24.vpn
@@ -1035,30 +1074,18 @@ extension TabViewController {
                                          showNotificationDot: showNotificationDot,
                                          customDotColor: customDotColor,
                                          detailText: showStatusStringInDetail ? detailText : nil,
-                                         detailBadge: detailBadge) { [weak self] in
-            self?.onOpenVPNAction(with: vpnPromoHelper)
+                                         detailBadge: detailBadge) { [weak self, pixelFiring] in
+            if let self {
+                delegate?.tabDidRequestSettingsToVPN(self, origin: origin)
+            }
             PixelKit.fire(Pixel.Event.browsingMenuVPN)
             switch promoStatus {
             case .promo, .noPromo:
-                PixelKit.fire(Pixel.Event.subscriptionEntryAppMenuSubscriptionClick)
+                pixelFiring?.fire(Pixel.Event.subscriptionEntryAppMenuSubscriptionClick,
+                                  options: .parameters([AttributionParameter.origin: origin.rawValue]))
             case .subscribed:
                 break
             }
-        }
-    }
-
-    private func onOpenVPNAction(with vpnPromoHelper: VPNSubscriptionPromotionHelper) {
-        switch vpnPromoHelper.subscriptionPromoStatus {
-        case .promo, .noPromo:
-            let urlComponents = vpnPromoHelper.subscriptionURLComponents()
-            NotificationCenter.default.post(
-                name: .settingsDeepLinkNotification,
-                object: SettingsViewModel.SettingsDeepLinkSection.subscriptionFlow(redirectURLComponents: urlComponents),
-                userInfo: nil
-            )
-            return
-        case .subscribed:
-            delegate?.tabDidRequestSettingsToVPN(self)
         }
     }
 
@@ -1236,6 +1263,10 @@ extension TabViewController: BrowsingMenuEntryBuilding {
         guard shouldShowReportBrokenSite else { return nil }
         return buildReportBrokenSiteEntry(useSmallIcon: false)
     }
+
+    func makeHideToolbarEntry() -> BrowsingMenuEntry? {
+        buildHideToolbarEntry(useSmallIcon: false)
+    }
     
     func makeUseNewDuckAddressEntry() -> BrowsingMenuEntry? {
         return buildUseNewDuckAddressEntry(useSmallIcon: false)
@@ -1253,10 +1284,13 @@ extension TabViewController: BrowsingMenuEntryBuilding {
     private func buildTranslateEntry(useSmallIcon: Bool) -> BrowsingMenuEntry? {
         guard pageTranslationOfferProvider?.isEnabled == true, let offer = pageTranslationOffer?.offer else { return nil }
         let state = pageTranslationState
-        let content = TranslateMenuRow.content(for: offer, state: state, locale: .current)
+        // The small-icon entry is for the popup menu, which shows no detail text.
+        let content = TranslateMenuRow.content(for: offer, state: state, locale: .current, languageInDetail: !useSmallIcon)
         return BrowsingMenuEntry.regular(name: content.name,
+                                         accessibilityLabel: content.accessibilityLabel,
                                          image: useSmallIcon ? DesignSystemImages.Glyphs.Size16.translate : DesignSystemImages.Glyphs.Size24.translate,
-                                         showNotificationDot: content.showsDot,
+                                         showNotificationDot: showsTranslationMenuDot,
+                                         detailText: content.detail,
                                          isEnabled: content.isEnabled) { [weak self] in
             // The open menu can show an older page or state than the tab's; act on the tab's.
             guard let self, let offer = pageTranslationOffer?.offer else { return }

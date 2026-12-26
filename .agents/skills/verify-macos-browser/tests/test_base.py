@@ -184,6 +184,16 @@ class ReportTests(unittest.TestCase):
         self.assertIn("not pinned before, the base revision doesn't define newFlag", text)
         self.assertIn("(this run: /old)", text)
 
+    def test_a_pair_that_did_not_pass_is_not_under_verified(self):
+        b, a = run([SETUP, BUG]), run([SETUP, BUG])
+        rows = base.judge(b.checks, a.checks)
+        v, _, reason = base.verdict(b, a, rows)
+        m = dict(base=dict(ref="main", sha="a" * 40, worktree="/w", revision="a" * 40),
+                 change=dict(revision="b" * 40, dirty=False), verdict=v, reason=reason, rows=rows, rerun="r", clean="c")
+        text = base.report("The menu says New Verify Window.", b, a, {}, {}, m, tempfile.mkdtemp())
+        self.assertNotIn("## Verified", text)
+        self.assertIn(f"## Not verified ({v})\n\nThe menu says New Verify Window.", text)
+
     def test_screenshots_pair_side_by_side_where_both_exist(self):
         text = self.write(["base/menu.png", "change/menu.png", "change/final.png"])
         self.assertIn("| menu | ![Before: menu.png](base/menu.png) | ![After: menu.png](change/menu.png) |", text)

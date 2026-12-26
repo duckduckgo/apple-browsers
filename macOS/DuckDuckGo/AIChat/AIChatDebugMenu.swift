@@ -35,8 +35,7 @@ final class AIChatDebugMenu: NSMenu {
     private var attachmentPrivacyDisclosure: AttachmentPrivacyDisclosure {
         AttachmentPrivacyDisclosure(
             store: NSApp.delegateTyped.attachmentPrivacyDisclosureStore,
-            webKeySource: NSApp.delegateTyped.duckAiNativeStorageHandler,
-            featureFlagger: NSApp.delegateTyped.featureFlagger
+            webKeySource: NSApp.delegateTyped.duckAiNativeStorageHandler
         )
     }
 
@@ -114,6 +113,11 @@ final class AIChatDebugMenu: NSMenu {
                 .submenu(LocalModelEngineDebugMenu())
 
             NSMenuItem(title: "Delete Downloaded Model", action: #selector(deleteDownloadedModel))
+                .targetting(self)
+
+            NSMenuItem.separator()
+
+            NSMenuItem(title: "Open Skills Folder", action: #selector(openSkillsFolder))
                 .targetting(self)
 
             NSMenuItem.separator()
@@ -214,6 +218,21 @@ final class AIChatDebugMenu: NSMenu {
     @MainActor
     @objc private func deleteDownloadedModel() {
         NSApp.delegateTyped.localModelService.uninstallDownloadableModel()
+    }
+
+    // MARK: - Skills
+
+    /// The user's skills are read only while `aiChatSidebarSkills` is on, but the folder opens either way.
+    @MainActor
+    @objc private func openSkillsFolder() {
+        let folder = NSApp.delegateTyped.aiChatSkillStore.userFolder
+        do {
+            try folder.createIfNeeded()
+        } catch {
+            Logger.aiChat.error("Can't create the skills folder: \(error.localizedDescription, privacy: .public)")
+            return
+        }
+        NSWorkspace.shared.activateFileViewerSelecting([folder.root])
     }
 
     // MARK: - Terms of Service

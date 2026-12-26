@@ -18,7 +18,7 @@
 //
 
 import Common
-import Core
+import AppTelemetry
 import FoundationExtensions
 import Foundation
 import UIKit

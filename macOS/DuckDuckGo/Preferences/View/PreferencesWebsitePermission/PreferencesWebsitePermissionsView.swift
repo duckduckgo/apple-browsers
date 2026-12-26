@@ -162,8 +162,6 @@ struct PreferencesWebsitePermissionsView: View {
 }
 
 #if DEBUG
-import PrivacyConfig
-
 @MainActor
 private func previewModel(entries: [WebsitePermissionEntry] = [],
                           defaultDecision: PersistedPermissionDecision = .ask) -> WebsitePermissionsViewModel {
@@ -173,7 +171,6 @@ private func previewModel(entries: [WebsitePermissionEntry] = [],
         decisions: WebsitePermissionCategory.allCases.reduce(into: [:]) { $0[$1] = defaultDecision }
     )
     return WebsitePermissionsViewModel(permissionManager: permissionManager,
-                                       featureFlagger: MockFeatureFlagger(),
                                        defaults: defaults)
 }
 

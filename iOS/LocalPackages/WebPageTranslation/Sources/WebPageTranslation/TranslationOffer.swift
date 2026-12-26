@@ -91,8 +91,17 @@ extension TranslationManifest {
     private static let legacyCodes = ["iw": "he", "no": "nb", "in": "id", "ji": "yi"]
 
     /// `en-GB` and `en_US` are both `en`.
-    private static func primaryLanguage(_ code: String) -> String {
+    fileprivate static func primaryLanguage(_ code: String) -> String {
         let primary = code.lowercased().split(whereSeparator: { $0 == "-" || $0 == "_" }).first.map(String.init) ?? ""
         return legacyCodes[primary] ?? primary
+    }
+}
+
+extension TranslationOffer {
+
+    /// Whether text detected as `language` is still in this offer's source language, e.g. content a single-page site
+    /// shows after the page was translated.
+    public func isSourceLanguage(_ language: String) -> Bool {
+        TranslationManifest.primaryLanguage(language) == TranslationManifest.primaryLanguage(source)
     }
 }

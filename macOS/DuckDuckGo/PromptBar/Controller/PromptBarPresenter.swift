@@ -89,7 +89,6 @@ final class PromptBarPresenter: PromptBarPresenting {
     private let animatesPresentationEffects: Bool
     private let firePixel: (PromptBarPixel) -> Void
     private let promoOutcome: () -> DuckAiLauncherPromoOutcome?
-    private let isDragEnabled: () -> Bool
     private let loadRelativePosition: () -> CGPoint?
     private let saveRelativePosition: (CGPoint) -> Void
 
@@ -109,7 +108,6 @@ final class PromptBarPresenter: PromptBarPresenting {
          presentationEffectsEnabled: @escaping () -> Bool = { false },
          animatesPresentationEffects: Bool = true,
          promoOutcome: @escaping () -> DuckAiLauncherPromoOutcome? = { nil },
-         isDragEnabled: @escaping () -> Bool = { false },
          loadRelativePosition: @escaping () -> CGPoint? = { nil },
          saveRelativePosition: @escaping (CGPoint) -> Void = { _ in },
          firePixel: @escaping (PromptBarPixel) -> Void = { pixel in
@@ -126,7 +124,6 @@ final class PromptBarPresenter: PromptBarPresenting {
         self.presentationEffectsEnabled = presentationEffectsEnabled
         self.animatesPresentationEffects = animatesPresentationEffects
         self.promoOutcome = promoOutcome
-        self.isDragEnabled = isDragEnabled
         self.loadRelativePosition = loadRelativePosition
         self.saveRelativePosition = saveRelativePosition
         self.firePixel = firePixel
@@ -216,9 +213,8 @@ final class PromptBarPresenter: PromptBarPresenting {
         content.prepareForPresentation()
 
         let window = existingWindowOrNew()
-        let isDraggable = isDragEnabled()
-        window.isMovableByWindowBackground = isDraggable
-        window.setFrame(presentationFrame(isDraggable: isDraggable), display: false)
+        window.isMovableByWindowBackground = true
+        window.setFrame(presentationFrame(), display: false)
 
         let showsEffects = presentationEffectsEnabled()
         window.alphaValue = showsEffects ? 0 : 1
@@ -235,10 +231,10 @@ final class PromptBarPresenter: PromptBarPresenting {
         subscribeToResignKey(of: window)
     }
 
-    private func presentationFrame(isDraggable: Bool) -> NSRect {
+    private func presentationFrame() -> NSRect {
         let contentHeight = content.preferredWindowContentSize.height
         let visibleFrame = screenProvider.targetVisibleFrame
-        guard isDraggable, let relativePosition = loadRelativePosition() else {
+        guard let relativePosition = loadRelativePosition() else {
             return PromptBarPlacement.frame(forContentHeight: contentHeight, in: visibleFrame)
         }
         return PromptBarPlacement.frame(forContentHeight: contentHeight, in: visibleFrame, relativePosition: relativePosition)
@@ -251,7 +247,7 @@ final class PromptBarPresenter: PromptBarPresenting {
         // Read before `resetAfterDismissal()` clears the draft.
         let hadText = content.hasPromptText
         resignKeyCancellable = nil
-        if window.isMovableByWindowBackground, let visibleFrame = window.screen?.visibleFrame {
+        if let visibleFrame = window.screen?.visibleFrame {
             saveRelativePosition(PromptBarPlacement.relativePosition(of: window.frame, in: visibleFrame))
         }
         window.orderOut(nil)

@@ -2,7 +2,7 @@
     "m_mac_dbp_resource-usage_run": {
         "description": "Fires when monitoring stops for a PIR queue run, reporting bucketed CPU and peak memory usage.",
         "owners": ["quanganhdo"],
-        "triggers": ["other"],
+        "triggers": ["feature_lifecycle"],
         "suffixes": ["daily_count"],
         "parameters": [
             "appVersion",
@@ -83,7 +83,7 @@
     "m_mac_dbp_memory-pressure_critical": {
         "description": "Fires once per PIR queue run when macOS first reports critical memory pressure during the run.",
         "owners": ["quanganhdo"],
-        "triggers": ["other"],
+        "triggers": ["exception"],
         "suffixes": ["daily_count"],
         "parameters": ["appVersion", "pixelSource", "channel"]
     }

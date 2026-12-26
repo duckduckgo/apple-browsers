@@ -2,7 +2,8 @@
 set -euo pipefail
 
 # Prints the platforms whose English strings changed between two commits, as a JSON array, e.g. ["iOS","macOS"].
-# A string catalog (.xcstrings) counts only when a key, its English value or its comment changed, so translation
+# A string catalog (.xcstrings) counts only when a key, its English value, its comment or whether it is sent for
+# translation (shouldTranslate, a stale extractionState) changed, so translation
 # imports and release merge-backs that only change other languages don't count. Any change to an English .strings
 # or .stringsdict file, a storyboard or a xib counts.
 # Both commits must be in the repository; a partial clone fetches the catalogs it compares.
@@ -28,7 +29,7 @@ english_strings() {
 	listed="$(git ls-tree --name-only "$1" -- "$2")" || return 1
 	[ -n "$listed" ] || return 0
 	catalog="$(git show "$1:$2")" || return 1
-	jq -S '.sourceLanguage as $source | .strings | map_values({comment, shouldTranslate, source: .localizations[$source]})' \
+	jq -S '.sourceLanguage as $source | .strings | map_values({comment, shouldTranslate, stale: (.extractionState == "stale"), source: .localizations[$source]})' \
 		<<< "$catalog"
 }
 

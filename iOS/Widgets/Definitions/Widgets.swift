@@ -17,16 +17,15 @@
 //  limitations under the License.
 //
 
-import AppIntents
-import Common
-import WidgetKit
-import SwiftUI
-import Core
-import CoreData
-import FaviconCache
+import AppEnvironment
 import Bookmarks
+import BrowserData
+import Common
+import FaviconCache
+import FoundationExtensions
 import Persistence
-import NetworkExtension
+import SwiftUI
+import WidgetKit
 import os.log
 
 struct Favorite {
@@ -143,7 +142,7 @@ class Provider: TimelineProvider {
     private func loadImageFromCache(forDomain domain: String?) -> UIImage? {
         guard let domain = domain,
               let imageUrl = FaviconsCacheType.fireproofFileURL(forDomain: domain,
-                                                               bookmarksGroupID: BookmarksDatabase.Constants.bookmarksGroupID) else { return nil }
+                                                               bookmarksGroupID: Global.bookmarksGroupName) else { return nil }
 
         guard let data = (try? Data(contentsOf: imageUrl)) else { return nil }
 
@@ -239,6 +238,7 @@ struct Widgets: WidgetBundle {
                                                   PasswordsWidget(),
                                                   VPNBundle().body,
                                                   SearchWidget(),
+                                                  DuckAIRecentChatsHomeScreenWidget(),
                                                   lockScreenWidgets)
         }
         
@@ -291,6 +291,14 @@ extension UIImage {
 extension TimelineEntry {
 
     var isAIChatEnabled: Bool {
+        AIChatSetting.isEnabled
+    }
+
+}
+
+enum AIChatSetting {
+
+    static var isEnabled: Bool {
         let userDefaults = UserDefaults(suiteName: Global.appConfigurationGroupName) ?? UserDefaults()
         if let isEnabled = userDefaults.object(forKey: AppConfigurationKeyNames.isAIChatEnabled) as? Bool {
             return isEnabled
@@ -298,5 +306,4 @@ extension TimelineEntry {
         // Respect the user decision or default to true of not made yet.
         return true
     }
-
 }

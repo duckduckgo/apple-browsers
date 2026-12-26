@@ -19,7 +19,7 @@
 
 import Common
 import FoundationExtensions
-import Core
+import AppExtensionTelemetry
 import Foundation
 import SecureStorage
 import PixelKit
@@ -35,11 +35,11 @@ final class SecureVaultReporter: SecureVaultReporting {
 
         switch error {
         case .initFailed(let error):
-            PixelKit.fire(Pixel.Event.secureVaultInitFailedError.withError(error), frequency: .legacyDailyByError, options: .parameters(pixelParams))
+            PixelKit.fire(LegacyNamedPixel.secureVaultInitFailedError.withError(error), frequency: .legacyDailyByError, options: .parameters(pixelParams))
         case .failedToOpenDatabase(let error):
-            PixelKit.fire(Pixel.Event.secureVaultFailedToOpenDatabaseError.withError(error), frequency: .legacyDailyByError, options: .parameters(pixelParams))
+            PixelKit.fire(LegacyNamedPixel.secureVaultFailedToOpenDatabaseError.withError(error), frequency: .legacyDailyByError, options: .parameters(pixelParams))
         default:
-            PixelKit.fire(Pixel.Event.secureVaultError.withError(error), frequency: .legacyDailyByError)
+            PixelKit.fire(LegacyNamedPixel.secureVaultError.withError(error), frequency: .legacyDailyByError)
         }
     }
 

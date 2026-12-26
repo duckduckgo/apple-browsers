@@ -17,9 +17,15 @@
 //  limitations under the License.
 //
 
+import AppExtensionTelemetry
 import Common
 import FoundationExtensions
-import Core
+import AppEnvironment
+import AppStatistics
+import AppTelemetry
+import BrowserData
+import BrowserDataMigration
+import BrowserPrivacy
 import FaviconCache
 import DDGSync
 import EventHub
@@ -67,6 +73,7 @@ enum FireModeSwitchSource: String {
     case tabSwitcherLongPress = "tab_switcher_long_press"
     case keyCommand = "key_command"
     case aiChatHeaderPlusMenu = "ai_chat_header_plus_menu"
+    case recentChatsWidget = "recent_chats_widget"
 }
 
 enum TabControllerCacheEvictionReason: Equatable {
@@ -132,6 +139,8 @@ class TabManager: TabManaging, TrackerAnimationSuppressing {
         tabsModelProvider.aggregateTabsModel
     }
     
+    let longPressLinkAttachmentManager: LongPressLinkAttachmentManager
+
     private var tabControllerCache = [TabViewController]()
     private var tabAttachmentReservations: [ObjectIdentifier: Set<UUID>] = [:]
     /// Page-opened tabs added in the background: their web view already belongs to the page, so they can't be rebuilt.
@@ -153,6 +162,7 @@ class TabManager: TabManaging, TrackerAnimationSuppressing {
     private let contextualOnboardingLogic: ContextualOnboardingLogic
     private let onboardingPixelReporter: OnboardingPixelReporting
     private let featureFlagger: FeatureFlagger
+    private let downloadMetadataStore: DownloadMetadataStore?
     private let isFloatingUIFeatureEnabledForCurrentLaunch: Bool
     private let clearAppSwitcherSnapshots: @MainActor () async -> Void
     private let pageTranslationOfferProvider: PageTranslationOfferProvider?
@@ -194,6 +204,7 @@ class TabManager: TabManaging, TrackerAnimationSuppressing {
     @MainActor private(set) lazy var browserToolsService = AIChatBrowserToolsService(
         featureFlagger: featureFlagger,
         historyManager: historyManager,
+        downloadMetadataStore: downloadMetadataStore,
         bookmarksDatabase: bookmarksDatabase,
         bookmarksDidChange: { [syncService] in syncService.scheduler.notifyDataChanged() },
         sitePermissionsStore: sitePermissionsStore,
@@ -264,6 +275,7 @@ class TabManager: TabManaging, TrackerAnimationSuppressing {
          contextualOnboardingLogic: ContextualOnboardingLogic,
          onboardingPixelReporter: OnboardingPixelReporting,
          featureFlagger: FeatureFlagger,
+         downloadMetadataStore: DownloadMetadataStore? = nil,
          isFloatingUIFeatureEnabledForCurrentLaunch: Bool? = nil,
          sitePermissionsEnabled: Bool = AppDependencyProvider.shared.isSitePermissionsEnabled,
          contentScopeExperimentManager: ContentScopeExperimentsManaging,
@@ -305,6 +317,7 @@ class TabManager: TabManaging, TrackerAnimationSuppressing {
         self.duckAiFireModeStorageHandler = duckAiFireModeStorageHandler
         self.usageContextProvider = usageContextProvider
         self.tabsModelProvider = tabsModelProvider
+        self.longPressLinkAttachmentManager = LongPressLinkAttachmentManager()
         self.previewsSource = previewsSource
         self.interactionStateSource = interactionStateSource
         self.privacyConfigurationManager = privacyConfigurationManager
@@ -318,6 +331,7 @@ class TabManager: TabManaging, TrackerAnimationSuppressing {
         self.contextualOnboardingLogic = contextualOnboardingLogic
         self.onboardingPixelReporter = onboardingPixelReporter
         self.featureFlagger = featureFlagger
+        self.downloadMetadataStore = downloadMetadataStore
         self.isFloatingUIFeatureEnabledForCurrentLaunch = isFloatingUIFeatureEnabledForCurrentLaunch
             ?? featureFlagger.isFloatingUIFeatureEnabled()
         self.isSitePermissionsEnabled = sitePermissionsEnabled
@@ -326,7 +340,8 @@ class TabManager: TabManaging, TrackerAnimationSuppressing {
         self.pageTranslator = pageTranslator
         self.tabEvictionSettings = TabEvictionSettings(privacyConfigurationManager: privacyConfigurationManager)
         self.tabTerminationErrorPageDetector = tabTerminationErrorPageDetector ?? TabTerminationErrorPageDetector(
-            privacyConfigurationManager: privacyConfigurationManager)
+            privacyConfigurationManager: privacyConfigurationManager,
+            isReducedReloadEnabled: { featureFlagger.isFeatureOn(.tabTerminationReducedReload) })
         self.applicationState = applicationState ?? { UIApplication.shared.applicationState }
         self.isPad = isPad ?? (UIDevice.current.userInterfaceIdiom == .pad)
         self.contentScopeExperimentManager = contentScopeExperimentManager
@@ -484,6 +499,14 @@ class TabManager: TabManaging, TrackerAnimationSuppressing {
         return reservation
     }
 
+    func makeSpecialErrorPageNavigationHandler() -> SpecialErrorPageManaging {
+        SpecialErrorPageNavigationHandler(
+            maliciousSiteProtectionNavigationHandler: MaliciousSiteProtectionNavigationHandler(
+                maliciousSiteProtectionManager: maliciousSiteProtectionManager
+            )
+        )
+    }
+
     @MainActor
     private func buildController(forTab tab: Tab, inheritedAttribution: AdClickAttributionLogic.State?, interactionState: Data?) -> TabViewController {
         let url = tab.link?.url
@@ -509,12 +532,6 @@ class TabManager: TabManaging, TrackerAnimationSuppressing {
             configuration.attachWebExtensions(of: webExtensionManager)
         }
 
-        let specialErrorPageNavigationHandler = SpecialErrorPageNavigationHandler(
-            maliciousSiteProtectionNavigationHandler: MaliciousSiteProtectionNavigationHandler(
-                maliciousSiteProtectionManager: maliciousSiteProtectionManager
-            )
-        )
-
         let textZoomCoordinator = textZoomCoordinatorProvider.coordinator(for: tab.textZoomContext)
         let autoconsentManagement = autoconsentManagementProvider.management(for: tab.autoconsentContext)
         let controller = TabViewController.loadFromStoryboard(model: tab,
@@ -537,7 +554,7 @@ class TabManager: TabManaging, TrackerAnimationSuppressing {
                                                               fireproofing: fireproofing,
                                                               favicons: favicons,
                                                               tabInteractionStateSource: interactionStateSource,
-                                                              specialErrorPageNavigationHandler: specialErrorPageNavigationHandler,
+                                                              specialErrorPageNavigationHandler: makeSpecialErrorPageNavigationHandler(),
                                                               featureDiscovery: featureDiscovery,
                                                               keyValueStore: keyValueStore,
                                                               daxDialogsManager: daxDialogsManager,
@@ -562,6 +579,7 @@ class TabManager: TabManaging, TrackerAnimationSuppressing {
                                                                   self?.sitePermissionsDependencies
                                                               })
         controller.browserToolsService = browserToolsService
+        controller.downloadMetadataStore = downloadMetadataStore
         controller.pageTranslationOfferProvider = pageTranslationOfferProvider
         controller.pageTranslator = pageTranslator
         controller.browserToolScopeFactory = { [weak self, weak tab] in
@@ -669,12 +687,6 @@ class TabManager: TabManaging, TrackerAnimationSuppressing {
             tabsAwaitingFirstSelection.insert(ObjectIdentifier(tab))
         }
 
-        let specialErrorPageNavigationHandler = SpecialErrorPageNavigationHandler(
-            maliciousSiteProtectionNavigationHandler: MaliciousSiteProtectionNavigationHandler(
-                maliciousSiteProtectionManager: maliciousSiteProtectionManager
-            )
-        )
-
         let textZoomCoordinator = textZoomCoordinatorProvider.coordinator(for: tab.textZoomContext)
         let autoconsentManagement = autoconsentManagementProvider.management(for: tab.autoconsentContext)
         let controller = TabViewController.loadFromStoryboard(model: tab,
@@ -697,7 +709,7 @@ class TabManager: TabManaging, TrackerAnimationSuppressing {
                                                               fireproofing: fireproofing,
                                                               favicons: favicons,
                                                               tabInteractionStateSource: interactionStateSource,
-                                                              specialErrorPageNavigationHandler: specialErrorPageNavigationHandler,
+                                                              specialErrorPageNavigationHandler: makeSpecialErrorPageNavigationHandler(),
                                                               featureDiscovery: featureDiscovery,
                                                               keyValueStore: keyValueStore,
                                                               daxDialogsManager: daxDialogsManager,
@@ -722,6 +734,7 @@ class TabManager: TabManaging, TrackerAnimationSuppressing {
                                                                   self?.sitePermissionsDependencies
                                                               })
         controller.browserToolsService = browserToolsService
+        controller.downloadMetadataStore = downloadMetadataStore
         controller.pageTranslationOfferProvider = pageTranslationOfferProvider
         controller.pageTranslator = pageTranslator
         let owner = controller.tabModel
@@ -767,7 +780,8 @@ class TabManager: TabManaging, TrackerAnimationSuppressing {
 
     func firstHomeTab(in tabsModel: TabsModelManaging? = nil) -> Tab? {
         let model = tabsModel ?? currentTabsModel
-        return model.tabs.first(where: { $0.link == nil })
+        // A New Tab Page opened with Home still leads back to its pages, so it is not an empty tab to reuse.
+        return model.tabs.first(where: { $0.link == nil && $0.homeButtonHistory.isEmpty })
     }
 
     func first(withId id: String, in tabsModel: TabsModelManaging? = nil) -> Tab? {
@@ -905,6 +919,8 @@ class TabManager: TabManaging, TrackerAnimationSuppressing {
 
     @MainActor
     private func removeFromCache(_ controller: TabViewController) {
+        longPressLinkAttachmentManager.cancel(from: controller.tabModel)
+        controller.imageLongPressMenu?.cancelPhotoSaves()
         controller.detachBrowserTools()
         if controllerPendingTerminationRecovery === controller {
             controllerPendingTerminationRecovery = nil
@@ -981,23 +997,14 @@ class TabManager: TabManaging, TrackerAnimationSuppressing {
                          reloadCurrent: Bool,
                          recovery: TerminationReloadMonitor.Recovery = .immediate) {
         if current() === controller {
-            if reloadCurrent, tabTerminationErrorPageDetector.shouldShowErrorPage(forTabID: controller.tabModel.uid) {
-                controller.showTabTerminationErrorPage()
+            // A kill in the background is recorded when the app becomes active.
+            guard reloadCurrent else {
+                controllerPendingTerminationRecovery = controller
                 return
             }
-
-            if reloadCurrent {
-                PixelKit.fire(Pixel.Event.webKitTerminationDidReloadCurrentTab, frequency: .dailyAndStandard)
-
-                if controller.url?.isDuckAIURL == true {
-                    PixelKit.fire(Pixel.Event.aiChatTabDidReloadAfterTermination, frequency: .dailyAndCount)
-                }
-
-                controller.beginTerminationReload(recovery)
-                current()?.reload()
-            } else {
-                controllerPendingTerminationRecovery = controller
-            }
+            // Records this kill and picks normal reload, reduced reload or error page.
+            let outcome = tabTerminationErrorPageDetector.recordTermination(forTabID: controller.tabModel.uid)
+            controller.recoverFromTermination(outcome, recovery: recovery)
         } else {
             evictFromCache(controller, reason: .webContentProcessTermination)
         }
@@ -1109,6 +1116,38 @@ class TabManager: TabManaging, TrackerAnimationSuppressing {
         delegate?.tabDidRequestClose(tab,
                                      behavior: .createNewChat,
                                      clearTabHistory: clearTabHistory)
+    }
+
+    /// Replaces the tab's page with the New Tab Page and returns the page, with its back and forward list, to restore later.
+    @MainActor
+    func replacePageWithNewTabPage(in tab: Tab) -> HomeButtonHistory.Page? {
+        guard let controller = controller(for: tab), let link = controller.link else { return nil }
+        let page = HomeButtonHistory.Page(link: link,
+                                          interactionState: controller.webView.interactionState as? Data,
+                                          lastItem: controller.webView.backForwardList.lastItemPosition,
+                                          openingTab: controller.openingTab,
+                                          reopenableClosedTabURL: controller.reopenableClosedTabURL)
+        removeFromCache(controller)
+        interactionStateSource?.removeStateForTab(tab)
+        tab.link = nil
+        save()
+        return page
+    }
+
+    @MainActor
+    @discardableResult
+    func restorePage(_ page: HomeButtonHistory.Page, in tab: Tab) -> TabViewController {
+        // A controller built while the New Tab Page was showing holds no page.
+        if let blankController = controller(for: tab) {
+            removeFromCache(blankController)
+        }
+        tab.link = page.link
+        let controller = buildController(forTab: tab, inheritedAttribution: nil, interactionState: page.interactionState)
+        controller.openingTab = page.openingTab
+        controller.reopenableClosedTabURL = page.reopenableClosedTabURL
+        addToCache(controller)
+        save()
+        return controller
     }
 
     func cleanupTabsFaviconCache() {

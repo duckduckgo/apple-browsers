@@ -26,7 +26,7 @@ public final class SyncSetupAttemptTracker {
     public typealias SetupMode = SyncSetupWideEventData.SetupMode
     public typealias Step = SyncSetupWideEventData.Step
 
-    public enum SuccessStep: CaseIterable {
+    public enum SuccessStep: CaseIterable, Sendable {
         case recoveryCodeShown
         case successScreenShown
 
@@ -153,6 +153,10 @@ public final class SyncSetupAttemptTracker {
             $0.deviceAuthShown = true
             $0.recordStep(.deviceAuth, at: now())
         }
+    }
+
+    public func recordDeviceAuthPassed(withinGracePeriod: Bool) {
+        update { $0.deviceAuthGracePeriod = withinGracePeriod }
     }
 
     public func closeCodeScreen() {

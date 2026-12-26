@@ -79,6 +79,7 @@ protocol TabDelegate: ContentOverlayUserScriptDelegate {
         let eventHub: EventHubManaging
         let webExtensionManagerProvider: @MainActor () -> WebExtensionManaging?
         let webExtensionInitialLoadWaiterProvider: @MainActor () -> WebExtensionInitialLoadWaiter?
+        let extensionsAutofillDropdownPromoDelegate: ExtensionsPromoDelegate
     }
 
     fileprivate weak var delegate: TabDelegate?
@@ -175,7 +176,8 @@ protocol TabDelegate: ContentOverlayUserScriptDelegate {
                      webExtensionInitialLoadWaiterProvider: @escaping @MainActor () -> WebExtensionInitialLoadWaiter? = {
                          guard #available(macOS 15.4, *) else { return nil }
                          return NSApp.delegateTyped.webExtensionLifecycleCoordinator?.initialLoadWaiter
-                     }
+                     },
+                     extensionsAutofillDropdownPromoDelegate: ExtensionsPromoDelegate? = nil
     ) {
 
         let duckPlayer = duckPlayer
@@ -247,7 +249,8 @@ protocol TabDelegate: ContentOverlayUserScriptDelegate {
                   themeManager: themeManager ?? NSApp.delegateTyped.themeManager,
                   eventHub: eventHub ?? NSApp.delegateTyped.eventHubIntegration.eventHub,
                   webExtensionManagerProvider: webExtensionManagerProvider,
-                  webExtensionInitialLoadWaiterProvider: webExtensionInitialLoadWaiterProvider
+                  webExtensionInitialLoadWaiterProvider: webExtensionInitialLoadWaiterProvider,
+                  extensionsAutofillDropdownPromoDelegate: extensionsAutofillDropdownPromoDelegate ?? NSApp.delegateTyped.extensionsAutofillDropdownPromoDelegate
         )
     }
 
@@ -302,7 +305,8 @@ protocol TabDelegate: ContentOverlayUserScriptDelegate {
          themeManager: ThemeManaging,
          eventHub: EventHubManaging,
          webExtensionManagerProvider: @escaping @MainActor () -> WebExtensionManaging?,
-         webExtensionInitialLoadWaiterProvider: @escaping @MainActor () -> WebExtensionInitialLoadWaiter?
+         webExtensionInitialLoadWaiterProvider: @escaping @MainActor () -> WebExtensionInitialLoadWaiter?,
+         extensionsAutofillDropdownPromoDelegate: ExtensionsPromoDelegate
     ) {
         self._id = id
         self.uuid = uuid ?? UUID().uuidString
@@ -392,7 +396,8 @@ protocol TabDelegate: ContentOverlayUserScriptDelegate {
                                                           webTrackingProtectionPreferences: webTrackingProtectionPreferences,
                                                           eventHub: eventHub,
                                                           webExtensionManagerProvider: webExtensionManagerProvider,
-                                                          webExtensionInitialLoadWaiterProvider: webExtensionInitialLoadWaiterProvider)
+                                                          webExtensionInitialLoadWaiterProvider: webExtensionInitialLoadWaiterProvider,
+                                                          extensionsAutofillDropdownPromoDelegate: extensionsAutofillDropdownPromoDelegate)
         let tabExtensionsBuilderArguments: TabExtensionsBuilderArguments = (tabIdentifier: instrumentation.currentTabIdentifier,
                                                                             tabID: self.uuid,
                                                                             isTabPinned: { tabGetter().map { tab in pinnedTabsManagerProvider.pinnedTabsManager(for: tab)?.isTabPinned(tab) ?? false } ?? false },
@@ -601,6 +606,7 @@ protocol TabDelegate: ContentOverlayUserScriptDelegate {
     let webViewDidReceiveRedirectPublisher = PassthroughSubject<Void, Never>()
     let webViewDidFailNavigationPublisher = PassthroughSubject<Void, Never>()
     let webViewRenderingProgressDidChangePublisher = PassthroughSubject<Void, Never>()
+    private let firstVisuallyNonEmptyLayoutPublisher = PassthroughSubject<Void, Never>()
     /// Fires on same-document (SPA) navigations, which `webViewDidFinishNavigationPublisher` filters out.
     let webViewDidPerformSameDocumentNavigationPublisher = PassthroughSubject<Void, Never>()
 
@@ -1061,12 +1067,10 @@ protocol TabDelegate: ContentOverlayUserScriptDelegate {
             // navigations) cancel it.
             let script = "location.replace('\(failingUrl.absoluteString.escapedJavaScriptString())')"
             self.content = .url(failingUrl, credential: nil, source: .reload)
-            if featureFlagger.isFeatureOn(.newErrorPageReload),
-               webView.evaluateJavaScriptWithoutUserGesture(script) {
+            if webView.evaluateJavaScriptWithoutUserGesture(script) {
                 return nil
             }
-            // Kill-switch fallback: legacy `javascript:` URL trampoline. Reintroduces the
-            // transient address-bar flash but preserves all the navigation semantics.
+            // Fall back to the legacy `javascript:` URL trampoline if the SPI is unavailable.
             if let redirectUrl = URL(string: "javascript:\(script)") {
                 webView.load(URLRequest(url: redirectUrl))
             }
@@ -1144,8 +1148,7 @@ protocol TabDelegate: ContentOverlayUserScriptDelegate {
 
     @MainActor
     private func shouldReload(_ url: URL, source: ReloadIfNeededSource) -> Bool {
-        /// Use unified logic if enabled to decide if URL is valid
-        guard url.isValid(usingUnifiedLogic: featureFlagger.isFeatureOn(.unifiedURLPredictor))
+        guard URL.addressBarURL(from: url.absoluteString) != nil
                 // treat debug:// URLs as valid hypertext URLs for reloading (used in UI tests to simulate connection errors)
                 || (featureFlagger.isFeatureOn(.debugURLScheme) && url.isDebugURLScheme) else { return false }
 
@@ -1271,6 +1274,28 @@ protocol TabDelegate: ContentOverlayUserScriptDelegate {
         permissions.webView = webView
 
         webViewCancellables.removeAll()
+
+        if featureFlagger.isFeatureOn(.transparentWebViewUntilFirstPaint) {
+            // WebKit paints a web view white until its page's first frame, which flashes in dark mode.
+            // Turn that off before any navigation starts: once one has, WebKit keeps showing the old
+            // frame and the change only lands with the new page's first paint.
+            webView.setValue(false, forKey: "drawsBackground")
+            // Restore the default once the page's first frame is on screen, so pages without a background of
+            // their own get white early. Restoring before that frame paints white for a frame or two, and a web
+            // view outside a window gets a fresh frame when it's added, so wait for that too.
+            firstVisuallyNonEmptyLayoutPublisher
+                .first()
+                .flatMap { [weak webView] _ -> AnyPublisher<Void, Never> in
+                    guard let webView else { return Empty().eraseToAnyPublisher() }
+                    return webView.publisher(for: \.superview).compactMap { $0 }.first().asVoid().eraseToAnyPublisher()
+                }
+                .sink { [weak webView] _ in
+                    webView?.doAfterNextPresentationUpdate {
+                        webView?.setValue(true, forKey: "drawsBackground")
+                    }
+                }
+                .store(in: &webViewCancellables)
+        }
 
         webView.observe(\.superview, options: .old) { [weak self] _, change in
             // if the webView is being added to superview - reload if needed
@@ -1624,7 +1649,8 @@ extension Tab/*: NavigationResponder*/ { // to be moved to Tab+Navigation.swift
 
     @MainActor
     private func loadErrorHTML(_ error: WKError, header: String, forUnreachableURL url: URL, alternate: Bool) {
-        let html = ErrorPageHTMLFactory.html(for: error, header: header, themeName: themeManager.theme.name)
+        let offersGames = featureFlagger.isFeatureOn(.offlineGames)
+        let html = ErrorPageHTMLFactory.html(for: error, header: header, themeName: themeManager.theme.name, offersGames: offersGames)
 
         // Fire error page shown pixel when error page is actually loaded
         if error.code == WKError.Code.webContentProcessTerminated {
@@ -1650,12 +1676,16 @@ extension Tab/*: NavigationResponder*/ { // to be moved to Tab+Navigation.swift
 
         let processDidCrash = error.userInfo[WKProcessTerminationReason.userInfoKey] != nil
         let header = processDidCrash ? UserText.webProcessCrashPageHeader : UserText.errorPageHeader
-        let html = ErrorPageHTMLFactory.html(for: error, header: header, themeName: themeName)
+        let html = ErrorPageHTMLFactory.html(for: error, header: header, themeName: themeName,
+                                             offersGames: featureFlagger.isFeatureOn(.offlineGames))
 
         webView.setDocumentHtml(html)
     }
 
     func renderingProgressDidChange(progressEvents: UInt) {
+        if progressEvents & _WKRenderingProgressEvents.firstVisuallyNonEmptyLayout.rawValue != 0 {
+            firstVisuallyNonEmptyLayoutPublisher.send()
+        }
         // Emit only after first paint event, when the white background content is not visible anymore
         if progressEvents >= _WKRenderingProgressEvents.firstVisuallyNonEmptyLayout.rawValue {
             webViewRenderingProgressDidChangePublisher.send()
@@ -1718,4 +1748,18 @@ extension Tab {
     static var objcDelegateKeyPath: String { #keyPath(objcDelegate) }
     @objc private var objcDelegate: Any? { delegate }
 
+}
+
+private extension WKWebView {
+
+    /// Runs `block` once WebKit has put the web view's next frame on screen, or right away without the SPI.
+    func doAfterNextPresentationUpdate(_ block: @escaping () -> Void) {
+        let selector = NSSelectorFromString("_doAfterNextPresentationUpdate:")
+        guard responds(to: selector) else {
+            block()
+            return
+        }
+        let objcBlock: @convention(block) () -> Void = block
+        perform(selector, with: objcBlock)
+    }
 }

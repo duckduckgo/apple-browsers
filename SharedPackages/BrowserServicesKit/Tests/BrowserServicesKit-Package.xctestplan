@@ -92,13 +92,6 @@
     {
       "target" : {
         "containerPath" : "container:",
-        "identifier" : "SyncDataProvidersTests",
-        "name" : "SyncDataProvidersTests"
-      }
-    },
-    {
-      "target" : {
-        "containerPath" : "container:",
         "identifier" : "DuckPlayerTests",
         "name" : "DuckPlayerTests"
       }
@@ -192,6 +185,13 @@
         "containerPath" : "container:",
         "identifier" : "SpecialErrorPagesTests",
         "name" : "SpecialErrorPagesTests"
+      }
+    },
+    {
+      "target" : {
+        "containerPath" : "container:",
+        "identifier" : "OfflineGamesTests",
+        "name" : "OfflineGamesTests"
       }
     },
     {

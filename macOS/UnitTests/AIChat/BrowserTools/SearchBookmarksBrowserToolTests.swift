@@ -113,6 +113,15 @@ final class SearchBookmarksBrowserToolTests: XCTestCase {
         }
     }
 
+    func testWhenBookmarksAreNotLoadedThenCallIsUnavailableAsStoreUnavailable() async {
+        let manager = LocalBookmarkManager(bookmarkStore: BookmarkStoreMock(bookmarks: []), foldersStore: BookmarkFolderStoreMock(), appearancePreferences: .mock)
+        let tool = SearchBookmarksBrowserTool(bookmarkManager: manager)
+
+        let result = await tool.execute(arguments: [:], context: context)
+
+        XCTAssertEqual(result, .failure(.unavailableBecause(.storeUnavailable)))
+    }
+
     func testWhenCalledInAFireWindowThenCallIsUnavailable() async {
         let result = await make(tree()).execute(arguments: [:], context: BrowserToolCallContext(ownerTabID: "owner", isBurner: true))
 

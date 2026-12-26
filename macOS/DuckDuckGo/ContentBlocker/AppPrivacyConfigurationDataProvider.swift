@@ -22,8 +22,8 @@ import PrivacyConfig
 final class AppPrivacyConfigurationDataProvider: EmbeddedDataProvider {
 
     public struct Constants {
-        public static let embeddedDataETag = "\"65d26996e67406d2bc054b812656a5e3\""
-        public static let embeddedDataSHA = "44b8086343faa34095d66336d387aec2e7e3a5ad6f87817cce58ae9585510434"
+        public static let embeddedDataETag = "\"d88ae1e9d727f74b1f951796f293ce86\""
+        public static let embeddedDataSHA = "840ce60919895f29294430fcd91940252c39a4f58f82771d4ef50001da471339"
     }
 
     public enum EnvironmentKeys {

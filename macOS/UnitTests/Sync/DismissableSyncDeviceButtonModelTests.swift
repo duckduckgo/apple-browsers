@@ -260,10 +260,12 @@ final class DismissableSyncDeviceButtonModelTests: XCTestCase {
 final class MockSyncDeviceFlowLauncher: SyncDeviceFlowLaunching {
     var startDeviceSyncFlowCalled = false
     private(set) var startDeviceSyncFlowSources: [SyncDeviceButtonTouchpoint] = []
+    private(set) var startDeviceSyncFlowEntryPoints: [SyncSetupEntryPoint?] = []
 
-    func startDeviceSyncFlow(source: SyncDeviceButtonTouchpoint, completion: (() -> Void)?) {
+    func startDeviceSyncFlow(source: SyncDeviceButtonTouchpoint, entryPoint: SyncSetupEntryPoint?, completion: (() -> Void)?) {
         startDeviceSyncFlowCalled = true
         startDeviceSyncFlowSources.append(source)
+        startDeviceSyncFlowEntryPoints.append(entryPoint)
         completion?()
     }
 }

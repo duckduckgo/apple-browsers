@@ -17,30 +17,25 @@
 //
 
 import Combine
-import FeatureFlags_macOS
 @_spi(Testing) import PixelKit
-import PrivacyConfig
 import XCTest
 @testable import DuckDuckGo_Privacy_Browser
 
 @MainActor
 final class WebsitePermissionDetailViewModelTests: XCTestCase {
     private var permissionManager: PermissionManagerMock!
-    private var featureFlagger: MockFeatureFlagger!
     private var defaults: WebsitePermissionDefaultsMock!
     private var pixelFiring: PixelKitMock!
 
     override func setUp() {
         super.setUp()
         permissionManager = PermissionManagerMock()
-        featureFlagger = MockFeatureFlagger(featuresStub: [FeatureFlag.aiChatNativeVoicePermissionFlow.rawValue: false])
         defaults = WebsitePermissionDefaultsMock()
         pixelFiring = PixelKitMock()
     }
 
     override func tearDown() {
         permissionManager = nil
-        featureFlagger = nil
         defaults = nil
         pixelFiring = nil
         super.tearDown()
@@ -50,7 +45,6 @@ final class WebsitePermissionDetailViewModelTests: XCTestCase {
         let model = WebsitePermissionDetailViewModel(
             initialState: WebsitePermissionDetailViewState(category: .camera),
             permissionManager: permissionManager,
-            featureFlagger: featureFlagger,
             defaults: defaults
         )
 
@@ -64,11 +58,9 @@ final class WebsitePermissionDetailViewModelTests: XCTestCase {
                 category: .camera,
                 entries: [
                     WebsitePermissionEntry(domain: "example.com", permissionType: .camera, decision: .allow, lastModified: nil),
-                ],
-                featureFlagger: featureFlagger
+                ]
             ),
             permissionManager: permissionManager,
-            featureFlagger: featureFlagger,
             defaults: defaults
         )
 
@@ -230,31 +222,31 @@ final class WebsitePermissionDetailViewModelTests: XCTestCase {
         XCTAssertTrue(permissionManager.setPermissionCalls.isEmpty)
     }
 
-    func testWhenNativeVoiceFlowChangesThenDetailHidesAndRestoresDuckAiMicrophone() throws {
+    func testWhenDuckAiMicrophoneIsPersistedThenDetailHidesItAndIgnoresActions() {
         let sut = makeSUT(
             category: .microphone,
             entries: [
                 WebsitePermissionEntry(domain: "duck.ai", permissionType: .microphone, decision: .deny, lastModified: nil),
             ]
         )
-
-        let row = try XCTUnwrap(sut.viewState.sites.first)
-        featureFlagger.featuresStub[FeatureFlag.aiChatNativeVoicePermissionFlow.rawValue] = true
-        sut.send(action: .changeDecision(rowID: row.id, decision: .allow))
-        sut.send(action: .remove(rowID: row.id))
-        XCTAssertTrue(permissionManager.setPermissionCalls.isEmpty)
-        XCTAssertEqual(permissionManager.persistedDecision(forDomain: "duck.ai", permissionType: .microphone), .deny)
-
-        waitForDetailStateUpdate(sut) {
-            featureFlagger.triggerUpdate()
-        }
         XCTAssertTrue(sut.viewState.isEmpty)
 
-        featureFlagger.featuresStub[FeatureFlag.aiChatNativeVoicePermissionFlow.rawValue] = false
-        waitForDetailStateUpdate(sut) {
-            featureFlagger.triggerUpdate()
-        }
-        XCTAssertEqual(sut.viewState.sites.map(\.domain), ["duck.ai"])
+        let row = WebsitePermissionDetailViewState.SiteRow(
+            domain: "duck.ai",
+            permissionType: .microphone,
+            decision: .deny,
+            externalAppName: nil,
+            availableDecisions: [.ask, .allow, .deny]
+        )
+        let staleSUT = WebsitePermissionDetailViewModel(
+            initialState: .init(category: .microphone, sites: [row]),
+            permissionManager: permissionManager,
+            defaults: defaults
+        )
+        staleSUT.send(action: .changeDecision(rowID: row.id, decision: .allow))
+        staleSUT.send(action: .remove(rowID: row.id))
+        XCTAssertTrue(permissionManager.setPermissionCalls.isEmpty)
+        XCTAssertEqual(permissionManager.persistedDecision(forDomain: "duck.ai", permissionType: .microphone), .deny)
     }
 
     // MARK: - Default control
@@ -265,7 +257,6 @@ final class WebsitePermissionDetailViewModelTests: XCTestCase {
         let model = WebsitePermissionDetailViewModel(
             initialState: WebsitePermissionDetailViewState(category: .camera),
             permissionManager: permissionManager,
-            featureFlagger: featureFlagger,
             defaults: defaults
         )
 
@@ -526,7 +517,6 @@ final class WebsitePermissionDetailViewModelTests: XCTestCase {
         return WebsitePermissionDetailViewModel(
             initialState: .init(category: .externalApps, searchQuery: searchQuery, sites: sites),
             permissionManager: permissionManager,
-            featureFlagger: featureFlagger,
             defaults: defaults
         )
     }
@@ -539,11 +529,9 @@ final class WebsitePermissionDetailViewModelTests: XCTestCase {
         let model = WebsitePermissionDetailViewModel(
             initialState: WebsitePermissionDetailViewState(
                 category: category,
-                entries: entries,
-                featureFlagger: featureFlagger
+                entries: entries
             ),
             permissionManager: permissionManager,
-            featureFlagger: featureFlagger,
             defaults: defaults,
             pixelFiring: pixelFiring
         )

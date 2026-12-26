@@ -76,6 +76,10 @@ extension OnboardingPersonalizationManager {
         aiModelSettings.selectedAIModel = model
     }
 
+    public func clearAIChatModel() {
+        aiModelSettings.selectedAIModel = nil
+    }
+
 }
 
 // MARK: - OnboardingAIChatNewTabPersonalizing

@@ -17,14 +17,19 @@
 //  limitations under the License.
 //
 
-import Core
+import AppStatistics
 import Onboarding
 @_spi(Testing) import Persistence
+@_spi(Testing) import PixelKit
 import PrivacyConfig
+@_spi(Testing) import Subscription
 import SetDefaultBrowserTestSupport
 import SystemSettingsPiPTutorialTestSupport
 import Testing
 import XCTest
+import FeatureFlags_iOS
+
+private typealias Cohort = FeatureFlag.OnboardingReinstallerQuickSetupCohort
 
 @testable import DuckDuckGo
 
@@ -37,7 +42,7 @@ final class OnboardingIntroViewModelTests: XCTestCase {
     private var systemSettingsPiPTutorialManager: MockSystemSettingsPiPTutorialManager!
     private var tutorialSettingsMock: MockTutorialSettings!
     private var appIconProvider: (() -> AppIcon)!
-    private var addressBarPositionProvider: (() -> AddressBarPosition)!
+    private var addressBarPositionStore: AddressBarPositionStore!
     private var contentProviderMock: MockOnboardingIntroContentProvider!
 
     override func setUp() {
@@ -50,7 +55,7 @@ final class OnboardingIntroViewModelTests: XCTestCase {
         tutorialSettingsMock = MockTutorialSettings(hasSeenOnboarding: false)
         contentProviderMock = MockOnboardingIntroContentProvider()
         appIconProvider = { .defaultAppIcon }
-        addressBarPositionProvider = { .top }
+        addressBarPositionStore = AddressBarPositionStore(.top)
     }
 
     override func tearDown() {
@@ -61,7 +66,7 @@ final class OnboardingIntroViewModelTests: XCTestCase {
         systemSettingsPiPTutorialManager = nil
         tutorialSettingsMock = nil
         appIconProvider = nil
-        addressBarPositionProvider = nil
+        addressBarPositionStore = nil
         contentProviderMock = nil
         super.tearDown()
     }
@@ -106,19 +111,7 @@ final class OnboardingIntroViewModelTests: XCTestCase {
         XCTAssertEqual(systemSettingsPiPTutorialManager.capturedDestination, .defaultBrowser)
     }
 
-    // MARK: iPhone Flow
-
-    func testWhenSubscribeToViewStateAndIsIphoneFlowThenShouldSendLanding() {
-        // GIVEN
-        onboardingManagerMock.onboardingSteps = OnboardingStepsHelper.expectedIPhoneSteps(isReturningUser: false)
-        let sut = makeSUT()
-
-        // WHEN
-        let result = sut.state
-
-        // THEN
-        XCTAssertEqual(result, .landing(.mock))
-    }
+    // MARK: Default Flow
 
     func testWhenRestoreActionProvided_PerformRestoreInvokesAction_AndDefersContextualDaxDialogsDismissal() {
         // GIVEN
@@ -141,16 +134,16 @@ final class OnboardingIntroViewModelTests: XCTestCase {
     func testWhenRestoreActionProvided_AndOnboardingCompletes_ThenDisablesContextualDaxDialogs() {
         // GIVEN
         let restorePromptHandlerMock = MockRestorePromptHandler()
-        onboardingManagerMock.onboardingSteps = OnboardingStepsHelper.expectedIPhoneSteps(isReturningUser: true)
+        onboardingManagerMock.onboardingSteps = OnboardingStepsHelper.expectedDefaultFlowSteps(isReturningUser: true)
         let sut = makeSUT(
-            currentOnboardingStep: .searchExperienceSelection,
+            currentOnboardingStep: .duckAIQuerySelection,
             restorePromptHandler: restorePromptHandlerMock
         )
         sut.restoreSyncAccountAction()
         XCTAssertFalse(contextualDaxDialogs.didCallDisableDaxDialogs)
 
         // WHEN
-        sut.selectSearchExperienceAction()
+        sut.selectDuckAIQueryAction(selection: .search)
 
         // THEN
         XCTAssertTrue(contextualDaxDialogs.didCallDisableDaxDialogs)
@@ -158,14 +151,17 @@ final class OnboardingIntroViewModelTests: XCTestCase {
 
     func testWhenOnboardingCompletes_AndRestoreActionNotInvoked_ThenDoesNotDisableContextualDaxDialogs() {
         // GIVEN
-        onboardingManagerMock.onboardingSteps = OnboardingStepsHelper.expectedIPhoneSteps(isReturningUser: false)
-        let sut = makeSUT(currentOnboardingStep: .addressBarPositionSelection)
+        onboardingManagerMock.onboardingSteps = OnboardingStepsHelper.expectedDefaultFlowSteps()
+        let sut = makeSUT(currentOnboardingStep: .duckAIQuerySelection)
+        var didComplete = false
+        sut.onCompletingOnboardingIntro = { didComplete = true }
         XCTAssertFalse(contextualDaxDialogs.didCallDisableDaxDialogs)
 
         // WHEN
-        sut.selectAddressBarPositionAction()
+        sut.selectDuckAIQueryAction(selection: .search)
 
         // THEN
+        XCTAssertTrue(didComplete)
         XCTAssertFalse(contextualDaxDialogs.didCallDisableDaxDialogs)
     }
 
@@ -173,7 +169,7 @@ final class OnboardingIntroViewModelTests: XCTestCase {
         // GIVEN
         let restorePromptHandlerMock = MockRestorePromptHandler()
         restorePromptHandlerMock.isEligibleForRestorePromptValue = true
-        onboardingManagerMock.onboardingSteps = OnboardingStepsHelper.expectedIPhoneSteps(isReturningUser: true)
+        onboardingManagerMock.onboardingSteps = OnboardingStepsHelper.expectedDefaultFlowSteps(isReturningUser: true)
         let sut = makeSUT(
             currentOnboardingStep: .introDialog(isReturningUser: true),
             restorePromptHandler: restorePromptHandlerMock
@@ -208,7 +204,7 @@ final class OnboardingIntroViewModelTests: XCTestCase {
         // GIVEN
         let restorePromptHandlerMock = MockRestorePromptHandler()
         restorePromptHandlerMock.isEligibleForRestorePromptValue = false
-        onboardingManagerMock.onboardingSteps = OnboardingStepsHelper.expectedIPhoneSteps(isReturningUser: true)
+        onboardingManagerMock.onboardingSteps = OnboardingStepsHelper.expectedDefaultFlowSteps(isReturningUser: true)
         let sut = makeSUT(
             currentOnboardingStep: .introDialog(isReturningUser: true),
             restorePromptHandler: restorePromptHandlerMock
@@ -225,7 +221,7 @@ final class OnboardingIntroViewModelTests: XCTestCase {
         // GIVEN
         let restorePromptHandlerMock = MockRestorePromptHandler()
         restorePromptHandlerMock.isEligibleForRestorePromptValue = true
-        onboardingManagerMock.onboardingSteps = OnboardingStepsHelper.expectedIPhoneSteps(isReturningUser: false)
+        onboardingManagerMock.onboardingSteps = OnboardingStepsHelper.expectedDefaultFlowSteps()
         let sut = makeSUT(
             currentOnboardingStep: .introDialog(isReturningUser: false),
             restorePromptHandler: restorePromptHandlerMock
@@ -238,9 +234,9 @@ final class OnboardingIntroViewModelTests: XCTestCase {
         XCTAssertEqual(sut.state, .onboarding(.init(type: .startOnboardingDialog(content: .mock, type: .default), step: .hidden)))
     }
 
-    func testWhenOnAppearIsCalled_AndIsNewUser_AndAndIsIphoneFlow_ThenViewStateChangesToStartOnboardingDialogAndProgressIsHidden() throws {
+    func testWhenOnAppearIsCalled_AndIsNewUser_ThenViewStateChangesToStartOnboardingDialogAndProgressIsHidden() throws {
         // GIVEN
-        onboardingManagerMock.onboardingSteps = OnboardingStepsHelper.expectedIPhoneSteps(isReturningUser: false)
+        onboardingManagerMock.onboardingSteps = OnboardingStepsHelper.expectedDefaultFlowSteps()
         let currentStep = try XCTUnwrap(onboardingManagerMock.onboardingSteps.first)
         let sut = makeSUT(currentOnboardingStep: currentStep)
         XCTAssertEqual(sut.state, .landing(.mock))
@@ -252,9 +248,9 @@ final class OnboardingIntroViewModelTests: XCTestCase {
         XCTAssertEqual(sut.state, .onboarding(.init(type: .startOnboardingDialog(content: .mock, type: .default), step: .hidden)))
     }
 
-    func testWhenOnAppearIsCalled_AndIsReturningUser_AndAndIsIphoneFlow_ThenViewStateChangesToStartOnboardingDialogAndProgressIsHidden() throws {
+    func testWhenOnAppearIsCalled_AndIsReturningUser_ThenViewStateChangesToStartOnboardingDialogAndProgressIsHidden() throws {
         // GIVEN
-        onboardingManagerMock.onboardingSteps = OnboardingStepsHelper.expectedIPhoneSteps(isReturningUser: true)
+        onboardingManagerMock.onboardingSteps = OnboardingStepsHelper.expectedDefaultFlowSteps(isReturningUser: true)
         let currentStep = try XCTUnwrap(onboardingManagerMock.onboardingSteps.first)
         let sut = makeSUT(currentOnboardingStep: currentStep)
         XCTAssertEqual(sut.state, .landing(.mock))
@@ -266,243 +262,93 @@ final class OnboardingIntroViewModelTests: XCTestCase {
         XCTAssertEqual(sut.state, .onboarding(.init(type: .startOnboardingDialog(content: .mock, type: .skipTutorial), step: .hidden)))
     }
 
-    func testWhenStartOnboardingActionResumingTrueIsCalled_AndIsIphoneFlow_ThenViewStateChangesToBrowsersComparisonDialogAndProgressIs1of5() throws {
+    func testWhenConfirmSkipOnboarding_ThenDismissOnboardingAndDisableDaxDialogs() throws {
         // GIVEN
-        onboardingManagerMock.onboardingSteps = OnboardingStepsHelper.expectedIPhoneSteps(isReturningUser: true)
+        onboardingManagerMock.onboardingSteps = OnboardingStepsHelper.expectedDefaultFlowSteps(isReturningUser: true)
         let currentStep = try XCTUnwrap(onboardingManagerMock.onboardingSteps.first)
         let sut = makeSUT(currentOnboardingStep: currentStep)
+        var didCallDismissOnboarding = false
+        sut.onCompletingOnboardingIntro = {
+            didCallDismissOnboarding = true
+        }
+        XCTAssertFalse(contextualDaxDialogs.didCallDisableDaxDialogs)
+        XCTAssertFalse(didCallDismissOnboarding)
 
         // WHEN
-        sut.startOnboardingAction(isResumingOnboarding: true)
+        sut.confirmSkipOnboardingAction()
+
+        XCTAssertTrue(contextualDaxDialogs.didCallDisableDaxDialogs)
+        XCTAssertTrue(didCallDismissOnboarding)
+    }
+
+    func testWhenCancelSetDefaultBrowserActionIsCalledThenSkippedPixelFiresAndFlowAdvances() {
+        // GIVEN
+        onboardingManagerMock.onboardingSteps = OnboardingStepsHelper.expectedDefaultFlowSteps()
+        let sut = makeSUT(currentOnboardingStep: .setDefaultBrowser)
+
+        // WHEN
+        sut.cancelSetDefaultBrowserAction()
 
         // THEN
+        XCTAssertTrue(pixelReporterMock.didCallMeasureSetDefaultBrowserSkipped)
+        XCTAssertEqual(sut.state, .onboarding(.init(type: .chooseSearchExperienceDialog(content: .mock), step: .init(currentStep: 2, totalSteps: 5))))
+    }
+
+    func testDefaultFlowOnIPhoneShowsEachStepWithItsProgress() {
+        // GIVEN an iPhone user on the Download Screen
+        onboardingManagerMock.onboardingSteps = OnboardingStepsHelper.expectedDownloadReasonSteps(isReturningUser: false)
+        onboardingManagerMock.stubbedRemainingSteps = OnboardingStepsHelper.expectedRemainingSteps(for: .browserPrivately, isIphone: true)
+        let sut = makeSUT(currentOnboardingStep: .downloadReasonSelection)
+        var didComplete = false
+        sut.onCompletingOnboardingIntro = { didComplete = true }
+
+        // WHEN / THEN
+        sut.selectDownloadReasonAction(.browserPrivately)
         XCTAssertEqual(sut.state, .onboarding(.init(type: .setDefaultBrowserDialog(content: .mockBrowser), step: .init(currentStep: 1, totalSteps: 5))))
-    }
 
-    func testWhenConfirmSkipOnboarding_andIsIphoneFlow_ThenDismissOnboardingAndDisableDaxDialogs() throws {
-        // GIVEN
-        onboardingManagerMock.onboardingSteps = OnboardingStepsHelper.expectedIPhoneSteps(isReturningUser: true)
-        let currentStep = try XCTUnwrap(onboardingManagerMock.onboardingSteps.first)
-        let sut = makeSUT(currentOnboardingStep: currentStep)
-        var didCallDismissOnboarding = false
-        sut.onCompletingOnboardingIntro = {
-            didCallDismissOnboarding = true
-        }
-        XCTAssertFalse(contextualDaxDialogs.didCallDisableDaxDialogs)
-        XCTAssertFalse(didCallDismissOnboarding)
-
-        // WHEN
-        sut.confirmSkipOnboardingAction()
-
-        XCTAssertTrue(contextualDaxDialogs.didCallDisableDaxDialogs)
-        XCTAssertTrue(didCallDismissOnboarding)
-    }
-
-    func testWhenSetDefaultBrowserActionIsCalledAndIsIphoneFlowThenViewStateChangesToAddToDockPromoDialogAndProgressIs2Of5() {
-        // GIVEN
-        onboardingManagerMock.onboardingSteps = OnboardingStepsHelper.expectedIPhoneSteps(isReturningUser: false)
-        let sut = makeSUT(currentOnboardingStep: .setDefaultBrowser)
-
-        // WHEN
         sut.setDefaultBrowserAction()
+        XCTAssertEqual(sut.state, .onboarding(.init(type: .chooseSearchExperienceDialog(content: .mock), step: .init(currentStep: 2, totalSteps: 5))))
 
-        // THEN
-        XCTAssertEqual(sut.state, .onboarding(.init(type: .addToDockPromoDialog(content: .mock), step: .init(currentStep: 2, totalSteps: 5))))
-    }
-
-    func testWhenCancelSetDefaultBrowserActionIsCalledAndIsIphoneFlowThenViewStateChangesToAddToDockPromoDialogAndProgressIs2Of5() {
-        // GIVEN
-        onboardingManagerMock.onboardingSteps = OnboardingStepsHelper.expectedIPhoneSteps(isReturningUser: false)
-        let sut = makeSUT(currentOnboardingStep: .setDefaultBrowser)
-
-        // WHEN
-        sut.cancelSetDefaultBrowserAction()
-
-        // THEN
-        XCTAssertTrue(pixelReporterMock.didCallMeasureSetDefaultBrowserSkipped)
-        XCTAssertEqual(sut.state, .onboarding(.init(type: .addToDockPromoDialog(content: .mock), step: .init(currentStep: 2, totalSteps: 5))))
-    }
-
-    func testWhenAddtoDockContinueActionIsCalledAndIsIphoneFlowThenThenViewStateChangesToChooseAppIconAndProgressIs3of5() {
-        // GIVEN
-        onboardingManagerMock.onboardingSteps = OnboardingStepsHelper.expectedIPhoneSteps(isReturningUser: false)
-        let sut = makeSUT(currentOnboardingStep: .addToDockPromo)
-
-        // WHEN
-        sut.addToDockContinueAction(isShowingAddToDockTutorial: false)
-
-        // THEN
-        XCTAssertEqual(sut.state, .onboarding(.init(type: .chooseAppIconDialog(content: .mock), step: .init(currentStep: 3, totalSteps: 5))))
-    }
-
-    func testWhenAppIconPickerContinueActionIsCalledAndIsIphoneFlowThenViewStateChangesToChooseAddressBarPositionDialogAndProgressIs4Of5() {
-        // GIVEN
-        onboardingManagerMock.onboardingSteps = OnboardingStepsHelper.expectedIPhoneSteps(isReturningUser: false)
-        let sut = makeSUT(currentOnboardingStep: .appIconSelection)
-
-        // WHEN
-        sut.appIconPickerContinueAction()
-
-        // THEN
-        XCTAssertEqual(sut.state, .onboarding(.init(type: .chooseAddressBarPositionDialog(content: .mock), step: .init(currentStep: 4, totalSteps: 5))))
-    }
-
-    func testWhenSelectAddressBarPositionActionIsCalledAndIsIphoneFlowThenViewStateChangesToChooseSearchExperienceDialogAndProgressIs5Of5() {
-        // GIVEN
-        onboardingManagerMock.onboardingSteps = OnboardingStepsHelper.expectedIPhoneSteps(isReturningUser: false)
-        let sut = makeSUT(currentOnboardingStep: .addressBarPositionSelection)
-
-        // WHEN
-        sut.selectAddressBarPositionAction()
-
-        // THEN
-        XCTAssertEqual(sut.state, .onboarding(.init(type: .chooseSearchExperienceDialog(content: .mock), step: .init(currentStep: 5, totalSteps: 5))))
-    }
-
-    func testWhenSelectSearchExperienceDialogActionIsCalledAndIsIphoneFlowThenOnCompletingOnboardingIntroIsCalled() {
-        // GIVEN
-        var didCallOnCompletingOnboardingIntro = false
-        onboardingManagerMock.onboardingSteps = OnboardingStepsHelper.expectedIPhoneSteps(isReturningUser: false)
-        let sut = makeSUT(currentOnboardingStep: .searchExperienceSelection)
-        sut.onCompletingOnboardingIntro = {
-            didCallOnCompletingOnboardingIntro = true
-        }
-        XCTAssertFalse(didCallOnCompletingOnboardingIntro)
-
-        // WHEN
         sut.selectSearchExperienceAction()
+        XCTAssertEqual(sut.state, .onboarding(.init(type: .chooseAddressBarPositionDialog(content: .mock), step: .init(currentStep: 3, totalSteps: 5))))
 
-        // THEN
-        XCTAssertTrue(didCallOnCompletingOnboardingIntro)
-    }
+        sut.selectAddressBarPositionAction()
+        XCTAssertEqual(sut.state, .onboarding(.init(type: .addToDockPromoDialog(content: .mock), step: .init(currentStep: 4, totalSteps: 5))))
 
-    // MARK: iPad
+        sut.addToDockContinueAction(isShowingAddToDockTutorial: false)
+        XCTAssertEqual(sut.state, .onboarding(.init(type: .chooseAppIconDialog(content: .mock), step: .init(currentStep: 5, totalSteps: 5))))
 
-    func testWhenSubscribeToViewStateAndIsIpadFlowThenShouldSendLanding() {
-        // GIVEN
-        onboardingManagerMock.onboardingSteps = OnboardingStepsHelper.expectedIPadSteps(isReturningUser: false)
-        let sut = makeSUT()
-
-        // WHEN
-        let result = sut.state
-
-        // THEN
-        XCTAssertEqual(result, .landing(.mock))
-    }
-
-    func testWhenOnAppearIsCalled_AndIsNewUser_AndAndIsIpadFlow_ThenViewStateChangesToStartOnboardingDialogAndProgressIsHidden() throws {
-        // GIVEN
-        onboardingManagerMock.onboardingSteps = OnboardingStepsHelper.expectedIPadSteps(isReturningUser: false)
-        let currentStep = try XCTUnwrap(onboardingManagerMock.onboardingSteps.first)
-        let sut = makeSUT(currentOnboardingStep: currentStep)
-        XCTAssertEqual(sut.state, .landing(.mock))
-
-        // WHEN
-        sut.onAppear()
-
-        // THEN
-        XCTAssertEqual(sut.state, .onboarding(.init(type: .startOnboardingDialog(content: .mock, type: .default), step: .hidden)))
-    }
-
-    func testWhenOnAppearIsCalled_AndIsReturningUser_AndAndIsIpadFlow_ThenViewStateChangesToStartOnboardingDialogAndProgressIsHidden() throws {
-        // GIVEN
-        onboardingManagerMock.onboardingSteps = OnboardingStepsHelper.expectedIPadSteps(isReturningUser: true)
-        let currentStep = try XCTUnwrap(onboardingManagerMock.onboardingSteps.first)
-        let sut = makeSUT(currentOnboardingStep: currentStep)
-        XCTAssertEqual(sut.state, .landing(.mock))
-
-        // WHEN
-        sut.onAppear()
-
-        // THEN
-        XCTAssertEqual(sut.state, .onboarding(.init(type: .startOnboardingDialog(content: .mock, type: .skipTutorial), step: .hidden)))
-    }
-
-    func testWhenStartOnboardingActionResumingTrueIsCalled_AndIsIpadFlow_ThenViewStateChangesToBrowsersComparisonDialogAndProgressIs2of4() throws {
-        // GIVEN
-        onboardingManagerMock.onboardingSteps = OnboardingStepsHelper.expectedIPadSteps(isReturningUser: true)
-        let currentStep = try XCTUnwrap(onboardingManagerMock.onboardingSteps.first)
-        let sut = makeSUT(currentOnboardingStep: currentStep)
-
-        // WHEN
-        sut.startOnboardingAction(isResumingOnboarding: true)
-
-        // THEN
-        XCTAssertEqual(sut.state, .onboarding(.init(type: .setDefaultBrowserDialog(content: .mockBrowser), step: .init(currentStep: 1, totalSteps: 2))))
-    }
-
-    func testWhenConfirmSkipOnboarding_andIsIpadFlow_ThenDismissOnboardingAndDisableDaxDialogs() throws {
-        // GIVEN
-        onboardingManagerMock.onboardingSteps = OnboardingStepsHelper.expectedIPadSteps(isReturningUser: true)
-        let currentStep = try XCTUnwrap(onboardingManagerMock.onboardingSteps.first)
-        let sut = makeSUT(currentOnboardingStep: currentStep)
-        var didCallDismissOnboarding = false
-        sut.onCompletingOnboardingIntro = {
-            didCallDismissOnboarding = true
-        }
-        XCTAssertFalse(contextualDaxDialogs.didCallDisableDaxDialogs)
-        XCTAssertFalse(didCallDismissOnboarding)
-
-        // WHEN
-        sut.confirmSkipOnboardingAction()
-
-        XCTAssertTrue(contextualDaxDialogs.didCallDisableDaxDialogs)
-        XCTAssertTrue(didCallDismissOnboarding)
-    }
-
-    func testWhenStartOnboardingActionIsCalledAndIsIpadFlowThenViewStateChangesToBrowsersComparisonDialogAndProgressIs1Of3() {
-        // GIVEN
-        onboardingManagerMock.onboardingSteps = OnboardingStepsHelper.expectedIPadSteps(isReturningUser: false)
-        let sut = makeSUT()
-        XCTAssertEqual(sut.state, .landing(.mock))
-
-        // WHEN
-        sut.startOnboardingAction()
-
-        // THEN
-        XCTAssertEqual(sut.state, .onboarding(.init(type: .setDefaultBrowserDialog(content: .mockBrowser), step: .init(currentStep: 1, totalSteps: 2))))
-    }
-
-    func testWhenSetDefaultBrowserActionIsCalledAndIsIpadFlowThenViewStateChangesToChooseAppIconDialogAndProgressIs2Of3() {
-        // GIVEN
-        onboardingManagerMock.onboardingSteps = OnboardingStepsHelper.expectedIPadSteps(isReturningUser: false)
-        let sut = makeSUT(currentOnboardingStep: .setDefaultBrowser)
-
-        // WHEN
-        sut.setDefaultBrowserAction()
-
-        // THEN
-        XCTAssertEqual(sut.state, .onboarding(.init(type: .chooseAppIconDialog(content: .mock), step: .init(currentStep: 2, totalSteps: 2))))
-    }
-
-    func testWhenCancelSetDefaultBrowserActionIsCalledAndIsIpadFlowThenViewStateChangesToChooseAppIconDialogAndProgressIs2Of3() {
-        // GIVEN
-        onboardingManagerMock.onboardingSteps = OnboardingStepsHelper.expectedIPadSteps(isReturningUser: false)
-        let sut = makeSUT(currentOnboardingStep: .setDefaultBrowser)
-
-        // WHEN
-        sut.cancelSetDefaultBrowserAction()
-
-        // THEN
-        XCTAssertTrue(pixelReporterMock.didCallMeasureSetDefaultBrowserSkipped)
-        XCTAssertEqual(sut.state, .onboarding(.init(type: .chooseAppIconDialog(content: .mock), step: .init(currentStep: 2, totalSteps: 2))))
-    }
-
-    func testWhenAppIconPickerContinueActionIsCalledAndIsIphoneFlowThenOnCompletingOnboardingIntroIsCalled() {
-        // GIVEN
-        var didCallOnCompletingOnboardingIntro = false
-        onboardingManagerMock.onboardingSteps = OnboardingStepsHelper.expectedIPadSteps(isReturningUser: false)
-        let sut = makeSUT(currentOnboardingStep: .appIconSelection)
-        sut.onCompletingOnboardingIntro = {
-            didCallOnCompletingOnboardingIntro = true
-        }
-        XCTAssertFalse(didCallOnCompletingOnboardingIntro)
-
-        // WHEN
+        // The default flow hides the step counter on the Duck.ai query screen.
         sut.appIconPickerContinueAction()
+        XCTAssertEqual(sut.state, .onboarding(.init(type: .duckAIQueryDialog(content: .mock), step: .hidden)))
 
-        // THEN
-        XCTAssertTrue(didCallOnCompletingOnboardingIntro)
+        sut.selectDuckAIQueryAction(selection: .search)
+        XCTAssertTrue(didComplete)
+    }
+
+    func testDefaultFlowOnIPadShowsEachStepWithItsProgress() {
+        // GIVEN an iPad user on the Download Screen
+        onboardingManagerMock.onboardingSteps = OnboardingStepsHelper.expectedDownloadReasonSteps(isReturningUser: false)
+        onboardingManagerMock.stubbedRemainingSteps = OnboardingStepsHelper.expectedRemainingSteps(for: .browserPrivately, isIphone: false)
+        let sut = makeSUT(currentOnboardingStep: .downloadReasonSelection)
+        var didComplete = false
+        sut.onCompletingOnboardingIntro = { didComplete = true }
+
+        // WHEN / THEN - no Address Bar Position or Add to Dock on iPad
+        sut.selectDownloadReasonAction(.browserPrivately)
+        XCTAssertEqual(sut.state, .onboarding(.init(type: .setDefaultBrowserDialog(content: .mockBrowser), step: .init(currentStep: 1, totalSteps: 3))))
+
+        sut.setDefaultBrowserAction()
+        XCTAssertEqual(sut.state, .onboarding(.init(type: .chooseSearchExperienceDialog(content: .mock), step: .init(currentStep: 2, totalSteps: 3))))
+
+        sut.selectSearchExperienceAction()
+        XCTAssertEqual(sut.state, .onboarding(.init(type: .chooseAppIconDialog(content: .mock), step: .init(currentStep: 3, totalSteps: 3))))
+
+        sut.appIconPickerContinueAction()
+        XCTAssertEqual(sut.state, .onboarding(.init(type: .duckAIQueryDialog(content: .mock), step: .hidden)))
+
+        sut.selectDuckAIQueryAction(selection: .search)
+        XCTAssertTrue(didComplete)
     }
 
     // MARK: Duck.ai Flow
@@ -642,13 +488,14 @@ final class OnboardingIntroViewModelTests: XCTestCase {
         XCTAssertTrue(pixelReporterMock.didCallMeasureOnboardingIntroImpression)
     }
 
-    func testWhenStartOnboardingActionIsCalledThenPixelReporterMeasureBrowserComparisonImpression() {
+    func testWhenSelectDownloadReasonActionIsCalledThenPixelReporterMeasureBrowserComparisonImpression() {
         // GIVEN
-        let sut = makeSUT()
+        onboardingManagerMock.stubbedRemainingSteps = OnboardingStepsHelper.expectedRemainingSteps(for: .browserPrivately)
+        let sut = makeSUT(currentOnboardingStep: .downloadReasonSelection)
         XCTAssertFalse(pixelReporterMock.didCallMeasureSetDefaultBrowserImpression)
 
         // WHEN
-        sut.startOnboardingAction()
+        sut.selectDownloadReasonAction(.browserPrivately)
 
         // THEN
         XCTAssertTrue(pixelReporterMock.didCallMeasureSetDefaultBrowserImpression)
@@ -668,12 +515,12 @@ final class OnboardingIntroViewModelTests: XCTestCase {
 
     func testWhenAppIconScreenPresentedThenPixelReporterMeasureAppIconImpression() {
         // GIVEN
-        onboardingManagerMock.onboardingSteps = OnboardingStepsHelper.expectedIPadSteps(isReturningUser: false)
-        let sut = makeSUT(currentOnboardingStep: .setDefaultBrowser)
-        XCTAssertFalse(pixelReporterMock.didCallMeasureSetDefaultBrowserImpression)
+        onboardingManagerMock.onboardingSteps = OnboardingStepsHelper.expectedDefaultFlowSteps()
+        let sut = makeSUT(currentOnboardingStep: .addToDockPromo)
+        XCTAssertFalse(pixelReporterMock.didCallMeasureChooseAppIconImpression)
 
         // WHEN
-        sut.setDefaultBrowserAction()
+        sut.addToDockContinueAction(isShowingAddToDockTutorial: false)
 
         // THEN
         XCTAssertTrue(pixelReporterMock.didCallMeasureChooseAppIconImpression)
@@ -709,12 +556,12 @@ final class OnboardingIntroViewModelTests: XCTestCase {
 
     func testWhenStateChangesToChooseAddressBarPositionThenPixelReporterMeasureAddressBarSelectionImpression() {
         // GIVEN
-        onboardingManagerMock.onboardingSteps = OnboardingStepsHelper.expectedIPhoneSteps(isReturningUser: false)
-        let sut = makeSUT(currentOnboardingStep: .appIconSelection)
+        onboardingManagerMock.onboardingSteps = OnboardingStepsHelper.expectedDefaultFlowSteps()
+        let sut = makeSUT(currentOnboardingStep: .searchExperienceSelection)
         XCTAssertFalse(pixelReporterMock.didCallMeasureAddressBarPositionSelectionImpression)
 
         // WHEN
-        sut.appIconPickerContinueAction()
+        sut.selectSearchExperienceAction()
 
         // THEN
         XCTAssertTrue(pixelReporterMock.didCallMeasureAddressBarPositionSelectionImpression)
@@ -722,7 +569,7 @@ final class OnboardingIntroViewModelTests: XCTestCase {
 
     func testWhenSelectAddressBarPositionActionIsCalledAndAddressBarPositionIsBottomThenPixelReporterMeasureChooseAddressBarPosition() {
         // GIVEN
-        addressBarPositionProvider = { .bottom }
+        addressBarPositionStore.currentAddressBarPosition = .bottom
         let sut = makeSUT()
         XCTAssertFalse(pixelReporterMock.didCallMeasureChooseAddressBarPosition)
 
@@ -736,7 +583,7 @@ final class OnboardingIntroViewModelTests: XCTestCase {
 
     func testWhenSelectAddressBarPositionActionIsCalledAndAddressBarPositionIsTopThenPixelReporterMeasureChooseAddressBarPosition() {
         // GIVEN
-        addressBarPositionProvider = { .top }
+        addressBarPositionStore.currentAddressBarPosition = .top
         let sut = makeSUT()
         XCTAssertFalse(pixelReporterMock.didCallMeasureChooseAddressBarPosition)
 
@@ -752,7 +599,7 @@ final class OnboardingIntroViewModelTests: XCTestCase {
 
     func testWhenSkipOnboardingActionIsCalledThenPixelReporterMeasureSkipOnboardingCTA() {
         // GIVEN
-        onboardingManagerMock.onboardingSteps = OnboardingStepsHelper.expectedIPhoneSteps(isReturningUser: true)
+        onboardingManagerMock.onboardingSteps = OnboardingStepsHelper.expectedDefaultFlowSteps(isReturningUser: true)
         let sut = makeSUT(currentOnboardingStep: .introDialog(isReturningUser: true))
         XCTAssertFalse(pixelReporterMock.didCallMeasureSkipOnboardingCTAAction)
 
@@ -765,7 +612,7 @@ final class OnboardingIntroViewModelTests: XCTestCase {
 
     func testWhenConfirmSkipOnboardingActionIsCalledThenPixelReporterMeasureConfirmSkipOnboardingCTA() {
         // GIVEN
-        onboardingManagerMock.onboardingSteps = OnboardingStepsHelper.expectedIPhoneSteps(isReturningUser: true)
+        onboardingManagerMock.onboardingSteps = OnboardingStepsHelper.expectedDefaultFlowSteps(isReturningUser: true)
         let sut = makeSUT(currentOnboardingStep: .introDialog(isReturningUser: true))
         XCTAssertFalse(pixelReporterMock.didCallMeasureConfirmSkipOnboardingCTAAction)
 
@@ -845,7 +692,7 @@ final class OnboardingIntroViewModelTests: XCTestCase {
 
     func testWhenConfirmSkipOnboardingActionIsCalledThenHasSkippedOnboardingIsSetToTrue() {
         // GIVEN
-        onboardingManagerMock.onboardingSteps = OnboardingStepsHelper.expectedIPhoneSteps(isReturningUser: true)
+        onboardingManagerMock.onboardingSteps = OnboardingStepsHelper.expectedDefaultFlowSteps(isReturningUser: true)
         let sut = makeSUT(currentOnboardingStep: .introDialog(isReturningUser: true))
         XCTAssertFalse(tutorialSettingsMock.hasSkippedOnboarding)
 
@@ -858,7 +705,7 @@ final class OnboardingIntroViewModelTests: XCTestCase {
 
     func testWhenStartOnboardingActionResumingTrueIsCalledThenPixelReporterMeasureResumeOnboardingCTA() {
         // GIVEN
-        onboardingManagerMock.onboardingSteps = OnboardingStepsHelper.expectedIPhoneSteps(isReturningUser: true)
+        onboardingManagerMock.onboardingSteps = OnboardingStepsHelper.expectedDefaultFlowSteps(isReturningUser: true)
         let sut = makeSUT(currentOnboardingStep: .introDialog(isReturningUser: true))
         XCTAssertFalse(pixelReporterMock.didCallMeasureResumeOnboardingCTAAction)
 
@@ -871,7 +718,7 @@ final class OnboardingIntroViewModelTests: XCTestCase {
 
     func testWhenStartOnboardingActionResumingFalseIsCalledThenPixelReporterMeasureStartOnboardingCTA() {
         // GIVEN
-        onboardingManagerMock.onboardingSteps = OnboardingStepsHelper.expectedIPhoneSteps(isReturningUser: false)
+        onboardingManagerMock.onboardingSteps = OnboardingStepsHelper.expectedDefaultFlowSteps()
         let sut = makeSUT(currentOnboardingStep: .introDialog(isReturningUser: false))
         XCTAssertFalse(pixelReporterMock.didCallMeasureStartOnboardingCTAAction)
 
@@ -886,11 +733,12 @@ final class OnboardingIntroViewModelTests: XCTestCase {
 
     func testWhenStateChangesToAddToDockPromoThenPixelReporterMeasureAddToDockPromoImpression() {
         // GIVEN
-        let sut = makeSUT(currentOnboardingStep: .setDefaultBrowser)
+        onboardingManagerMock.onboardingSteps = OnboardingStepsHelper.expectedDefaultFlowSteps()
+        let sut = makeSUT(currentOnboardingStep: .addressBarPositionSelection)
         XCTAssertFalse(pixelReporterMock.didCallMeasureAddToDockPromoImpression)
 
         // WHEN
-        sut.setDefaultBrowserAction()
+        sut.selectAddressBarPositionAction()
 
         // THEN
         XCTAssertTrue(pixelReporterMock.didCallMeasureAddToDockPromoImpression)
@@ -936,12 +784,12 @@ final class OnboardingIntroViewModelTests: XCTestCase {
 
     func testWhenStateChangesToChooseSearchExperienceThenPixelReporterMeasureSearchExperienceSelectionImpression() {
         // GIVEN
-        onboardingManagerMock.onboardingSteps = OnboardingStepsHelper.expectedIPhoneSteps(isReturningUser: false)
-        let sut = makeSUT(currentOnboardingStep: .addressBarPositionSelection)
+        onboardingManagerMock.onboardingSteps = OnboardingStepsHelper.expectedDefaultFlowSteps()
+        let sut = makeSUT(currentOnboardingStep: .setDefaultBrowser)
         XCTAssertFalse(pixelReporterMock.didCallMeasureSearchExperienceSelectionImpression)
 
         // WHEN
-        sut.selectAddressBarPositionAction()
+        sut.setDefaultBrowserAction()
 
         // THEN
         XCTAssertTrue(pixelReporterMock.didCallMeasureSearchExperienceSelectionImpression)
@@ -951,7 +799,7 @@ final class OnboardingIntroViewModelTests: XCTestCase {
         // GIVEN
         let mockSearchExperienceProvider = MockOnboardingSearchExperienceProvider()
         mockSearchExperienceProvider.didEnableAIChatSearchInputDuringOnboarding = true
-        onboardingManagerMock.onboardingSteps = OnboardingStepsHelper.expectedIPhoneSteps(isReturningUser: false)
+        onboardingManagerMock.onboardingSteps = OnboardingStepsHelper.expectedDefaultFlowSteps()
         let sut = makeSUT(currentOnboardingStep: .searchExperienceSelection, onboardingSearchExperienceProvider: mockSearchExperienceProvider)
         XCTAssertFalse(pixelReporterMock.didCallMeasureChooseAIChat)
 
@@ -966,7 +814,7 @@ final class OnboardingIntroViewModelTests: XCTestCase {
         // GIVEN
         let mockSearchExperienceProvider = MockOnboardingSearchExperienceProvider()
         mockSearchExperienceProvider.didEnableAIChatSearchInputDuringOnboarding = false
-        onboardingManagerMock.onboardingSteps = OnboardingStepsHelper.expectedIPhoneSteps(isReturningUser: false)
+        onboardingManagerMock.onboardingSteps = OnboardingStepsHelper.expectedDefaultFlowSteps()
         let sut = makeSUT(currentOnboardingStep: .searchExperienceSelection, onboardingSearchExperienceProvider: mockSearchExperienceProvider)
         XCTAssertFalse(pixelReporterMock.didCallMeasureChooseSearchOnly)
 
@@ -975,120 +823,16 @@ final class OnboardingIntroViewModelTests: XCTestCase {
 
         // THEN
         XCTAssertTrue(pixelReporterMock.didCallMeasureChooseSearchOnly)
-    }
-
-    func testWhenSelectAddressBarPositionActionIsCalledAndIsIphoneFlowWithSearchExperienceThenViewStateChangesToChooseSearchExperienceDialogAndProgressIs5Of5() {
-        // GIVEN
-        onboardingManagerMock.onboardingSteps = OnboardingStepsHelper.expectedIPhoneSteps(isReturningUser: false)
-        let sut = makeSUT(currentOnboardingStep: .addressBarPositionSelection)
-
-        // WHEN
-        sut.selectAddressBarPositionAction()
-
-        // THEN
-        XCTAssertEqual(sut.state, .onboarding(.init(type: .chooseSearchExperienceDialog(content: .mock), step: .init(currentStep: 5, totalSteps: 5))))
-    }
-
-    func testWhenSelectSearchExperienceActionIsCalledAndIsIphoneFlowWithSearchExperienceThenOnCompletingOnboardingIntroIsCalled() {
-        // GIVEN
-        var didCallOnCompletingOnboardingIntro = false
-        onboardingManagerMock.onboardingSteps = OnboardingStepsHelper.expectedIPhoneSteps(isReturningUser: false)
-        let sut = makeSUT(currentOnboardingStep: .searchExperienceSelection)
-        sut.onCompletingOnboardingIntro = {
-            didCallOnCompletingOnboardingIntro = true
-        }
-        XCTAssertFalse(didCallOnCompletingOnboardingIntro)
-
-        // WHEN
-        sut.selectSearchExperienceAction()
-
-        // THEN
-        XCTAssertTrue(didCallOnCompletingOnboardingIntro)
-    }
-
-    // MARK: - iPad Search Experience Selection
-
-    func testWhenAppIconPickerContinueActionIsCalledAndIsIpadFlowWithSearchExperienceThenViewStateChangesToChooseSearchExperienceDialogAndProgressIs3Of3() {
-        // GIVEN
-        onboardingManagerMock.onboardingSteps = OnboardingStepsHelper.expectedIPadStepsWithSearchExperience(isReturningUser: false)
-        let sut = makeSUT(currentOnboardingStep: .appIconSelection)
-
-        // WHEN
-        sut.appIconPickerContinueAction()
-
-        // THEN
-        XCTAssertEqual(sut.state, .onboarding(.init(type: .chooseSearchExperienceDialog(content: .mock), step: .init(currentStep: 3, totalSteps: 3))))
-    }
-
-    func testWhenStateChangesToChooseSearchExperienceAndIsIpadFlowThenPixelReporterMeasureSearchExperienceSelectionImpression() {
-        // GIVEN
-        onboardingManagerMock.onboardingSteps = OnboardingStepsHelper.expectedIPadStepsWithSearchExperience(isReturningUser: false)
-        let sut = makeSUT(currentOnboardingStep: .appIconSelection)
-        XCTAssertFalse(pixelReporterMock.didCallMeasureSearchExperienceSelectionImpression)
-
-        // WHEN
-        sut.appIconPickerContinueAction()
-
-        // THEN
-        XCTAssertTrue(pixelReporterMock.didCallMeasureSearchExperienceSelectionImpression)
-    }
-
-    func testWhenSelectSearchExperienceActionIsCalledAndAIChatIsEnabledAndIsIpadFlowThenPixelReporterMeasureChooseAIChat() {
-        // GIVEN
-        let mockSearchExperienceProvider = MockOnboardingSearchExperienceProvider()
-        mockSearchExperienceProvider.didEnableAIChatSearchInputDuringOnboarding = true
-        onboardingManagerMock.onboardingSteps = OnboardingStepsHelper.expectedIPadStepsWithSearchExperience(isReturningUser: false)
-        let sut = makeSUT(currentOnboardingStep: .searchExperienceSelection, onboardingSearchExperienceProvider: mockSearchExperienceProvider)
-        XCTAssertFalse(pixelReporterMock.didCallMeasureChooseAIChat)
-
-        // WHEN
-        sut.selectSearchExperienceAction()
-
-        // THEN
-        XCTAssertTrue(pixelReporterMock.didCallMeasureChooseAIChat)
-    }
-
-    func testWhenSelectSearchExperienceActionIsCalledAndAIChatIsDisabledAndIsIpadFlowThenPixelReporterMeasureChooseSearchOnly() {
-        // GIVEN
-        let mockSearchExperienceProvider = MockOnboardingSearchExperienceProvider()
-        mockSearchExperienceProvider.didEnableAIChatSearchInputDuringOnboarding = false
-        onboardingManagerMock.onboardingSteps = OnboardingStepsHelper.expectedIPadStepsWithSearchExperience(isReturningUser: false)
-        let sut = makeSUT(currentOnboardingStep: .searchExperienceSelection, onboardingSearchExperienceProvider: mockSearchExperienceProvider)
-        XCTAssertFalse(pixelReporterMock.didCallMeasureChooseSearchOnly)
-
-        // WHEN
-        sut.selectSearchExperienceAction()
-
-        // THEN
-        XCTAssertTrue(pixelReporterMock.didCallMeasureChooseSearchOnly)
-    }
-
-    func testWhenSelectSearchExperienceActionIsCalledAndIsIpadFlowWithSearchExperienceThenOnCompletingOnboardingIntroIsCalled() {
-        // GIVEN
-        var didCallOnCompletingOnboardingIntro = false
-        onboardingManagerMock.onboardingSteps = OnboardingStepsHelper.expectedIPadStepsWithSearchExperience(isReturningUser: false)
-        let sut = makeSUT(currentOnboardingStep: .searchExperienceSelection)
-        sut.onCompletingOnboardingIntro = {
-            didCallOnCompletingOnboardingIntro = true
-        }
-        XCTAssertFalse(didCallOnCompletingOnboardingIntro)
-
-        // WHEN
-        sut.selectSearchExperienceAction()
-
-        // THEN
-        XCTAssertTrue(didCallOnCompletingOnboardingIntro)
     }
 
     // MARK: - Duck.ai Query Selection Step Tests
 
     func testWhenDefaultFlowAndSelectingAIChatThenQuerySelectionStepIsAlwaysInserted() {
-        // The duck.ai query selection step is inserted for all new default-flow
-        // users who choose AI chat on the search experience screen.
+        // Real default flows already contain the query step, so this flow leaves it out to test the insert.
         // GIVEN
         let mockSearchExperienceProvider = MockOnboardingSearchExperienceProvider()
         mockSearchExperienceProvider.didEnableAIChatSearchInputDuringOnboarding = true
-        onboardingManagerMock.onboardingSteps = OnboardingStepsHelper.expectedIPadStepsWithSearchExperience(isReturningUser: false)
+        onboardingManagerMock.onboardingSteps = [.introDialog(isReturningUser: false), .searchExperienceSelection]
         let sut = makeSUT(currentOnboardingStep: .searchExperienceSelection,
                           onboardingSearchExperienceProvider: mockSearchExperienceProvider)
 
@@ -1108,7 +852,8 @@ final class OnboardingIntroViewModelTests: XCTestCase {
         // GIVEN
         let mockSearchExperienceProvider = MockOnboardingSearchExperienceProvider()
         mockSearchExperienceProvider.didEnableAIChatSearchInputDuringOnboarding = false
-        onboardingManagerMock.onboardingSteps = OnboardingStepsHelper.expectedIPadStepsWithSearchExperience(isReturningUser: false)
+        // A flow without the query step.
+        onboardingManagerMock.onboardingSteps = [.introDialog(isReturningUser: false), .searchExperienceSelection]
         let sut = makeSUT(currentOnboardingStep: .searchExperienceSelection,
                           onboardingSearchExperienceProvider: mockSearchExperienceProvider)
         var didComplete = false
@@ -1154,16 +899,12 @@ final class OnboardingIntroViewModelTests: XCTestCase {
 
     func testWhenStateChangesToDuckAIQuerySelectionDialogThenImpressionPixelFires() {
         // GIVEN
-        let mockSearchExperienceProvider = MockOnboardingSearchExperienceProvider()
-        mockSearchExperienceProvider.didEnableAIChatSearchInputDuringOnboarding = true
-        onboardingManagerMock.onboardingSteps = OnboardingStepsHelper.expectedIPadStepsWithSearchExperience(isReturningUser: false)
-        let sut = makeSUT(currentOnboardingStep: .searchExperienceSelection,
-                          onboardingSearchExperienceProvider: mockSearchExperienceProvider)
+        onboardingManagerMock.onboardingSteps = OnboardingStepsHelper.expectedDefaultFlowSteps()
+        let sut = makeSUT(currentOnboardingStep: .appIconSelection)
         XCTAssertFalse(pixelReporterMock.didCallMeasureDuckAIQuerySelectionImpression)
 
         // WHEN
-        sut.onAppear()
-        sut.selectSearchExperienceAction()
+        sut.appIconPickerContinueAction()
 
         // THEN
         XCTAssertTrue(pixelReporterMock.didCallMeasureDuckAIQuerySelectionImpression)
@@ -1217,9 +958,10 @@ extension OnboardingIntroViewModelTests {
 
     func testWhenAdvancingToBrowserComparisonThenResumeStepIsPersisted() {
         let store = MockKeyValueStore()
-        let sut = makeSUT(resumeStepStore: store)
+        onboardingManagerMock.stubbedRemainingSteps = OnboardingStepsHelper.expectedRemainingSteps(for: .browserPrivately)
+        let sut = makeSUT(currentOnboardingStep: .downloadReasonSelection, resumeStepStore: store)
         sut.onAppear()
-        sut.startOnboardingAction()
+        sut.selectDownloadReasonAction(.browserPrivately)
         XCTAssertEqual(resumeStepRawValue(in: store), OnboardingResumeStep.setDefaultBrowser.rawValue)
     }
 
@@ -1234,16 +976,16 @@ extension OnboardingIntroViewModelTests {
 
     func testWhenAdvancingToAddToDockPromoThenResumeStepIsPersisted() {
         let store = MockKeyValueStore()
-        onboardingManagerMock.onboardingSteps = OnboardingStepsHelper.expectedIPhoneSteps(isReturningUser: false)
-        let sut = makeSUT(currentOnboardingStep: .setDefaultBrowser, resumeStepStore: store)
+        onboardingManagerMock.onboardingSteps = OnboardingStepsHelper.expectedDefaultFlowSteps()
+        let sut = makeSUT(currentOnboardingStep: .addressBarPositionSelection, resumeStepStore: store)
         sut.onAppear()
-        sut.setDefaultBrowserAction()
+        sut.selectAddressBarPositionAction()
         XCTAssertEqual(resumeStepRawValue(in: store), OnboardingResumeStep.addToDockPromo.rawValue)
     }
 
     func testWhenAdvancingToAppIconSelectionThenResumeStepIsPersisted() {
         let store = MockKeyValueStore()
-        onboardingManagerMock.onboardingSteps = OnboardingStepsHelper.expectedIPhoneSteps(isReturningUser: false)
+        onboardingManagerMock.onboardingSteps = OnboardingStepsHelper.expectedDefaultFlowSteps()
         let sut = makeSUT(currentOnboardingStep: .addToDockPromo, resumeStepStore: store)
         sut.onAppear()
         sut.addToDockContinueAction(isShowingAddToDockTutorial: false)
@@ -1252,19 +994,19 @@ extension OnboardingIntroViewModelTests {
 
     func testWhenAdvancingToAddressBarPositionSelectionThenResumeStepIsPersisted() {
         let store = MockKeyValueStore()
-        onboardingManagerMock.onboardingSteps = OnboardingStepsHelper.expectedIPhoneSteps(isReturningUser: false)
-        let sut = makeSUT(currentOnboardingStep: .appIconSelection, resumeStepStore: store)
+        onboardingManagerMock.onboardingSteps = OnboardingStepsHelper.expectedDefaultFlowSteps()
+        let sut = makeSUT(currentOnboardingStep: .searchExperienceSelection, resumeStepStore: store)
         sut.onAppear()
-        sut.appIconPickerContinueAction()
+        sut.selectSearchExperienceAction()
         XCTAssertEqual(resumeStepRawValue(in: store), OnboardingResumeStep.addressBarPositionSelection.rawValue)
     }
 
     func testWhenAdvancingToSearchExperienceSelectionThenResumeStepIsPersisted() {
         let store = MockKeyValueStore()
-        onboardingManagerMock.onboardingSteps = OnboardingStepsHelper.expectedIPhoneSteps(isReturningUser: false)
-        let sut = makeSUT(currentOnboardingStep: .addressBarPositionSelection, resumeStepStore: store)
+        onboardingManagerMock.onboardingSteps = OnboardingStepsHelper.expectedDefaultFlowSteps()
+        let sut = makeSUT(currentOnboardingStep: .setDefaultBrowser, resumeStepStore: store)
         sut.onAppear()
-        sut.selectAddressBarPositionAction()
+        sut.setDefaultBrowserAction()
         XCTAssertEqual(resumeStepRawValue(in: store), OnboardingResumeStep.searchExperienceSelection.rawValue)
     }
 
@@ -1283,7 +1025,7 @@ extension OnboardingIntroViewModelTests {
     func testWhenResumeStepIsBrowserComparisonThenOnAppearShowsBrowserComparison() {
         let store = MockKeyValueStore()
         setResumeStep(.setDefaultBrowser, in: store)
-        onboardingManagerMock.onboardingSteps = OnboardingStepsHelper.expectedIPhoneSteps(isReturningUser: false)
+        onboardingManagerMock.onboardingSteps = OnboardingStepsHelper.expectedDefaultFlowSteps()
         let sut = makeSUT(resumeStepStore: store)
         sut.onAppear()
         XCTAssertEqual(sut.state.intro?.type, .setDefaultBrowserDialog(content: .mockBrowser))
@@ -1301,7 +1043,7 @@ extension OnboardingIntroViewModelTests {
     func testWhenResumeStepIsAddToDockPromoThenOnAppearShowsAddToDock() {
         let store = MockKeyValueStore()
         setResumeStep(.addToDockPromo, in: store)
-        onboardingManagerMock.onboardingSteps = OnboardingStepsHelper.expectedIPhoneSteps(isReturningUser: false)
+        onboardingManagerMock.onboardingSteps = OnboardingStepsHelper.expectedDefaultFlowSteps()
         let sut = makeSUT(resumeStepStore: store)
         sut.onAppear()
         XCTAssertEqual(sut.state.intro?.type, .addToDockPromoDialog(content: .mock))
@@ -1310,7 +1052,7 @@ extension OnboardingIntroViewModelTests {
     func testWhenResumeStepIsAppIconSelectionThenOnAppearShowsAppIconPicker() {
         let store = MockKeyValueStore()
         setResumeStep(.appIconSelection, in: store)
-        onboardingManagerMock.onboardingSteps = OnboardingStepsHelper.expectedIPhoneSteps(isReturningUser: false)
+        onboardingManagerMock.onboardingSteps = OnboardingStepsHelper.expectedDefaultFlowSteps()
         let sut = makeSUT(resumeStepStore: store)
         sut.onAppear()
         XCTAssertEqual(sut.state.intro?.type, .chooseAppIconDialog(content: .mock))
@@ -1319,7 +1061,7 @@ extension OnboardingIntroViewModelTests {
     func testWhenResumeStepIsAddressBarPositionSelectionThenOnAppearShowsAddressBarPicker() {
         let store = MockKeyValueStore()
         setResumeStep(.addressBarPositionSelection, in: store)
-        onboardingManagerMock.onboardingSteps = OnboardingStepsHelper.expectedIPhoneSteps(isReturningUser: false)
+        onboardingManagerMock.onboardingSteps = OnboardingStepsHelper.expectedDefaultFlowSteps()
         let sut = makeSUT(resumeStepStore: store)
         sut.onAppear()
         XCTAssertEqual(sut.state.intro?.type, .chooseAddressBarPositionDialog(content: .mock))
@@ -1328,7 +1070,7 @@ extension OnboardingIntroViewModelTests {
     func testWhenResumeStepIsSearchExperienceSelectionThenOnAppearShowsSearchExperience() {
         let store = MockKeyValueStore()
         setResumeStep(.searchExperienceSelection, in: store)
-        onboardingManagerMock.onboardingSteps = OnboardingStepsHelper.expectedIPhoneSteps(isReturningUser: false)
+        onboardingManagerMock.onboardingSteps = OnboardingStepsHelper.expectedDefaultFlowSteps()
         let sut = makeSUT(resumeStepStore: store)
         sut.onAppear()
         XCTAssertEqual(sut.state.intro?.type, .chooseSearchExperienceDialog(content: .mock))
@@ -1347,7 +1089,7 @@ extension OnboardingIntroViewModelTests {
         // addToDockPromo is not in the iPad flow
         let store = MockKeyValueStore()
         setResumeStep(.addToDockPromo, in: store)
-        onboardingManagerMock.onboardingSteps = OnboardingStepsHelper.expectedIPadSteps(isReturningUser: false)
+        onboardingManagerMock.onboardingSteps = OnboardingStepsHelper.expectedDefaultFlowSteps(isIphone: false)
         _ = makeSUT(resumeStepStore: store)
         XCTAssertNil(resumeStepRawValue(in: store))
     }
@@ -1356,7 +1098,7 @@ extension OnboardingIntroViewModelTests {
         // A checkpoint saved by an older build for a step that has since been removed (the search privacy settings step)
         let store = MockKeyValueStore()
         store.set("searchPrivacySettingsSelection", forKey: OnboardingStorageKeys.resumeStep.rawValue)
-        onboardingManagerMock.onboardingSteps = OnboardingStepsHelper.expectedIPhoneDownloadReasonSteps(isReturningUser: false)
+        onboardingManagerMock.onboardingSteps = OnboardingStepsHelper.expectedDownloadReasonSteps(isReturningUser: false)
         let sut = makeSUT(resumeStepStore: store)
 
         // WHEN
@@ -1377,7 +1119,7 @@ extension OnboardingIntroViewModelTests {
         // Users mid-way through the old iPhone default flow when the download-reason flow rolls out
         let store = MockKeyValueStore()
         setResumeStep(.appIconSelection, in: store)
-        onboardingManagerMock.onboardingSteps = OnboardingStepsHelper.expectedIPhoneDownloadReasonSteps(isReturningUser: false)
+        onboardingManagerMock.onboardingSteps = OnboardingStepsHelper.expectedDownloadReasonSteps(isReturningUser: false)
         _ = makeSUT(resumeStepStore: store)
         XCTAssertNil(resumeStepRawValue(in: store))
     }
@@ -1385,7 +1127,7 @@ extension OnboardingIntroViewModelTests {
     func testWhenResumeStepIsDuckAIQuerySelection_AndIsDefaultFlow_ThenOnAppearShowsDuckAIQuery() {
         let store = MockKeyValueStore()
         setResumeStep(.duckAIQuerySelection, in: store)
-        onboardingManagerMock.onboardingSteps = OnboardingStepsHelper.expectedIPhoneSteps(isReturningUser: false)
+        onboardingManagerMock.onboardingSteps = OnboardingStepsHelper.expectedDefaultFlowSteps()
         let sut = makeSUT(resumeStepStore: store)
         sut.onAppear()
         if case .duckAIQueryDialog = sut.state.intro?.type {
@@ -1415,12 +1157,11 @@ extension OnboardingIntroViewModelTests {
     // MARK: Step counter visibility on the Duck.ai query screen
 
     func testWhenResumeStepIsDuckAIQuerySelection_AndIsDefaultFlow_ThenStepIsHidden() {
-        // The query selection step is inserted dynamically in the default flow; the step counter
-        // is always hidden there so the total count isn't thrown off.
+        // The default flow hides the step counter on the Duck.ai query screen.
         // GIVEN
         let store = MockKeyValueStore()
         setResumeStep(.duckAIQuerySelection, in: store)
-        onboardingManagerMock.onboardingSteps = OnboardingStepsHelper.expectedIPhoneSteps(isReturningUser: false)
+        onboardingManagerMock.onboardingSteps = OnboardingStepsHelper.expectedDefaultFlowSteps()
         let sut = makeSUT(resumeStepStore: store)
 
         // WHEN
@@ -1468,10 +1209,10 @@ extension OnboardingIntroViewModelTests {
     }
 
     func testWhenResumeStepIsInterludeDuckAI_AndFlowDoesNotContainInterlude_ThenStoreIsCleared() {
-        // GIVEN — iPhone flow doesn't have the interlude step
+        // GIVEN — the default flow doesn't have the interlude step
         let store = MockKeyValueStore()
         setResumeStep(.interludeDuckAI, in: store)
-        onboardingManagerMock.onboardingSteps = OnboardingStepsHelper.expectedIPhoneSteps(isReturningUser: false)
+        onboardingManagerMock.onboardingSteps = OnboardingStepsHelper.expectedDefaultFlowSteps()
 
         // WHEN
         _ = makeSUT(resumeStepStore: store)
@@ -1488,7 +1229,7 @@ extension OnboardingIntroViewModelTests {
 
     func testWhenStartOnboardingActionFromIntroThenEnrollsInVPNExperiment() {
         // GIVEN
-        onboardingManagerMock.onboardingSteps = OnboardingStepsHelper.expectedIPhoneDownloadReasonSteps(isReturningUser: false)
+        onboardingManagerMock.onboardingSteps = OnboardingStepsHelper.expectedDownloadReasonSteps(isReturningUser: false)
         let sut = makeSUT(currentOnboardingStep: .introDialog(isReturningUser: false))
 
         // WHEN
@@ -1501,7 +1242,7 @@ extension OnboardingIntroViewModelTests {
 
     func testWhenStartOnboardingActionResumingThenDoesNotEnrollInVPNExperiment() {
         // GIVEN
-        onboardingManagerMock.onboardingSteps = OnboardingStepsHelper.expectedIPhoneDownloadReasonSteps(isReturningUser: false)
+        onboardingManagerMock.onboardingSteps = OnboardingStepsHelper.expectedDownloadReasonSteps(isReturningUser: false)
         let sut = makeSUT(currentOnboardingStep: .introDialog(isReturningUser: false))
 
         // WHEN
@@ -1513,7 +1254,7 @@ extension OnboardingIntroViewModelTests {
 
     func testWhenStartOnboardingActionPastTheIntroThenDoesNotEnrollInVPNExperiment() {
         // GIVEN — a restored checkpoint already placed the user further into the flow.
-        onboardingManagerMock.onboardingSteps = OnboardingStepsHelper.expectedIPhoneSteps(isReturningUser: false)
+        onboardingManagerMock.onboardingSteps = OnboardingStepsHelper.expectedDefaultFlowSteps()
         let sut = makeSUT(currentOnboardingStep: .setDefaultBrowser)
 
         // WHEN
@@ -1672,7 +1413,7 @@ extension OnboardingIntroViewModelTests {
             currentOnboardingStep: currentOnboardingStep,
             onboardingSearchExperienceProvider: onboardingSearchExperienceProvider,
             appIconProvider: appIconProvider,
-            addressBarPositionProvider: addressBarPositionProvider,
+            addressBarPositionStore: addressBarPositionStore,
             featureFlagger: featureFlagger,
             restorePromptHandler: restorePromptHandler,
             tutorialSettings: tutorialSettingsMock,
@@ -1680,6 +1421,7 @@ extension OnboardingIntroViewModelTests {
             personalizationManager: personalizationManager,
             aiModelsPrefetcher: aiModelsPrefetcher,
             tryVPNFollowUpProvider: tryVPNFollowUpProvider,
+            nextStepsItems: NextStepsItemsVisibility(keyValueStore: MockThrowingKeyValueStore()),
             onboardingResumeStepStore: (resumeStepStore ?? MockKeyValueStore()).keyedStoring()
         )
     }
@@ -2559,7 +2301,7 @@ struct OnboardingTryVPNFollowUpTests {
             currentOnboardingStep: currentOnboardingStep,
             onboardingSearchExperienceProvider: MockOnboardingSearchExperienceProvider(),
             appIconProvider: { .defaultAppIcon },
-            addressBarPositionProvider: { .top },
+            addressBarPositionStore: AddressBarPositionStore(.top),
             featureFlagger: MockFeatureFlagger(),
             restorePromptHandler: MockRestorePromptHandler(),
             tutorialSettings: MockTutorialSettings(hasSeenOnboarding: false),
@@ -2567,6 +2309,7 @@ struct OnboardingTryVPNFollowUpTests {
             personalizationManager: MockOnboardingPersonalizationManager(),
             aiModelsPrefetcher: MockOnboardingAIModelsPrefetcher(),
             tryVPNFollowUpProvider: followUpProvider,
+            nextStepsItems: NextStepsItemsVisibility(keyValueStore: MockThrowingKeyValueStore()),
             onboardingResumeStepStore: resumeStepStore.keyedStoring()
         )
     }
@@ -2575,5 +2318,600 @@ struct OnboardingTryVPNFollowUpTests {
         for await state in sut.$state.values where state.intro?.type == type {
             return
         }
+    }
+}
+
+// MARK: - Returning users: Quick Setup routing
+
+@MainActor
+@Suite("Onboarding Quick Setup routing")
+struct OnboardingQuickSetupRoutingTests {
+
+    private let onboardingManager = OnboardingManagerMock()
+    private let pixelReporter = OnboardingPixelReporterMock()
+    private let restorePromptHandler = MockRestorePromptHandler()
+    private let contextualDaxDialogs = ContextualOnboardingLogicMock()
+    private let tutorialSettings = MockTutorialSettings(hasSeenOnboarding: false)
+    private let featureFlagger = MockFeatureFlagger()
+    private let resumeStore = MockKeyValueStore()
+    private let pipManager = MockSystemSettingsPiPTutorialManager()
+    private let searchExperience = OnboardingSearchExperience(keyValueStore: MockKeyValueStore())
+    private let personalizationManager = MockOnboardingPersonalizationManager()
+
+    init() {
+        onboardingManager.onboardingSteps = OnboardingStepsHelper.expectedDefaultFlowSteps(isReturningUser: true)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("In treatment, the returning-user buttons open Quick Setup and save it as the resume point", .timeLimit(.minutes(1)))
+    func flagOnOpensQuickSetup() {
+        featureFlagger.resolvedCohorts[.onboardingReinstallerQuickSetup] = Cohort.treatment
+        let sut = makeSUT()
+        sut.onAppear()
+
+        #expect(sut.returningUserIntroRouting() == .quickSetup)
+        sut.showQuickSetupAction()
+
+        #expect(sut.state.intro == .init(type: .quickSetupDialog(content: .mock), step: .hidden))
+        #expect(resumeStore.object(forKey: OnboardingStorageKeys.resumeStep.rawValue) as? String == OnboardingResumeStep.quickSetup.rawValue)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("In treatment, Restore My Stuff restores and opens Quick Setup with the welcome engage pixel", .timeLimit(.minutes(1)))
+    func flagOnRestoreOpensQuickSetup() {
+        featureFlagger.resolvedCohorts[.onboardingReinstallerQuickSetup] = Cohort.treatment
+        let sut = makeSUT()
+        sut.onAppear()
+
+        sut.restoreSyncAccountAction()
+        sut.continueAfterRestoreAction()
+
+        #expect(restorePromptHandler.didCallRestoreSyncAccount)
+        #expect(pixelReporter.didCallMeasureStartOnboardingCTAAction)
+        #expect(sut.state.intro?.type == .quickSetupDialog(content: .mock))
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("With no experiment, Restore My Stuff restores and enters the tutorial", .timeLimit(.minutes(1)))
+    func flagOffRestoreEntersTutorial() {
+        let sut = makeSUT()
+        sut.onAppear()
+
+        sut.restoreSyncAccountAction()
+        sut.continueAfterRestoreAction()
+
+        #expect(restorePromptHandler.didCallRestoreSyncAccount)
+        #expect(pixelReporter.didCallMeasureStartOnboardingCTAAction)
+        #expect(sut.state.intro?.type == .downloadReasonDialog(content: .mock))
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Building the intro and Let's get started! don't enroll; the returning-user tap does", .timeLimit(.minutes(1)))
+    func onlyTheTapEnrolls() {
+        featureFlagger.resolvedCohorts[.onboardingReinstallerQuickSetup] = Cohort.treatment
+        let sut = makeSUT()
+        sut.onAppear()
+        #expect(!featureFlagger.didCallResolveCohort)
+        #expect(featureFlagger.assignedCohorts.isEmpty)
+
+        #expect(sut.returningUserIntroRouting() == .quickSetup)
+
+        #expect(featureFlagger.assignedCohorts[.onboardingReinstallerQuickSetup] as? Cohort == .treatment)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Let's get started! doesn't enroll", .timeLimit(.minutes(1)))
+    func startOnboardingDoesNotEnroll() {
+        featureFlagger.resolvedCohorts[.onboardingReinstallerQuickSetup] = Cohort.treatment
+        let sut = makeSUT()
+        sut.onAppear()
+
+        sut.startOnboardingAction()
+
+        #expect(!featureFlagger.didCallResolveCohort)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("In control, the returning-user buttons keep the skip screen and Restore My Stuff enters the tutorial", .timeLimit(.minutes(1)))
+    func controlKeepsLegacyScreens() {
+        featureFlagger.resolvedCohorts[.onboardingReinstallerQuickSetup] = Cohort.control
+        let sut = makeSUT()
+        sut.onAppear()
+
+        #expect(sut.returningUserIntroRouting() == .legacy)
+        sut.restoreSyncAccountAction()
+        sut.continueAfterRestoreAction()
+
+        #expect(featureFlagger.assignedCohorts[.onboardingReinstallerQuickSetup] as? Cohort == .control)
+        #expect(sut.state.intro?.type == .downloadReasonDialog(content: .mock))
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("A saved Quick Setup checkpoint is cleared for a device in control, without enrolling again", .timeLimit(.minutes(1)))
+    func controlClearsQuickSetupCheckpoint() {
+        featureFlagger.assignedCohorts[.onboardingReinstallerQuickSetup] = Cohort.control
+        resumeStore.set(OnboardingResumeStep.quickSetup.rawValue, forKey: OnboardingStorageKeys.resumeStep.rawValue)
+        let sut = makeSUT()
+
+        sut.onAppear()
+
+        #expect(!featureFlagger.didCallResolveCohort)
+        #expect(sut.state.intro?.type == .startOnboardingDialog(content: .mock, type: .skipTutorial))
+        #expect(resumeStore.object(forKey: OnboardingStorageKeys.resumeStep.rawValue) == nil)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Start Browsing sends set_as_default_on only when the default browser row shows On", .timeLimit(.minutes(1)), arguments: [
+        (String?("on"), ["set_as_default_on"]),
+        (String?("off"), []),
+        (String?.none, [])
+    ])
+    func startBrowsingSendsSetAsDefaultOn(savedStatus: String?, expectedMetrics: [String]) {
+        featureFlagger.resolvedCohorts[.onboardingReinstallerQuickSetup] = Cohort.treatment
+        if let savedStatus {
+            resumeStore.set(savedStatus, forKey: OnboardingStorageKeys.quickSetupDefaultBrowserStatus.rawValue)
+        }
+        var firedMetrics: [String] = []
+        let sut = makeSUT(fireExperimentPixel: { _, metric, _, _ in firedMetrics.append(metric) })
+        sut.onAppear()
+        sut.showQuickSetupAction()
+
+        sut.confirmQuickSetupAction()
+
+        #expect(firedMetrics == expectedMetrics)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Start Browsing finishes onboarding without the skip screen's pixels, even after the experiment ends", .timeLimit(.minutes(1)))
+    func startBrowsingFinishesOnboarding() {
+        featureFlagger.resolvedCohorts[.onboardingReinstallerQuickSetup] = Cohort.treatment
+        let sut = makeSUT()
+        sut.onAppear()
+        sut.showQuickSetupAction()
+        var didComplete = false
+        sut.onCompletingOnboardingIntro = { didComplete = true }
+        featureFlagger.assignedCohorts = [:]
+
+        sut.confirmQuickSetupAction()
+
+        #expect(didComplete)
+        #expect(tutorialSettings.hasSkippedOnboarding)
+        #expect(contextualDaxDialogs.didCallDisableDaxDialogs)
+        #expect(!pixelReporter.didCallMeasureConfirmSkipOnboardingCTAAction)
+        #expect(resumeStore.object(forKey: OnboardingStorageKeys.resumeStep.rawValue) == nil)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("With the flag off, Start Browsing on the skip screen still fires the skip pixels", .timeLimit(.minutes(1)))
+    func legacyStartBrowsingFiresSkipPixels() {
+        let sut = makeSUT()
+        sut.onAppear()
+
+        sut.confirmSkipOnboardingAction()
+
+        #expect(pixelReporter.didCallMeasureConfirmSkipOnboardingCTAAction)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("The default browser row opens the Set as Default video and Settings", .timeLimit(.minutes(1)))
+    func defaultBrowserRowOpensSettings() {
+        featureFlagger.resolvedCohorts[.onboardingReinstallerQuickSetup] = Cohort.treatment
+        let sut = makeSUT()
+        sut.onAppear()
+        sut.showQuickSetupAction()
+
+        sut.quickSetupViewModel.rowTapped(.defaultBrowser)
+
+        #expect(pipManager.capturedDestination == .defaultBrowser)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("A saved Quick Setup checkpoint reopens Quick Setup for a device in treatment", .timeLimit(.minutes(1)))
+    func resumesOnQuickSetup() {
+        featureFlagger.assignedCohorts[.onboardingReinstallerQuickSetup] = Cohort.treatment
+        resumeStore.set(OnboardingResumeStep.quickSetup.rawValue, forKey: OnboardingStorageKeys.resumeStep.rawValue)
+        let sut = makeSUT()
+
+        sut.onAppear()
+
+        #expect(sut.state.intro == .init(type: .quickSetupDialog(content: .mock), step: .hidden))
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("A saved Quick Setup checkpoint is cleared and the intro shows for a device not enrolled", .timeLimit(.minutes(1)))
+    func flagOffClearsQuickSetupCheckpoint() {
+        resumeStore.set(OnboardingResumeStep.quickSetup.rawValue, forKey: OnboardingStorageKeys.resumeStep.rawValue)
+        let sut = makeSUT()
+
+        sut.onAppear()
+
+        #expect(sut.state.intro?.type == .startOnboardingDialog(content: .mock, type: .skipTutorial))
+        #expect(resumeStore.object(forKey: OnboardingStorageKeys.resumeStep.rawValue) == nil)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("A saved Quick Setup checkpoint shows onboarding at launch", .timeLimit(.minutes(1)))
+    func startupShowsOnboardingForQuickSetupCheckpoint() {
+        resumeStore.set(OnboardingResumeStep.quickSetup.rawValue, forKey: OnboardingStorageKeys.resumeStep.rawValue)
+
+        let decision = StartupOnboardingDecision(
+            onboardingStatus: .notOverridden,
+            tutorialSettings: MockTutorialSettings(hasSeenOnboarding: true),
+            resumeStepStore: resumeStore.keyedStoring()
+        )
+
+        #expect(decision.shouldShowOnboarding)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Start Browsing with no pick in the Address bar sheet turns on Search & AI", .timeLimit(.minutes(1)))
+    func startBrowsingWithoutPickTurnsOnSearchAndAI() {
+        personalizationManager.isDuckAIEnabled = true
+        let aiChatSettings = makeAIChatSettings()
+        let sut = makeQuickSetupSUT()
+
+        sut.confirmQuickSetupAction()
+        applySearchExperienceChoice(to: aiChatSettings)
+
+        #expect(sut.quickSetupViewModel.rows.contains { $0.item == .addressBarMode })
+        #expect(aiChatSettings.isAIChatSearchInputUserSettingsEnabled)
+        #expect(aiChatSettings.isAIChatAddressBarUserSettingsEnabled)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Start Browsing after picking Search only turns off the Duck.ai toggle and leaves the AI button", .timeLimit(.minutes(1)))
+    func startBrowsingAfterSearchOnlyTurnsOffToggleOnly() {
+        personalizationManager.isDuckAIEnabled = true
+        let aiChatSettings = makeAIChatSettings()
+        let addressBarBefore = aiChatSettings.isAIChatAddressBarUserSettingsEnabled
+        let sut = makeQuickSetupSUT()
+        sut.quickSetupViewModel.rowTapped(.addressBarMode)
+        sut.quickSetupViewModel.searchExperiencePickerViewModel.isSearchAndAIChatEnabled.wrappedValue = false
+        sut.quickSetupViewModel.presentedSheet = nil
+
+        sut.confirmQuickSetupAction()
+        applySearchExperienceChoice(to: aiChatSettings)
+
+        #expect(!aiChatSettings.isAIChatSearchInputUserSettingsEnabled)
+        #expect(aiChatSettings.isAIChatAddressBarUserSettingsEnabled == addressBarBefore)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("In a Duck.ai flow, which has no Address bar row, Start Browsing turns on Search & AI", .timeLimit(.minutes(1)))
+    func duckAIFlowStartBrowsingTurnsOnSearchAndAI() {
+        personalizationManager.isDuckAIEnabled = true
+        onboardingManager.selectsSearchAndAI = true
+        searchExperience.storeAIChatSearchInputDuringOnboardingChoice(enable: false)
+        let aiChatSettings = makeAIChatSettings()
+        let sut = makeQuickSetupSUT()
+
+        sut.confirmQuickSetupAction()
+        applySearchExperienceChoice(to: aiChatSettings)
+
+        #expect(!sut.quickSetupViewModel.rows.contains { $0.item == .addressBarMode })
+        #expect(aiChatSettings.isAIChatSearchInputUserSettingsEnabled)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("With the flag off, Start Browsing on the skip screen turns on Search & AI as before", .timeLimit(.minutes(1)))
+    func legacyStartBrowsingTurnsOnSearchAndAI() {
+        personalizationManager.isDuckAIEnabled = true
+        searchExperience.storeAIChatSearchInputDuringOnboardingChoice(enable: false)
+        let aiChatSettings = makeAIChatSettings()
+        let sut = makeSUT()
+        sut.onAppear()
+
+        sut.confirmSkipOnboardingAction()
+        applySearchExperienceChoice(to: aiChatSettings)
+
+        #expect(aiChatSettings.isAIChatSearchInputUserSettingsEnabled)
+    }
+
+    private func makeQuickSetupSUT() -> OnboardingIntroViewModel {
+        featureFlagger.resolvedCohorts[.onboardingReinstallerQuickSetup] = Cohort.treatment
+        let sut = makeSUT()
+        sut.onAppear()
+        sut.showQuickSetupAction()
+        return sut
+    }
+
+    private func makeAIChatSettings() -> AIChatSettings {
+        AIChatSettings(
+            privacyConfigurationManager: PrivacyConfigurationManagerMock(),
+            debugSettings: MockAIChatDebugSettings(),
+            keyValueStore: MockKeyValueStore(),
+            notificationCenter: NotificationCenter(),
+            featureFlagger: MockFeatureFlagger(),
+            pixelFiring: nil
+        )
+    }
+
+    /// What the app does once Start Browsing has turned the Dax dialogs off.
+    private func applySearchExperienceChoice(to aiChatSettings: AIChatSettings) {
+        let daxDialogsSettings = MockDaxDialogsSettings()
+        daxDialogsSettings.isDismissed = true
+        let daxDialogs = DaxDialogs(
+            settings: daxDialogsSettings,
+            entityProviding: MockEntityProvider(),
+            variantManager: MockVariantManager(isSupportedReturns: true),
+            timeLimit: makeUnexpiredContextualOnboardingTimeLimit(),
+            timeLimitReporter: OnboardingPixelReporterMock()
+        )
+        let handler = OnboardingSearchExperienceSelectionHandler(
+            daxDialogs: daxDialogs,
+            aiChatSettings: aiChatSettings,
+            onboardingSearchExperienceProvider: searchExperience
+        )
+        daxDialogs.isDismissedPublisher.send(true)
+        withExtendedLifetime(handler) {}
+    }
+
+    private func makeSUT(
+        fireExperimentPixel: @escaping OnboardingQuickSetupExperimentMetrics.FireExperimentPixel = { _, _, _, _ in }
+    ) -> OnboardingIntroViewModel {
+        OnboardingIntroViewModel(
+            defaultBrowserManager: MockDefaultBrowserManager(),
+            contextualDaxDialogs: contextualDaxDialogs,
+            pixelReporter: pixelReporter,
+            onboardingManager: onboardingManager,
+            systemSettingsPiPTutorialManager: pipManager,
+            currentOnboardingStep: .introDialog(isReturningUser: true),
+            onboardingSearchExperienceProvider: searchExperience,
+            appIconProvider: { .defaultAppIcon },
+            addressBarPositionStore: AddressBarPositionStore(.top),
+            featureFlagger: featureFlagger,
+            restorePromptHandler: restorePromptHandler,
+            tutorialSettings: tutorialSettings,
+            contentProvider: MockOnboardingIntroContentProvider(),
+            personalizationManager: personalizationManager,
+            aiModelsPrefetcher: MockOnboardingAIModelsPrefetcher(),
+            tryVPNFollowUpProvider: MockOnboardingTryVPNFollowUpProvider(),
+            nextStepsItems: NextStepsItemsVisibility(keyValueStore: MockThrowingKeyValueStore()),
+            onboardingResumeStepStore: resumeStore.keyedStoring(),
+            quickSetupExperimentMetrics: OnboardingQuickSetupExperimentMetrics(
+                userDefaults: UserDefaults(suiteName: UUID().uuidString)!,
+                fireExperimentPixel: fireExperimentPixel,
+                fireExperimentPixelIfThresholdReached: { _, _, _, _ in }
+            ),
+            isIphone: true
+        )
+    }
+}
+
+// MARK: - Returning users: Quick Setup pixel
+
+@MainActor
+@Suite("Onboarding Quick Setup pixel")
+struct OnboardingQuickSetupPixelTests {
+
+    /// A fired onboarding pixel as the server receives it: the name, and `event` and `value` when set.
+    struct Fired: Equatable, CustomStringConvertible {
+        let name: String
+        let event: String?
+        let value: String?
+
+        init(_ name: String, _ event: String? = nil, _ value: String? = nil) {
+            self.name = name
+            self.event = event
+            self.value = value
+        }
+
+        var description: String { [name, event, value].compactMap { $0 }.joined(separator: " ") }
+    }
+
+    private let pixelKit = PixelKitMock()
+    private let onboardingManager = OnboardingManagerMock()
+    private let featureFlagger = MockFeatureFlagger()
+    private let searchExperience = OnboardingSearchExperience(keyValueStore: MockKeyValueStore())
+    private let personalizationManager = MockOnboardingPersonalizationManager()
+    private let resumeStore = MockKeyValueStore()
+
+    init() {
+        onboardingManager.onboardingSteps = OnboardingStepsHelper.expectedDefaultFlowSteps(isReturningUser: true)
+        personalizationManager.isDuckAIEnabled = true
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("The shared event is onboarding_quick-setup with event, and value on clicked", .timeLimit(.minutes(1)))
+    func eventEncoding() {
+        let selection = OnboardingSharedPixelEvent.QuickSetupEvent.Selection(setAsDefault: .off, addToDock: .tapped, addressBar: .bottom, inputType: .searchAndDuckAI)
+
+        #expect(OnboardingSharedPixelEvent.quickSetup(.shown).name == "onboarding_quick-setup")
+        #expect(OnboardingSharedPixelEvent.quickSetup(.shown).parameters == ["event": "shown"])
+        #expect(OnboardingSharedPixelEvent.quickSetup(.clicked(selection)).parameters == [
+            "event": "clicked",
+            "value": "set_as_default:off,add_to_dock:tapped,address_bar:bottom,input_type:search_and_duckai"
+        ])
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("A full pass through I've been here before fires welcome dismiss, shown, then clicked with the settings, and no tutorial or skip screen pixels", .timeLimit(.minutes(1)))
+    func fullPassFiresOnlyQuickSetup() {
+        featureFlagger.resolvedCohorts[.onboardingReinstallerQuickSetup] = Cohort.treatment
+        let sut = makeSUT()
+        sut.onAppear()
+        let beforeTap = firedOnboardingPixels.count
+
+        // What the view does for "I've been here before".
+        sut.skipOnboardingAction()
+        sut.showQuickSetupAction()
+        let quickSetup = sut.quickSetupViewModel
+        quickSetup.rowTapped(.defaultBrowser)
+        quickSetup.rowTapped(.addToDock)
+        quickSetup.presentedSheet = nil
+        quickSetup.rowTapped(.addressBarPosition)
+        quickSetup.presentedSheet = nil
+        quickSetup.rowTapped(.addressBarMode)
+        quickSetup.searchExperiencePickerViewModel.isSearchAndAIChatEnabled.wrappedValue = false
+        quickSetup.presentedSheet = nil
+        sut.confirmQuickSetupAction()
+
+        let position = AppUserDefaults().currentAddressBarPosition.rawValue
+        #expect(Array(firedOnboardingPixels.dropFirst(beforeTap)) == [
+            Fired("m_preonboarding_skip-onboarding-pressed"),
+            Fired("onboarding_welcome", "clicked", "dismiss"),
+            Fired("onboarding_quick-setup", "shown"),
+            Fired("onboarding_quick-setup", "clicked", "set_as_default:unknown,add_to_dock:tapped,address_bar:\(position),input_type:search")
+        ])
+        #expect(quickSetupFrequencies == [.uniqueByNameAndParameters, .uniqueByNameAndParameters])
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Restore My Stuff fires its restore pixel, welcome engage, then Quick Setup shown", .timeLimit(.minutes(1)))
+    func restoreFiresRestorePixelThenShown() {
+        featureFlagger.resolvedCohorts[.onboardingReinstallerQuickSetup] = Cohort.treatment
+        let sut = makeSUT()
+        sut.onAppear()
+        let beforeTap = firedOnboardingPixels.count
+
+        sut.restoreSyncAccountAction()
+        sut.continueAfterRestoreAction()
+
+        #expect(Array(firedOnboardingPixels.dropFirst(beforeTap)) == [
+            Fired("sync-auto-restore_onboarding_restore_tapped_unique"),
+            Fired("onboarding_welcome", "clicked", "engage"),
+            Fired("onboarding_quick-setup", "shown")
+        ])
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("The restore prompt's Skip fires its skip pixel, welcome dismiss, then Quick Setup shown", .timeLimit(.minutes(1)))
+    func restorePromptSkipFiresSkipPixelsThenShown() {
+        featureFlagger.resolvedCohorts[.onboardingReinstallerQuickSetup] = Cohort.treatment
+        let sut = makeSUT()
+        sut.onAppear()
+        let beforeTap = firedOnboardingPixels.count
+
+        // What the view does for the restore prompt's "Skip".
+        sut.restorePromptSkipAction()
+        sut.skipOnboardingAction()
+        sut.showQuickSetupAction()
+
+        #expect(Array(firedOnboardingPixels.dropFirst(beforeTap)) == [
+            Fired("sync-auto-restore_onboarding_skip_tapped_unique"),
+            Fired("m_preonboarding_skip-onboarding-pressed"),
+            Fired("onboarding_welcome", "clicked", "dismiss"),
+            Fired("onboarding_quick-setup", "shown")
+        ])
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("A Duck.ai flow reports the search_and_duckai it selects and an unopened dock sheet", .timeLimit(.minutes(1)))
+    func duckAIFlowReportsSelectedSearchAndDuckAI() {
+        featureFlagger.resolvedCohorts[.onboardingReinstallerQuickSetup] = Cohort.treatment
+        onboardingManager.selectsSearchAndAI = true
+        searchExperience.storeAIChatSearchInputDuringOnboardingChoice(enable: false)
+        let sut = makeSUT()
+        sut.onAppear()
+        sut.showQuickSetupAction()
+
+        sut.confirmQuickSetupAction()
+
+        let clicked = firedOnboardingPixels.filter { $0.name == "onboarding_quick-setup" && $0.event == "clicked" }
+        #expect(clicked.count == 1)
+        #expect(clicked.first?.value?.hasPrefix("set_as_default:unknown,add_to_dock:not_tapped,address_bar:") == true)
+        #expect(clicked.first?.value?.hasSuffix(",input_type:search_and_duckai") == true)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Relaunching onto Quick Setup fires shown again, deduplicated by day bucket", .timeLimit(.minutes(1)))
+    func resumeFiresShown() {
+        featureFlagger.assignedCohorts[.onboardingReinstallerQuickSetup] = Cohort.treatment
+        resumeStore.set(OnboardingResumeStep.quickSetup.rawValue, forKey: OnboardingStorageKeys.resumeStep.rawValue)
+        let sut = makeSUT()
+
+        sut.onAppear()
+
+        #expect(firedOnboardingPixels.filter { $0.name == "onboarding_quick-setup" } == [Fired("onboarding_quick-setup", "shown")])
+        #expect(quickSetupFrequencies == [.uniqueByNameAndParameters])
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("With the flag off, the skip screen fires its pixels as before and Quick Setup fires none", .timeLimit(.minutes(1)))
+    func flagOffSkipScreenUnchanged() {
+        let sut = makeSUT()
+        sut.onAppear()
+        let beforeTap = firedOnboardingPixels.count
+
+        // What the view does for "I've been here before", the skip screen appearing, then Start Browsing on it.
+        sut.skipOnboardingAction()
+        sut.skipOnboardingPresented()
+        sut.confirmSkipOnboardingAction()
+
+        #expect(Array(firedOnboardingPixels.dropFirst(beforeTap)) == [
+            Fired("m_preonboarding_skip-onboarding-pressed"),
+            Fired("onboarding_welcome", "clicked", "dismiss"),
+            Fired("onboarding_skip-onboarding", "shown"),
+            Fired("m_preonboarding_confirm-skip-onboarding-pressed"),
+            Fired("onboarding_skip-onboarding", "clicked", "engage")
+        ])
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("With the flag off, Show Tutorial fires the resume pixels as before", .timeLimit(.minutes(1)))
+    func flagOffShowTutorialUnchanged() {
+        let sut = makeSUT()
+        sut.onAppear()
+        sut.skipOnboardingAction()
+        sut.skipOnboardingPresented()
+        let beforeTap = firedOnboardingPixels.count
+
+        sut.startOnboardingAction(isResumingOnboarding: true)
+
+        let fired = Array(firedOnboardingPixels.dropFirst(beforeTap))
+        #expect(Array(fired.prefix(2)) == [
+            Fired("m_preonboarding_resume-onboarding-pressed"),
+            Fired("onboarding_skip-onboarding", "clicked", "dismiss")
+        ])
+        #expect(!fired.contains { $0.name == "onboarding_quick-setup" })
+    }
+
+    private var firedOnboardingPixels: [Fired] {
+        pixelKit.actualFireCalls.compactMap { call in
+            guard call.pixel.name.contains("onboarding") else { return nil }
+            return Fired(call.pixel.name, call.pixel.parameters?["event"], call.pixel.parameters?["value"])
+        }
+    }
+
+    private var quickSetupFrequencies: [PixelKit.Frequency] {
+        pixelKit.actualFireCalls.filter { $0.pixel.name == "onboarding_quick-setup" }.map(\.frequency)
+    }
+
+    private func makeSUT() -> OnboardingIntroViewModel {
+        let sharedPixelHandler = OnboardingSharedPixelHandler(
+            platform: .iOS,
+            installTypeProvider: { .reinstall },
+            installDateProvider: { nil },
+            pixelFiring: pixelKit
+        )
+        let pixelReporter = OnboardingPixelReporter(
+            pixelFiring: pixelKit,
+            statisticsStore: MockStatisticsStore(),
+            userDefaults: UserDefaults(suiteName: "OnboardingQuickSetupPixelTests")!,
+            sharedPixelHandler: sharedPixelHandler,
+            sharedPixelsStorage: InMemoryKeyValueStore().keyedStoring(),
+            subscriptionManager: SubscriptionManagerMock()
+        )
+        return OnboardingIntroViewModel(
+            defaultBrowserManager: MockDefaultBrowserManager(),
+            contextualDaxDialogs: ContextualOnboardingLogicMock(),
+            pixelReporter: pixelReporter,
+            onboardingManager: onboardingManager,
+            systemSettingsPiPTutorialManager: MockSystemSettingsPiPTutorialManager(),
+            currentOnboardingStep: .introDialog(isReturningUser: true),
+            onboardingSearchExperienceProvider: searchExperience,
+            appIconProvider: { .defaultAppIcon },
+            addressBarPositionStore: AddressBarPositionStore(.top),
+            featureFlagger: featureFlagger,
+            restorePromptHandler: MockRestorePromptHandler(),
+            tutorialSettings: MockTutorialSettings(hasSeenOnboarding: false),
+            contentProvider: MockOnboardingIntroContentProvider(),
+            personalizationManager: personalizationManager,
+            aiModelsPrefetcher: MockOnboardingAIModelsPrefetcher(),
+            tryVPNFollowUpProvider: MockOnboardingTryVPNFollowUpProvider(),
+            nextStepsItems: NextStepsItemsVisibility(keyValueStore: MockThrowingKeyValueStore()),
+            onboardingResumeStepStore: resumeStore.keyedStoring(),
+            isIphone: true
+        )
     }
 }

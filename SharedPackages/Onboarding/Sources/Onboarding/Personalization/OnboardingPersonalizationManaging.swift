@@ -43,6 +43,8 @@ public protocol OnboardingAIChatModelPersonalizing: AnyObject {
     var selectedAIChatModelID: String? { get }
     /// Persists `model` as the user's selected AI chat model.
     func setAIChatModel(_ model: OnboardingAIModel)
+    /// Forgets the selected AI chat model.
+    func clearAIChatModel()
 }
 
 /// The second `.privateAIChat` setup step.

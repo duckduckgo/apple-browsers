@@ -32,8 +32,8 @@ struct SyncAnotherDevicePromptView: View {
             VStack(alignment: .center, spacing: 20) {
                 Image(.syncPairFeature128)
                 VStack(alignment: .center, spacing: 8) {
-                    SyncUIViews.CenteredTitle(text: model.isImprovedPairingFlowEnabled ? UserText.syncAnotherDevicePromptTitleImproved : UserText.syncAnotherDevicePromptTitle)
-                    SyncUIViews.CenteredSecondaryBody(text: model.isImprovedPairingFlowEnabled ? UserText.syncAnotherDevicePromptSubtitleImproved : UserText.syncAnotherDevicePromptSubtitle)
+                    SyncUIViews.CenteredTitle(text: UserText.syncAnotherDevicePromptTitleImproved)
+                    SyncUIViews.CenteredSecondaryBody(text: UserText.syncAnotherDevicePromptSubtitleImproved)
                 }
             }
         } buttons: {
@@ -87,15 +87,6 @@ struct SyncAnotherDevicePromptView: View {
 #Preview("Default") {
     SyncAnotherDevicePromptView()
         .environmentObject(ManagementDialogModel())
-}
-
-#Preview("Improved Pairing Flow") {
-    SyncAnotherDevicePromptView()
-        .environmentObject({
-            let model = ManagementDialogModel()
-            model.isImprovedPairingFlowEnabled = true
-            return model
-        }())
 }
 
 #Preview("Connecting") {

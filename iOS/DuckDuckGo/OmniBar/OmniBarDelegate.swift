@@ -69,6 +69,8 @@ protocol OmniBarDelegate: AnyObject {
 
     func onCustomizableButtonPressed()
 
+    func onHomePressed()
+
     func onBackPressed()
     
     func onForwardPressed()
@@ -91,7 +93,11 @@ protocol OmniBarDelegate: AnyObject {
     func onDidEndEditing()
 
     /// SwitchBar
-    func onPromptSubmitted(_ query: String, tools: [AIChatRAGTool]?, controlValues: IPadDuckAIControlValues, termsAccepted: Bool)
+    @MainActor
+    func onPromptSubmitted(_ query: String, tools: [AIChatRAGTool]?, controlValues: IPadDuckAIControlValues, termsAccepted: Bool,
+                           tabAttachmentRequest: MultiTabAttachmentRequest?)
+    @MainActor
+    func omnibarTabAttachmentSource(for tab: Tab) -> MultiTabAttachmentSource?
 
     func onSelectFavorite(_ favorite: BookmarkEntity)
     func onEditFavorite(_ favorite: BookmarkEntity)
@@ -161,6 +167,8 @@ protocol OmniBarDelegate: AnyObject {
 
 extension OmniBarDelegate {
 
+    func omnibarTabAttachmentSource(for tab: Tab) -> MultiTabAttachmentSource? { nil }
+
     func onOmniBarTextEdited(_ text: String) {
 
     }
@@ -228,6 +236,9 @@ extension OmniBarDelegate {
     }
 
     func onAIChatPressed() {
+    }
+
+    func onHomePressed() {
     }
 
     func onBackPressed() {

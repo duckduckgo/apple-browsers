@@ -17,8 +17,10 @@
 //  limitations under the License.
 //
 
+import UIKit
+import AppEnvironment
 import Bookmarks
-import Core
+import BrowserData
 import Foundation
 import Persistence
 import UserScript
@@ -231,6 +233,7 @@ class FireproofFaviconUpdaterTests: XCTestCase, TabNotifying, FaviconManaging {
     func removeTabFavicon(forCacheKey key: String) {}
     @discardableResult
     func removeTabFavicons(forDomains domains: [String]) -> Result<Void, Error> { .success(()) }
+    func forgetFailedFaviconLoads() {}
     func loadFavicon(forDomain domain: String?, fromURL url: URL?, intoCache targetCacheType: FaviconsCacheType, fromCache: FaviconsCacheType?, queue: DispatchQueue?, completion: ((UIImage?) -> Void)?) {
         if let domain = domain {
             loadFaviconDomain = domain

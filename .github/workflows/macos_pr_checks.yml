@@ -307,6 +307,8 @@ jobs:
       id: run-unit-tests
       env:
         TEST_RUNNER_REQUIRE_SNAPSHOT_REFERENCES: "1"
+        # Slow tests (e.g. waiting on WebKit timers) skip on pull requests and run on main pushes and scheduled runs.
+        TEST_RUNNER_RUN_SLOW_TESTS: ${{ github.event_name != 'pull_request' && '1' || '' }}
         TEST_RUNNER_SNAPSHOT_EXPORT_DIR: ${{ matrix.flavor == 'Non-Sandbox' && format('{0}/macOS/DerivedData/RenderedSnapshots', github.workspace) || '' }}
       run: |
         export OS_ACTIVITY_MODE=debug
@@ -327,6 +329,10 @@ jobs:
           | tee ${{ matrix.flavor }}-unittests-xcodebuild.log \
           | sed -e 's/CoreData: error:/CoreData: [notice]:/g' -e 's/Failed to create NSXPCConnection/[notice] NSXPCConnection unavailable/g' \
           | xcbeautify --report junit --report-path . --junit-report-filename ${{ matrix.flavor }}-unittests.xml
+
+    - name: Report macOS version mismatch
+      if: always() && steps.run-unit-tests.outcome == 'failure'
+      run: ./scripts/report_macos_version_mismatch.sh "$(sw_vers -productVersion)"
 
     - name: Run integration tests
       id: run-integration-tests
@@ -680,6 +686,9 @@ jobs:
           OTHER_CODE_SIGN_FLAGS=--timestamp=none \
           | tee release-xcodebuild.log \
           | xcbeautify
+
+    - name: Check that the String Catalogs have the strings in code
+      run: python3 ../scripts/smartling/string_catalogs.py check-extraction --platform macOS --derived-data DerivedData
 
     - name: Compute Compilation Cache hash
       if: runner.environment != 'self-hosted' && github.ref == 'refs/heads/main'

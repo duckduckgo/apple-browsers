@@ -22,7 +22,6 @@ import SwiftUI
 import DesignResourcesKit
 import DuckUI
 import BrowserServicesKit
-import Core
 
 class AutofillListItemTableViewCell: UITableViewCell {
 

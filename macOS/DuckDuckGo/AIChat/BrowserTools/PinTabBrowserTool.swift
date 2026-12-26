@@ -55,7 +55,7 @@ final class PinTabBrowserTool: BrowserTool {
 
         guard let token = context.ownerWindowToken,
               let collection = AIChatTabPickerSource.tabCollectionViewModel(forWindowToken: token, in: windowControllersManager) else {
-            return .failure(.unavailable)
+            return .failure(.unavailableBecause(.noWindow))
         }
         guard let tabs = BrowserToolTargetTab.actionableTabs(withIDs: requestedIDs, ownerTabID: context.ownerTabID, in: collection) else {
             return .failure(.notFound)

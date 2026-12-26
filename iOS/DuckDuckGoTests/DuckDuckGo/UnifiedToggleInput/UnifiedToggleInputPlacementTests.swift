@@ -25,7 +25,7 @@ import UIKit
 @Suite("Unified toggle input placement")
 struct UnifiedToggleInputPlacementTests {
 
-    private static let allRestingSurfaces: [UTIRestingSurface] = [.chrome, .newTabPage, .returningToNewTabPage]
+    private nonisolated static let allRestingSurfaces: [UTIRestingSurface] = [.chrome, .newTabPage, .returningToNewTabPage]
 
     @available(iOS 16, macOS 13, *)
     @Test(.timeLimit(.minutes(1)), arguments: allRestingSurfaces)

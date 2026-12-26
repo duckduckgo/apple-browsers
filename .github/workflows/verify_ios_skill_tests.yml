@@ -7,6 +7,7 @@ on:
     types: [opened, synchronize, reopened, ready_for_review]
     paths:
       - '.agents/skills/verify-ios/**'
+      - '.agents/apple-verify-trace/**'
       - '.github/workflows/verify_ios_skill_tests.yml'
 
 permissions:
@@ -30,3 +31,6 @@ jobs:
 
       - name: Run tests
         run: python3 -m unittest discover -s .agents/skills/verify-ios/tests -p 'test_*.py' -v
+
+      - name: Run trace and telemetry tests
+        run: python3 -m unittest discover -s .agents/apple-verify-trace/tests -p 'test_*.py' -v

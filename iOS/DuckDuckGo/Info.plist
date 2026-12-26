@@ -145,11 +145,14 @@
 				<string>ddgOpenAIVoiceChat</string>
 				<string>ddgNewEmail</string>
 				<string>ddgCPP</string>
+				<string>$(PRODUCT_BUNDLE_IDENTIFIER).aichat-share</string>
 			</array>
 		</dict>
 	</array>
 	<key>CFBundleVersion</key>
 	<string>$(CURRENT_PROJECT_VERSION)</string>
+	<key>DuckDuckGoBuildChannel</key>
+	<string>$(DDG_BUILD_CHANNEL)</string>
 	<key>DuckDuckGoGroupIdentifierPrefix</key>
 	<string>$(GROUP_ID_PREFIX)</string>
 	<key>STATISTICS_APP_GROUP</key>

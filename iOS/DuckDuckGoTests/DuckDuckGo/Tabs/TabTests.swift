@@ -23,7 +23,7 @@ import BrowserServicesKitTestsUtils
 import WebKit
 import WebExtensions
 
-@testable import Core
+@testable import AppStatistics
 @testable import DuckDuckGo
 
 class TabTests: XCTestCase {

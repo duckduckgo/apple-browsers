@@ -19,7 +19,6 @@
 
 import Bookmarks
 import Combine
-import Core
 import Persistence
 import BrowserServicesKit
 

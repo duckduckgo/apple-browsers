@@ -21,7 +21,7 @@ import XCTest
 import TrackerRadarKit
 import BrowserServicesKit
 import WebKit
-@testable import Core
+@testable import BrowserPrivacy
 @testable import DuckDuckGo
 
 class EmbeddedTrackerDataTests: XCTestCase {

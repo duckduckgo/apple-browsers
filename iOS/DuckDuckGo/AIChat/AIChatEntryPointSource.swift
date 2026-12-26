@@ -17,9 +17,13 @@
 //  limitations under the License.
 //
 
+import AppExtensionTelemetry
 import Foundation
 import AIChat
-import Core
+import AppRouting
+import AppStatistics
+import AppTelemetry
+import BrowserPrivacy
 import PixelKit
 
 /// Fires as `m_aichat_entry_point`; the `m_` prefix plus the platform suffix are applied by PixelKit.
@@ -76,6 +80,10 @@ public enum AIChatEntryPointSource: String, CaseIterable {
     case tabsBarExistingChat = "tabs_bar_existing_chat"
     case tabsBarButton = "tabs_bar_button"
     case newTabLongPressMenu = "new_tab_long_press_menu"
+    case imageLongPress = "image_long_press"
+    case linkLongPress = "link_long_press"
+    case tabSwitcherLongPress = "tab_switcher_long_press"
+    case tabSwitcherSelectMode = "tab_switcher_select_mode"
     case chatHistoryNewChat = "chat_history_new_chat"
     case chatHistoryOpenChat = "chat_history_open_chat"
     case chatHistoryViewAll = "chat_history_view_all"

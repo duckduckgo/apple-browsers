@@ -80,7 +80,7 @@ final class ReadTabContentBrowserToolTests: XCTestCase {
         let result = await tool.execute(arguments: nil, context: context)
         guard case .success(let pagePayload) = result else { return XCTFail("expected success, got \(result)") }
 
-        XCTAssertEqual(tool.clientToolResult(from: pagePayload), .failure(.unavailable))
+        XCTAssertEqual(tool.clientToolResult(from: pagePayload), .failure(.unavailableBecause(.excludedPage)))
     }
 
     func testWhenTabIdNamesAnotherTabInTheWindowThenThatTabIsRead() async {
@@ -100,20 +100,36 @@ final class ReadTabContentBrowserToolTests: XCTestCase {
         XCTAssertNil(reader.requestedTabID)
     }
 
-    func testWhenTheOwnerTabIsNotAWebPageThenCallIsUnavailable() async {
-        let owner = Tab(content: .settings(pane: nil))
-        let collection = TabCollectionViewModel(tabCollection: TabCollection(tabs: [owner]), pinnedTabsManagerProvider: nil)
-        let manager = WindowControllersManagerMock()
-        manager.customAllTabCollectionViewModels = [collection]
-        let tool = ReadTabContentBrowserTool(windowControllersManager: manager, reader: reader)
-        let context = BrowserToolCallContext(ownerTabID: owner.uuid,
-                                             ownerWindowToken: AIChatTabPickerSource.windowToken(forCollection: collection),
-                                             isBurner: false)
+    func testWhenTheOwnerTabIsNotAWebPageThenCallIsUnavailableAsNonWebTab() async {
+        let (tool, context) = makeOwnerOnly(.settings(pane: nil))
 
         let result = await tool.execute(arguments: nil, context: context)
 
-        XCTAssertEqual(result, .failure(.unavailable))
+        XCTAssertEqual(result, .failure(.unavailableBecause(.nonWebTab)))
         XCTAssertNil(reader.requestedTabID)
+    }
+
+    func testWhenTheTargetTabIsDuckAIThenCallIsUnavailableAsDuckAITab() async {
+        let duckAIURL = URL(string: "https://duck.ai/?q=hi")!
+        for content: Tab.TabContent in [.aiChat(duckAIURL), .url(duckAIURL, credential: nil, source: .ui)] {
+            let (tool, context) = makeOwnerOnly(content)
+
+            let ownerTab = await tool.execute(arguments: nil, context: context)
+            let byTabID = await tool.execute(arguments: ["tabId": .string(context.ownerTabID)], context: context)
+
+            XCTAssertEqual(ownerTab, .failure(.unavailableBecause(.duckAITab)), "\(content)")
+            XCTAssertEqual(byTabID, .failure(.unavailableBecause(.duckAITab)), "\(content)")
+        }
+        XCTAssertNil(reader.requestedTabID)
+    }
+
+    func testWhenAnExcludedPageIsNotReadThenCallIsUnavailableAsExcludedPage() async {
+        let (tool, context) = makeOwnerOnly(.url(URL(string: "https://duckduckgo.com/")!, credential: nil, source: .ui))
+        reader.pageContext = nil
+
+        let result = await tool.execute(arguments: nil, context: context)
+
+        XCTAssertEqual(result, .failure(.unavailableBecause(.excludedPage)))
     }
 
     func testWhenArgumentsAreMalformedThenTheyAreInvalid() async {
@@ -126,13 +142,40 @@ final class ReadTabContentBrowserToolTests: XCTestCase {
         XCTAssertEqual(badTabID, .failure(.invalidArguments))
     }
 
-    func testWhenNoPageContextCanBeReadThenCallIsUnavailable() async {
-        let (tool, context, _) = make()
-        reader.pageContext = nil
+    func testWhenThePageCannotBeReadThenCallIsUnavailableWithTheExtractionReason() async {
+        let expected: [(PageContextExtractionOutcome.FailureReason, BrowserToolUnavailableReason)] = [
+            (.noWebView, .suspended),
+            (.tabEvicted, .suspended),
+            (.timeout, .pageTimeout),
+            (.scriptError, .scriptError),
+            (.deserializeFailed, .scriptError),
+            (.documentUnavailable, .pageUnreadable)
+        ]
+        for (failure, reason) in expected {
+            let (tool, context, _) = make()
+            reader.pageContext = nil
+            reader.failure = failure
 
-        let result = await tool.execute(arguments: [:], context: context)
+            let result = await tool.execute(arguments: [:], context: context)
 
-        XCTAssertEqual(result, .failure(.unavailable))
+            XCTAssertEqual(result, .failure(.unavailableBecause(reason)), "\(failure)")
+        }
+    }
+
+    func testWhenTheChatsWindowIsGoneThenCallIsUnavailableAsNoWindow() async {
+        let (tool, ownerContext, _) = make()
+        let context = BrowserToolCallContext(ownerTabID: ownerContext.ownerTabID, ownerWindowToken: nil, isBurner: false)
+
+        let result = await tool.execute(arguments: nil, context: context)
+
+        XCTAssertEqual(result, .failure(.unavailableBecause(.noWindow)))
+        XCTAssertNil(reader.requestedTabID)
+    }
+
+    func testWhenTheResultLacksContentThenTheClientResultIsUnavailableAsInvalidOutput() {
+        let (tool, _, _) = make()
+
+        XCTAssertEqual(tool.clientToolResult(from: ["tabId": "t"]), .failure(.unavailableBecause(.invalidOutput)))
     }
 
     func testWhenCalledInAFireWindowThenCallIsUnavailable() async {
@@ -170,5 +213,17 @@ final class ReadTabContentBrowserToolTests: XCTestCase {
                                              ownerWindowToken: AIChatTabPickerSource.windowToken(forCollection: collection),
                                              isBurner: false)
         return (tool, context, other)
+    }
+
+    private func makeOwnerOnly(_ content: Tab.TabContent) -> (ReadTabContentBrowserTool, BrowserToolCallContext) {
+        let owner = Tab(content: content)
+        let collection = TabCollectionViewModel(tabCollection: TabCollection(tabs: [owner]), pinnedTabsManagerProvider: nil)
+        let manager = WindowControllersManagerMock()
+        manager.customAllTabCollectionViewModels = [collection]
+        let tool = ReadTabContentBrowserTool(windowControllersManager: manager, reader: reader)
+        let context = BrowserToolCallContext(ownerTabID: owner.uuid,
+                                             ownerWindowToken: AIChatTabPickerSource.windowToken(forCollection: collection),
+                                             isBurner: false)
+        return (tool, context)
     }
 }

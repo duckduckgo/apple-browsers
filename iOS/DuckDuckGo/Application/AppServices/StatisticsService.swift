@@ -17,8 +17,10 @@
 //  limitations under the License.
 //
 
+import UIKit
 import Foundation
-import Core
+import AppEnvironment
+import AppStatistics
 
 public extension NSNotification.Name {
 

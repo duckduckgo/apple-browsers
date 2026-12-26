@@ -17,14 +17,19 @@
 //  limitations under the License.
 //
 
-import Core
+import AppStatistics
 import Onboarding
 @_spi(Testing) import Persistence
+@_spi(Testing) import PixelKit
 import PrivacyConfig
+@_spi(Testing) import Subscription
 import SetDefaultBrowserTestSupport
 import SystemSettingsPiPTutorialTestSupport
 import Testing
 import XCTest
+import FeatureFlags_iOS
+
+private typealias Cohort = FeatureFlag.OnboardingReinstallerQuickSetupCohort
 
 @testable import DuckDuckGo
 
@@ -2338,9 +2343,9 @@ struct OnboardingQuickSetupRoutingTests {
     }
 
     @available(iOS 16, macOS 13, *)
-    @Test("With the flag on, the returning-user buttons open Quick Setup and save it as the resume point", .timeLimit(.minutes(1)))
+    @Test("In treatment, the returning-user buttons open Quick Setup and save it as the resume point", .timeLimit(.minutes(1)))
     func flagOnOpensQuickSetup() {
-        featureFlagger.enabledFeatureFlags = [.onboardingReinstallerQuickSetup]
+        featureFlagger.resolvedCohorts[.onboardingReinstallerQuickSetup] = Cohort.treatment
         let sut = makeSUT()
         sut.onAppear()
 
@@ -2352,9 +2357,9 @@ struct OnboardingQuickSetupRoutingTests {
     }
 
     @available(iOS 16, macOS 13, *)
-    @Test("With the flag on, Restore My Stuff restores and opens Quick Setup without the welcome engage pixel", .timeLimit(.minutes(1)))
+    @Test("In treatment, Restore My Stuff restores and opens Quick Setup with the welcome engage pixel", .timeLimit(.minutes(1)))
     func flagOnRestoreOpensQuickSetup() {
-        featureFlagger.enabledFeatureFlags = [.onboardingReinstallerQuickSetup]
+        featureFlagger.resolvedCohorts[.onboardingReinstallerQuickSetup] = Cohort.treatment
         let sut = makeSUT()
         sut.onAppear()
 
@@ -2362,12 +2367,12 @@ struct OnboardingQuickSetupRoutingTests {
         sut.continueAfterRestoreAction()
 
         #expect(restorePromptHandler.didCallRestoreSyncAccount)
-        #expect(!pixelReporter.didCallMeasureStartOnboardingCTAAction)
+        #expect(pixelReporter.didCallMeasureStartOnboardingCTAAction)
         #expect(sut.state.intro?.type == .quickSetupDialog(content: .mock))
     }
 
     @available(iOS 16, macOS 13, *)
-    @Test("With the flag off, Restore My Stuff restores and enters the tutorial", .timeLimit(.minutes(1)))
+    @Test("With no experiment, Restore My Stuff restores and enters the tutorial", .timeLimit(.minutes(1)))
     func flagOffRestoreEntersTutorial() {
         let sut = makeSUT()
         sut.onAppear()
@@ -2381,31 +2386,91 @@ struct OnboardingQuickSetupRoutingTests {
     }
 
     @available(iOS 16, macOS 13, *)
-    @Test("Routing follows the flag at the tap, not when the intro was shown", .timeLimit(.minutes(1)))
-    func routingFollowsFlagAtTap() {
+    @Test("Building the intro and Let's get started! don't enroll; the returning-user tap does", .timeLimit(.minutes(1)))
+    func onlyTheTapEnrolls() {
+        featureFlagger.resolvedCohorts[.onboardingReinstallerQuickSetup] = Cohort.treatment
         let sut = makeSUT()
         sut.onAppear()
-        #expect(sut.returningUserIntroRouting() == .legacy)
+        #expect(!featureFlagger.didCallResolveCohort)
+        #expect(featureFlagger.assignedCohorts.isEmpty)
 
-        featureFlagger.enabledFeatureFlags = [.onboardingReinstallerQuickSetup]
         #expect(sut.returningUserIntroRouting() == .quickSetup)
 
-        featureFlagger.enabledFeatureFlags = []
+        #expect(featureFlagger.assignedCohorts[.onboardingReinstallerQuickSetup] as? Cohort == .treatment)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Let's get started! doesn't enroll", .timeLimit(.minutes(1)))
+    func startOnboardingDoesNotEnroll() {
+        featureFlagger.resolvedCohorts[.onboardingReinstallerQuickSetup] = Cohort.treatment
+        let sut = makeSUT()
+        sut.onAppear()
+
+        sut.startOnboardingAction()
+
+        #expect(!featureFlagger.didCallResolveCohort)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("In control, the returning-user buttons keep the skip screen and Restore My Stuff enters the tutorial", .timeLimit(.minutes(1)))
+    func controlKeepsLegacyScreens() {
+        featureFlagger.resolvedCohorts[.onboardingReinstallerQuickSetup] = Cohort.control
+        let sut = makeSUT()
+        sut.onAppear()
+
         #expect(sut.returningUserIntroRouting() == .legacy)
+        sut.restoreSyncAccountAction()
         sut.continueAfterRestoreAction()
+
+        #expect(featureFlagger.assignedCohorts[.onboardingReinstallerQuickSetup] as? Cohort == .control)
         #expect(sut.state.intro?.type == .downloadReasonDialog(content: .mock))
     }
 
     @available(iOS 16, macOS 13, *)
-    @Test("Start Browsing finishes onboarding without the skip screen's pixels, even after the flag turns off", .timeLimit(.minutes(1)))
+    @Test("A saved Quick Setup checkpoint is cleared for a device in control, without enrolling again", .timeLimit(.minutes(1)))
+    func controlClearsQuickSetupCheckpoint() {
+        featureFlagger.assignedCohorts[.onboardingReinstallerQuickSetup] = Cohort.control
+        resumeStore.set(OnboardingResumeStep.quickSetup.rawValue, forKey: OnboardingStorageKeys.resumeStep.rawValue)
+        let sut = makeSUT()
+
+        sut.onAppear()
+
+        #expect(!featureFlagger.didCallResolveCohort)
+        #expect(sut.state.intro?.type == .startOnboardingDialog(content: .mock, type: .skipTutorial))
+        #expect(resumeStore.object(forKey: OnboardingStorageKeys.resumeStep.rawValue) == nil)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Start Browsing sends set_as_default_on only when the default browser row shows On", .timeLimit(.minutes(1)), arguments: [
+        (String?("on"), ["set_as_default_on"]),
+        (String?("off"), []),
+        (String?.none, [])
+    ])
+    func startBrowsingSendsSetAsDefaultOn(savedStatus: String?, expectedMetrics: [String]) {
+        featureFlagger.resolvedCohorts[.onboardingReinstallerQuickSetup] = Cohort.treatment
+        if let savedStatus {
+            resumeStore.set(savedStatus, forKey: OnboardingStorageKeys.quickSetupDefaultBrowserStatus.rawValue)
+        }
+        var firedMetrics: [String] = []
+        let sut = makeSUT(fireExperimentPixel: { _, metric, _, _ in firedMetrics.append(metric) })
+        sut.onAppear()
+        sut.showQuickSetupAction()
+
+        sut.confirmQuickSetupAction()
+
+        #expect(firedMetrics == expectedMetrics)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Start Browsing finishes onboarding without the skip screen's pixels, even after the experiment ends", .timeLimit(.minutes(1)))
     func startBrowsingFinishesOnboarding() {
-        featureFlagger.enabledFeatureFlags = [.onboardingReinstallerQuickSetup]
+        featureFlagger.resolvedCohorts[.onboardingReinstallerQuickSetup] = Cohort.treatment
         let sut = makeSUT()
         sut.onAppear()
         sut.showQuickSetupAction()
         var didComplete = false
         sut.onCompletingOnboardingIntro = { didComplete = true }
-        featureFlagger.enabledFeatureFlags = []
+        featureFlagger.assignedCohorts = [:]
 
         sut.confirmQuickSetupAction()
 
@@ -2430,7 +2495,7 @@ struct OnboardingQuickSetupRoutingTests {
     @available(iOS 16, macOS 13, *)
     @Test("The default browser row opens the Set as Default video and Settings", .timeLimit(.minutes(1)))
     func defaultBrowserRowOpensSettings() {
-        featureFlagger.enabledFeatureFlags = [.onboardingReinstallerQuickSetup]
+        featureFlagger.resolvedCohorts[.onboardingReinstallerQuickSetup] = Cohort.treatment
         let sut = makeSUT()
         sut.onAppear()
         sut.showQuickSetupAction()
@@ -2441,9 +2506,9 @@ struct OnboardingQuickSetupRoutingTests {
     }
 
     @available(iOS 16, macOS 13, *)
-    @Test("A saved Quick Setup checkpoint reopens Quick Setup while the flag is on", .timeLimit(.minutes(1)))
+    @Test("A saved Quick Setup checkpoint reopens Quick Setup for a device in treatment", .timeLimit(.minutes(1)))
     func resumesOnQuickSetup() {
-        featureFlagger.enabledFeatureFlags = [.onboardingReinstallerQuickSetup]
+        featureFlagger.assignedCohorts[.onboardingReinstallerQuickSetup] = Cohort.treatment
         resumeStore.set(OnboardingResumeStep.quickSetup.rawValue, forKey: OnboardingStorageKeys.resumeStep.rawValue)
         let sut = makeSUT()
 
@@ -2453,7 +2518,7 @@ struct OnboardingQuickSetupRoutingTests {
     }
 
     @available(iOS 16, macOS 13, *)
-    @Test("A saved Quick Setup checkpoint is cleared and the intro shows when the flag is off", .timeLimit(.minutes(1)))
+    @Test("A saved Quick Setup checkpoint is cleared and the intro shows for a device not enrolled", .timeLimit(.minutes(1)))
     func flagOffClearsQuickSetupCheckpoint() {
         resumeStore.set(OnboardingResumeStep.quickSetup.rawValue, forKey: OnboardingStorageKeys.resumeStep.rawValue)
         let sut = makeSUT()
@@ -2543,7 +2608,7 @@ struct OnboardingQuickSetupRoutingTests {
     }
 
     private func makeQuickSetupSUT() -> OnboardingIntroViewModel {
-        featureFlagger.enabledFeatureFlags = [.onboardingReinstallerQuickSetup]
+        featureFlagger.resolvedCohorts[.onboardingReinstallerQuickSetup] = Cohort.treatment
         let sut = makeSUT()
         sut.onAppear()
         sut.showQuickSetupAction()
@@ -2581,7 +2646,9 @@ struct OnboardingQuickSetupRoutingTests {
         withExtendedLifetime(handler) {}
     }
 
-    private func makeSUT() -> OnboardingIntroViewModel {
+    private func makeSUT(
+        fireExperimentPixel: @escaping OnboardingQuickSetupExperimentMetrics.FireExperimentPixel = { _, _, _, _ in }
+    ) -> OnboardingIntroViewModel {
         OnboardingIntroViewModel(
             defaultBrowserManager: MockDefaultBrowserManager(),
             contextualDaxDialogs: contextualDaxDialogs,
@@ -2595,6 +2662,249 @@ struct OnboardingQuickSetupRoutingTests {
             featureFlagger: featureFlagger,
             restorePromptHandler: restorePromptHandler,
             tutorialSettings: tutorialSettings,
+            contentProvider: MockOnboardingIntroContentProvider(),
+            personalizationManager: personalizationManager,
+            aiModelsPrefetcher: MockOnboardingAIModelsPrefetcher(),
+            tryVPNFollowUpProvider: MockOnboardingTryVPNFollowUpProvider(),
+            nextStepsItems: NextStepsItemsVisibility(keyValueStore: MockThrowingKeyValueStore()),
+            onboardingResumeStepStore: resumeStore.keyedStoring(),
+            quickSetupExperimentMetrics: OnboardingQuickSetupExperimentMetrics(
+                userDefaults: UserDefaults(suiteName: UUID().uuidString)!,
+                fireExperimentPixel: fireExperimentPixel,
+                fireExperimentPixelIfThresholdReached: { _, _, _, _ in }
+            ),
+            isIphone: true
+        )
+    }
+}
+
+// MARK: - Returning users: Quick Setup pixel
+
+@MainActor
+@Suite("Onboarding Quick Setup pixel")
+struct OnboardingQuickSetupPixelTests {
+
+    /// A fired onboarding pixel as the server receives it: the name, and `event` and `value` when set.
+    struct Fired: Equatable, CustomStringConvertible {
+        let name: String
+        let event: String?
+        let value: String?
+
+        init(_ name: String, _ event: String? = nil, _ value: String? = nil) {
+            self.name = name
+            self.event = event
+            self.value = value
+        }
+
+        var description: String { [name, event, value].compactMap { $0 }.joined(separator: " ") }
+    }
+
+    private let pixelKit = PixelKitMock()
+    private let onboardingManager = OnboardingManagerMock()
+    private let featureFlagger = MockFeatureFlagger()
+    private let searchExperience = OnboardingSearchExperience(keyValueStore: MockKeyValueStore())
+    private let personalizationManager = MockOnboardingPersonalizationManager()
+    private let resumeStore = MockKeyValueStore()
+
+    init() {
+        onboardingManager.onboardingSteps = OnboardingStepsHelper.expectedDefaultFlowSteps(isReturningUser: true)
+        personalizationManager.isDuckAIEnabled = true
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("The shared event is onboarding_quick-setup with event, and value on clicked", .timeLimit(.minutes(1)))
+    func eventEncoding() {
+        let selection = OnboardingSharedPixelEvent.QuickSetupEvent.Selection(setAsDefault: .off, addToDock: .tapped, addressBar: .bottom, inputType: .searchAndDuckAI)
+
+        #expect(OnboardingSharedPixelEvent.quickSetup(.shown).name == "onboarding_quick-setup")
+        #expect(OnboardingSharedPixelEvent.quickSetup(.shown).parameters == ["event": "shown"])
+        #expect(OnboardingSharedPixelEvent.quickSetup(.clicked(selection)).parameters == [
+            "event": "clicked",
+            "value": "set_as_default:off,add_to_dock:tapped,address_bar:bottom,input_type:search_and_duckai"
+        ])
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("A full pass through I've been here before fires welcome dismiss, shown, then clicked with the settings, and no tutorial or skip screen pixels", .timeLimit(.minutes(1)))
+    func fullPassFiresOnlyQuickSetup() {
+        featureFlagger.resolvedCohorts[.onboardingReinstallerQuickSetup] = Cohort.treatment
+        let sut = makeSUT()
+        sut.onAppear()
+        let beforeTap = firedOnboardingPixels.count
+
+        // What the view does for "I've been here before".
+        sut.skipOnboardingAction()
+        sut.showQuickSetupAction()
+        let quickSetup = sut.quickSetupViewModel
+        quickSetup.rowTapped(.defaultBrowser)
+        quickSetup.rowTapped(.addToDock)
+        quickSetup.presentedSheet = nil
+        quickSetup.rowTapped(.addressBarPosition)
+        quickSetup.presentedSheet = nil
+        quickSetup.rowTapped(.addressBarMode)
+        quickSetup.searchExperiencePickerViewModel.isSearchAndAIChatEnabled.wrappedValue = false
+        quickSetup.presentedSheet = nil
+        sut.confirmQuickSetupAction()
+
+        let position = AppUserDefaults().currentAddressBarPosition.rawValue
+        #expect(Array(firedOnboardingPixels.dropFirst(beforeTap)) == [
+            Fired("m_preonboarding_skip-onboarding-pressed"),
+            Fired("onboarding_welcome", "clicked", "dismiss"),
+            Fired("onboarding_quick-setup", "shown"),
+            Fired("onboarding_quick-setup", "clicked", "set_as_default:unknown,add_to_dock:tapped,address_bar:\(position),input_type:search")
+        ])
+        #expect(quickSetupFrequencies == [.uniqueByNameAndParameters, .uniqueByNameAndParameters])
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Restore My Stuff fires its restore pixel, welcome engage, then Quick Setup shown", .timeLimit(.minutes(1)))
+    func restoreFiresRestorePixelThenShown() {
+        featureFlagger.resolvedCohorts[.onboardingReinstallerQuickSetup] = Cohort.treatment
+        let sut = makeSUT()
+        sut.onAppear()
+        let beforeTap = firedOnboardingPixels.count
+
+        sut.restoreSyncAccountAction()
+        sut.continueAfterRestoreAction()
+
+        #expect(Array(firedOnboardingPixels.dropFirst(beforeTap)) == [
+            Fired("sync-auto-restore_onboarding_restore_tapped_unique"),
+            Fired("onboarding_welcome", "clicked", "engage"),
+            Fired("onboarding_quick-setup", "shown")
+        ])
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("The restore prompt's Skip fires its skip pixel, welcome dismiss, then Quick Setup shown", .timeLimit(.minutes(1)))
+    func restorePromptSkipFiresSkipPixelsThenShown() {
+        featureFlagger.resolvedCohorts[.onboardingReinstallerQuickSetup] = Cohort.treatment
+        let sut = makeSUT()
+        sut.onAppear()
+        let beforeTap = firedOnboardingPixels.count
+
+        // What the view does for the restore prompt's "Skip".
+        sut.restorePromptSkipAction()
+        sut.skipOnboardingAction()
+        sut.showQuickSetupAction()
+
+        #expect(Array(firedOnboardingPixels.dropFirst(beforeTap)) == [
+            Fired("sync-auto-restore_onboarding_skip_tapped_unique"),
+            Fired("m_preonboarding_skip-onboarding-pressed"),
+            Fired("onboarding_welcome", "clicked", "dismiss"),
+            Fired("onboarding_quick-setup", "shown")
+        ])
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("A Duck.ai flow reports the search_and_duckai it selects and an unopened dock sheet", .timeLimit(.minutes(1)))
+    func duckAIFlowReportsSelectedSearchAndDuckAI() {
+        featureFlagger.resolvedCohorts[.onboardingReinstallerQuickSetup] = Cohort.treatment
+        onboardingManager.selectsSearchAndAI = true
+        searchExperience.storeAIChatSearchInputDuringOnboardingChoice(enable: false)
+        let sut = makeSUT()
+        sut.onAppear()
+        sut.showQuickSetupAction()
+
+        sut.confirmQuickSetupAction()
+
+        let clicked = firedOnboardingPixels.filter { $0.name == "onboarding_quick-setup" && $0.event == "clicked" }
+        #expect(clicked.count == 1)
+        #expect(clicked.first?.value?.hasPrefix("set_as_default:unknown,add_to_dock:not_tapped,address_bar:") == true)
+        #expect(clicked.first?.value?.hasSuffix(",input_type:search_and_duckai") == true)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Relaunching onto Quick Setup fires shown again, deduplicated by day bucket", .timeLimit(.minutes(1)))
+    func resumeFiresShown() {
+        featureFlagger.assignedCohorts[.onboardingReinstallerQuickSetup] = Cohort.treatment
+        resumeStore.set(OnboardingResumeStep.quickSetup.rawValue, forKey: OnboardingStorageKeys.resumeStep.rawValue)
+        let sut = makeSUT()
+
+        sut.onAppear()
+
+        #expect(firedOnboardingPixels.filter { $0.name == "onboarding_quick-setup" } == [Fired("onboarding_quick-setup", "shown")])
+        #expect(quickSetupFrequencies == [.uniqueByNameAndParameters])
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("With the flag off, the skip screen fires its pixels as before and Quick Setup fires none", .timeLimit(.minutes(1)))
+    func flagOffSkipScreenUnchanged() {
+        let sut = makeSUT()
+        sut.onAppear()
+        let beforeTap = firedOnboardingPixels.count
+
+        // What the view does for "I've been here before", the skip screen appearing, then Start Browsing on it.
+        sut.skipOnboardingAction()
+        sut.skipOnboardingPresented()
+        sut.confirmSkipOnboardingAction()
+
+        #expect(Array(firedOnboardingPixels.dropFirst(beforeTap)) == [
+            Fired("m_preonboarding_skip-onboarding-pressed"),
+            Fired("onboarding_welcome", "clicked", "dismiss"),
+            Fired("onboarding_skip-onboarding", "shown"),
+            Fired("m_preonboarding_confirm-skip-onboarding-pressed"),
+            Fired("onboarding_skip-onboarding", "clicked", "engage")
+        ])
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("With the flag off, Show Tutorial fires the resume pixels as before", .timeLimit(.minutes(1)))
+    func flagOffShowTutorialUnchanged() {
+        let sut = makeSUT()
+        sut.onAppear()
+        sut.skipOnboardingAction()
+        sut.skipOnboardingPresented()
+        let beforeTap = firedOnboardingPixels.count
+
+        sut.startOnboardingAction(isResumingOnboarding: true)
+
+        let fired = Array(firedOnboardingPixels.dropFirst(beforeTap))
+        #expect(Array(fired.prefix(2)) == [
+            Fired("m_preonboarding_resume-onboarding-pressed"),
+            Fired("onboarding_skip-onboarding", "clicked", "dismiss")
+        ])
+        #expect(!fired.contains { $0.name == "onboarding_quick-setup" })
+    }
+
+    private var firedOnboardingPixels: [Fired] {
+        pixelKit.actualFireCalls.compactMap { call in
+            guard call.pixel.name.contains("onboarding") else { return nil }
+            return Fired(call.pixel.name, call.pixel.parameters?["event"], call.pixel.parameters?["value"])
+        }
+    }
+
+    private var quickSetupFrequencies: [PixelKit.Frequency] {
+        pixelKit.actualFireCalls.filter { $0.pixel.name == "onboarding_quick-setup" }.map(\.frequency)
+    }
+
+    private func makeSUT() -> OnboardingIntroViewModel {
+        let sharedPixelHandler = OnboardingSharedPixelHandler(
+            platform: .iOS,
+            installTypeProvider: { .reinstall },
+            installDateProvider: { nil },
+            pixelFiring: pixelKit
+        )
+        let pixelReporter = OnboardingPixelReporter(
+            pixelFiring: pixelKit,
+            statisticsStore: MockStatisticsStore(),
+            userDefaults: UserDefaults(suiteName: "OnboardingQuickSetupPixelTests")!,
+            sharedPixelHandler: sharedPixelHandler,
+            sharedPixelsStorage: InMemoryKeyValueStore().keyedStoring(),
+            subscriptionManager: SubscriptionManagerMock()
+        )
+        return OnboardingIntroViewModel(
+            defaultBrowserManager: MockDefaultBrowserManager(),
+            contextualDaxDialogs: ContextualOnboardingLogicMock(),
+            pixelReporter: pixelReporter,
+            onboardingManager: onboardingManager,
+            systemSettingsPiPTutorialManager: MockSystemSettingsPiPTutorialManager(),
+            currentOnboardingStep: .introDialog(isReturningUser: true),
+            onboardingSearchExperienceProvider: searchExperience,
+            appIconProvider: { .defaultAppIcon },
+            addressBarPositionStore: AddressBarPositionStore(.top),
+            featureFlagger: featureFlagger,
+            restorePromptHandler: MockRestorePromptHandler(),
+            tutorialSettings: MockTutorialSettings(hasSeenOnboarding: false),
             contentProvider: MockOnboardingIntroContentProvider(),
             personalizationManager: personalizationManager,
             aiModelsPrefetcher: MockOnboardingAIModelsPrefetcher(),

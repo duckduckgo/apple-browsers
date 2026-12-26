@@ -19,7 +19,7 @@
 
 import Foundation
 import Combine
-import Core
+import AppTelemetry
 import PixelKit
 
 private enum Const {

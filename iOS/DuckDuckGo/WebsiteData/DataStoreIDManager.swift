@@ -18,7 +18,8 @@
 //
 
 
-import Core
+import AppEnvironment
+import BrowserPrivacy
 import WebKit
 import Persistence
 

@@ -17,9 +17,10 @@
 //  limitations under the License.
 //
 
+import AppExtensionTelemetry
 import Foundation
 import MetricKit
-import Core
+import AppTelemetry
 import Common
 import Persistence
 import PixelKit

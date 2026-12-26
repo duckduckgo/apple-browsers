@@ -19,7 +19,8 @@
 
 import AIChat
 import Combine
-import Core
+import AppStatistics
+import BrowserPrivacy
 @_spi(Testing) import PixelKit
 import FeatureFlags_iOS
 import UIKit

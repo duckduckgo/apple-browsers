@@ -39,9 +39,21 @@ struct AIChatImportActionTests {
                                         entryPointReporter: AIChatEntryPointReporter(sourceHandler: AIChatConversationSourceHandler(), pixelFiring: nil))
         return AIChatImportAction(featureFlagger: featureFlagger,
                                   aiChatMenuConfiguration: aiChatConfig,
-                                  remoteSettings: MockRemoteAISettings(aiChatURL: URL(string: "https://duck.ai/?origin=test")!),
+                                  remoteSettings: MockRemoteAISettings(aiChatURL: URL(string: "https://duck.ai/chat?duckai=2")!),
                                   tabOpener: tabOpener,
                                   pixelFiring: pixels)
+    }
+
+    @available(macOS 13, *)
+    @Test(.timeLimit(.minutes(1)), arguments: [
+        ("https://duck.ai/chat?duckai=2", "https://duck.ai/import"),
+        ("https://duck.ai", "https://duck.ai/import"),
+        ("https://dev.duck.ai:8443/chat?duckai=2#new", "https://dev.duck.ai:8443/import"),
+        ("http://localhost:3000/", "http://localhost:3000/import"),
+        ("https://duckduckgo.com/?q=DuckDuckGo+AI+Chat&ia=chat&duckai=2", "https://duck.ai/import")
+    ])
+    func importURLIsImportOnTheConfiguredDuckAIHost(aiChatURL: String, expected: String) throws {
+        #expect(AIChatImportAction.importURL(from: try #require(URL(string: aiChatURL))) == URL(string: expected))
     }
 
     @available(macOS 13, *)
@@ -55,7 +67,7 @@ struct AIChatImportActionTests {
         action.open(from: .mainMenu)
 
         #expect(windowControllersManager.openAIChatCalls == [
-            .init(url: URL(string: "https://duck.ai/?origin=test&import=chats")!, behavior: .newTab(selected: true), hasPrompt: false)
+            .init(url: URL(string: "https://duck.ai/import")!, behavior: .newTab(selected: true), hasPrompt: false)
         ])
     }
 

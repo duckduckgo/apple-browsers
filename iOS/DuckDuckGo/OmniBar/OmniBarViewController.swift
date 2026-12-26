@@ -17,11 +17,15 @@
 //  limitations under the License.
 //
 
+import AppExtensionTelemetry
 import UIKit
 import PrivacyDashboard
 import AIChat
 import Common
-import Core
+import AppEnvironment
+import AppStatistics
+import AppTelemetry
+import BrowserUtilities
 import Kingfisher
 import DesignResourcesKitIcons
 import FeatureFlags_iOS
@@ -879,7 +883,8 @@ class OmniBarViewController: UIViewController, OmniBar {
 
     /// Text submitted from the search field while in Duck.ai mode, e.g. Paste & Go.
     func submitAIChatQuery(_ query: String) {
-        omniDelegate?.onPromptSubmitted(query, tools: nil, controlValues: consumeAIChatControlValues(), termsAccepted: false)
+        omniDelegate?.onPromptSubmitted(query, tools: nil, controlValues: consumeAIChatControlValues(), termsAccepted: false,
+                                        tabAttachmentRequest: nil)
     }
 
     @objc private func pasteURLAndGo(sender: UIMenuItem) {

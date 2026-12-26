@@ -134,4 +134,14 @@ struct AIChatOpenSettingsParamsTests {
 
         #expect(json == #"{"action":"openDefaultModelPicker","section":"chats"}"#)
     }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Shared links encodes to the payload web expects", .timeLimit(.minutes(1)))
+    func sharedLinksPayload() throws {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = .sortedKeys
+        let json = String(data: try encoder.encode(AIChatOpenSettingsParams.sharedLinks), encoding: .utf8)
+
+        #expect(json == #"{"action":"openSharedLinks","section":"chats"}"#)
+    }
 }

@@ -17,9 +17,11 @@
 //  limitations under the License.
 //
 
+import AppExtensionTelemetry
 import UIKit
 import BrowserServicesKit
-import Core
+import AppTelemetry
+import BrowserDataMigration
 import Bookmarks
 import Common
 import DesignResourcesKit
@@ -332,7 +334,8 @@ extension TabSwitcherViewController {
             selectedContainsWebPages: selectedTabObjects.contains(where: { $0.link != nil }),
             allContainsWebPages: tabsModel.tabs.contains(where: { $0.link != nil }),
             shouldShowSelectionToggleActions: !isFloatingTabSwitcherEnabled,
-            shouldShowCloseSelectedAction: !isFloatingTabSwitcherEnabled || interfaceMode.isLarge
+            shouldShowCloseSelectedAction: !isFloatingTabSwitcherEnabled || interfaceMode.isLarge,
+            browsingMode: selectedBrowsingMode
         )
     }
 
@@ -372,13 +375,14 @@ extension TabSwitcherViewController {
             totalCount: tabsModel.count,
             pressedContainsWebPages: containsWebPages,
             isEditing: isEditing,
-            title: title
+            title: title,
+            browsingMode: selectedBrowsingMode
         )
         let onAskDuckAI: (() -> Void)?
         if state.canSelect, aiChatMenusFeature.isAvailable,
            delegate?.tabSwitcherSupportsAIChatDrafts == true,
            !TabSwitcherAIChatAttachmentPolicy.eligibleTabs(in: tabs).isEmpty {
-            onAskDuckAI = { [weak self] in self?.openAIChatWithTabs(tabs) }
+            onAskDuckAI = { [weak self] in self?.openAIChatWithTabs(tabs, source: .tabSwitcherLongPress) }
         } else {
             onAskDuckAI = nil
         }
@@ -417,13 +421,13 @@ extension TabSwitcherViewController {
         AIChatTabSwitcherMenusFeature(featureFlagger: featureFlagger)
     }
 
-    func openAIChatWithTabs(_ tabs: [Tab]) {
+    func openAIChatWithTabs(_ tabs: [Tab], source: AIChatEntryPointSource) {
         guard !isProcessingUpdates, !isBeingDismissed, presentedViewController == nil,
               aiChatMenusFeature.isAvailable, delegate?.tabSwitcherSupportsAIChatDrafts == true,
               tabs.allSatisfy({ tab in tabsModel.tabs.contains(where: { $0 === tab }) }) else { return }
         let eligibleTabs = TabSwitcherAIChatAttachmentPolicy.eligibleTabs(in: tabs)
         guard !eligibleTabs.isEmpty else { return }
-        delegate?.tabSwitcher(self, didRequestAIChatWith: eligibleTabs)
+        delegate?.tabSwitcher(self, didRequestAIChatWith: eligibleTabs, source: source)
     }
 }
 
@@ -460,7 +464,7 @@ extension TabSwitcherViewController {
 extension TabSwitcherViewController {
 
     private func multiSelectionAIChatTabs(including contextTabs: [Tab]) -> [Tab] {
-        guard isEditing, DevicePlatform.isIphone, aiChatMenusFeature.isAvailable,
+        guard isEditing, aiChatMenusFeature.isAvailable,
               delegate?.tabSwitcherSupportsAIChatDrafts == true else { return [] }
         let selection = selectedTabs
         let orderedTabs = selection.sorted().compactMap { tabsModel.get(tabAt: $0.row) }
@@ -477,7 +481,7 @@ extension TabSwitcherViewController {
         guard !tabs.isEmpty else { return nil }
         return { [weak self] in
             guard let self, self.multiSelectionAIChatTabs(including: contextTabs).map(\.uid) == tabs.map(\.uid) else { return }
-            self.openAIChatWithTabs(tabs)
+            self.openAIChatWithTabs(tabs, source: .tabSwitcherSelectMode)
         }
     }
 

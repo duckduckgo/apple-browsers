@@ -17,8 +17,12 @@
 //  limitations under the License.
 //
 
+import AppExtensionTelemetry
 import UIKit
-import Core
+import AppEnvironment
+import AppStatistics
+import AppTelemetry
+import BrowserPrivacy
 import SafariServices
 import WebKit
 import History
@@ -82,6 +86,7 @@ extension TabViewController {
         ]
         if let askDuckAIAction {
             utilityActions.insert(askDuckAIAction, at: 1)
+            imageLongPressMenu?.reportLinkedImageMenuShown(for: askDuckAIAction)
         }
         sections.append(UIMenu(title: "", options: .displayInline, children: utilityActions))
 

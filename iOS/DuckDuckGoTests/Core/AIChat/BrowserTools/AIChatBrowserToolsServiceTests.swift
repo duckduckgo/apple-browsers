@@ -18,7 +18,9 @@
 //
 
 @testable import AIChat
-import Core
+import AppEnvironment
+import AppStatistics
+import AppTelemetry
 import FeatureFlags_iOS
 import Persistence
 import PrivacyConfig

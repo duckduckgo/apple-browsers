@@ -20,7 +20,6 @@
 import Foundation
 import BrowserServicesKit
 import SwiftUI
-import Core
 import DesignResourcesKit
 import DesignResourcesKitIcons
 

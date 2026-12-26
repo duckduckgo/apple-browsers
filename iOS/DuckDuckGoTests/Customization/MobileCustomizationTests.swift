@@ -20,7 +20,7 @@
 import Foundation
 import Testing
 @testable import DuckDuckGo
-@testable import Core
+@testable import AppTelemetry
 import DesignResourcesKitIcons
 @_spi(Testing) import Persistence
 import VPN

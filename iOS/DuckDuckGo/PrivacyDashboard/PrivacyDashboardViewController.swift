@@ -20,7 +20,11 @@
 import UIKit
 import WebKit
 import Combine
-import Core
+import AppStatistics
+import AppTelemetry
+import BrowserPrivacy
+import BrowserUtilities
+import EmbeddedPrivacyConfiguration
 import BrowserServicesKit
 import PrivacyConfig
 import PrivacyDashboard

@@ -181,7 +181,9 @@ jobs:
         CHECKOUT_SHA: ${{ steps.checkout.outputs.commit }}
       run: |
         selection='DerivedData/Build/Products/ios-ui-test-selection.json'
+        retry_args=()
         if [[ "$NIGHTLY_ONLY" == true ]]; then
+          retry_args=(--retry-test-timeouts)
           selectors=$(jq -er --arg class "$TEST_CLASS" --arg device "$DEVICE" '
             .nightlyByDevice[$device][$class][] | $class + "/" + .
             ' "$selection")
@@ -204,7 +206,7 @@ jobs:
           --destination "platform=iOS Simulator,id=$SIMULATOR_UDID" \
           --test-class "$TEST_CLASS" \
           --diagnostics-mode "$DIAGNOSTICS_MODE" \
-          "${selector_args[@]}"
+          "${selector_args[@]}" "${retry_args[@]}"
 
     - name: Restore simulator logging defaults
       if: always() && steps.simulator-logging.outputs.simulator-udid != ''

@@ -2263,7 +2263,7 @@
                   "other" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "Вашите отметки за %2$@ и %1$d други сайтове не могат да се синхронизират, защото някои от полетата им надвишават ограничението за символи."
+                      "value" : "Вашите отметки за %2$@ и %1$d други сайта не могат да се синхронизират, защото някои от техните полета надвишават ограничението за знаци."
                     }
                   },
                   "zero" : {
@@ -2291,25 +2291,25 @@
                   "few" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "Your bookmarks for %2$@ and %1$d other sites can't sync because some of their fields exceed the character limit."
+                      "value" : "Tvoje záložky pro %2$@ a %1$d další weby se nedají synchronizovat, protože některá z jejich polí překračují maximální počet znaků."
                     }
                   },
                   "many" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "Your bookmarks for %2$@ and %1$d other sites can't sync because some of their fields exceed the character limit."
+                      "value" : "Tvoje záložky pro %2$@ a %1$d dalšího webu se nedají synchronizovat, protože některá z jejich polí překračují maximální počet znaků."
                     }
                   },
                   "one" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "Tvoje záložky pro %2$@ a jeden další web nelze synchronizovat, protože některá jejich pole překračují maximální počet znaků."
+                      "value" : "Tvoje záložky pro %2$@ a 1 další web se nedají synchronizovat, protože některá z jejich polí překračují maximální počet znaků."
                     }
                   },
                   "other" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "Vaše záložky pro %2$@ a další weby (celkem: %1$d) nelze synchronizovat, protože některá z jejich polí překračují povolený počet znaků."
+                      "value" : "Tvoje záložky pro %2$@ a %1$d dalších webů se nedají synchronizovat, protože některá z jejich polí překračují maximální počet znaků."
                     }
                   },
                   "zero" : {
@@ -2405,13 +2405,13 @@
                   "one" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "Οι σελιδοδείκτες σας για τον %2$@ και 1 ακόμα ιστότοπο δεν μπορούν να συγχρονιστούν επειδή ορισμένα από τα πεδία τους υπερβαίνουν το όριο χαρακτήρων."
+                      "value" : "Οι σελιδοδείκτες σου για τον %2$@ και 1 ακόμα ιστότοπο δεν μπορούν να συγχρονιστούν επειδή ορισμένα από τα πεδία τους υπερβαίνουν το όριο χαρακτήρων."
                     }
                   },
                   "other" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "Οι σελιδοδείκτες σας για τον %2$@ και %1$d ακόμα ιστότοπους δεν μπορούν να συγχρονιστούν επειδή ορισμένα από τα πεδία τους υπερβαίνουν το όριο χαρακτήρων."
+                      "value" : "Οι σελιδοδείκτες σου για τον %2$@ και %1$d ακόμα ιστότοπους δεν μπορούν να συγχρονιστούν επειδή ορισμένα από τα πεδία τους υπερβαίνουν το όριο χαρακτήρων."
                     }
                   },
                   "zero" : {
@@ -2473,13 +2473,13 @@
                   "one" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "Los marcadores de %2$@ y otro sitio más no se pueden sincronizar porque algunos de sus campos superan el límite de caracteres."
+                      "value" : "Los marcadores de %2$@ y 1 sitio más no se pueden sincronizar porque algunos de sus campos superan el límite de caracteres."
                     }
                   },
                   "other" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "Los marcadores de %2$@ y %1$d otros sitios más no se pueden sincronizar porque algunos de sus campos superan el límite de caracteres."
+                      "value" : "Los marcadores de %2$@ y %1$d sitios más no se pueden sincronizar porque algunos de sus campos superan el límite de caracteres."
                     }
                   },
                   "zero" : {
@@ -2507,13 +2507,13 @@
                   "one" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "Your bookmarks for %2$@ and 1 other site can't sync because some of their fields exceed the character limit."
+                      "value" : "Sinu järjehoidjaid %2$@ ja 1 muu saidi jaoks ei saa sünkroonida, kuna mõned nende väljad ületavad tähemärgipiirangu."
                     }
                   },
                   "other" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "Your bookmarks for %2$@ and %1$d other sites can't sync because some of their fields exceed the character limit."
+                      "value" : "Sinu järjehoidjaid %2$@ ja %1$d muu saidi jaoks ei saa sünkroonida, kuna mõned nende väljad ületavad tähemärgipiirangu."
                     }
                   },
                   "zero" : {
@@ -2541,13 +2541,13 @@
                   "one" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "Sivuston %2$@ ja 1 muun kirjanmerkkejä ei voi synkronoida, koska jotkin niiden kentät ylittävät merkkirajoituksen."
+                      "value" : "Sivuston %2$@ ja yhden muun kirjanmerkkejä ei voi synkronoida, koska jotkin niiden kentät ylittävät merkkirajoituksen."
                     }
                   },
                   "other" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "Sivuston %2$@ ja 1 muun kirjanmerkkejä ei voi synkronoida, koska jotkin niiden kentät ylittävät merkkirajoituksen."
+                      "value" : "Sivuston %2$@ ja %1$d muun kirjanmerkkejä ei voi synkronoida, koska jotkin niiden kentät ylittävät merkkirajoituksen."
                     }
                   },
                   "zero" : {
@@ -2575,13 +2575,13 @@
                   "one" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "Vos signets pour %2$@ et 1 autre site ne peuvent pas être synchronisés car certains de leurs champs dépassent la limite de caractères."
+                      "value" : "Vos signets pour %2$@ et %1$d autre site ne peuvent pas être synchronisés, car certains de leurs champs dépassent la limite de caractères."
                     }
                   },
                   "other" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "Vos signets pour %2$@ et %1$d autres sites ne peuvent pas être synchronisés car certains de leurs champs dépassent la limite de caractères."
+                      "value" : "Vos signets pour %2$@ et %1$d autres sites ne peuvent pas être synchronisés, car certains de leurs champs dépassent la limite de caractères."
                     }
                   },
                   "zero" : {
@@ -2609,19 +2609,25 @@
                   "few" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "Your bookmarks for %2$@ and %1$d other sites can't sync because some of their fields exceed the character limit."
+                      "value" : "Tvoje oznake za %2$@ i %1$d druga web-mjesta ne mogu se sinkronizirati jer neka njihova polja premašuju ograničenje broja znakova."
+                    }
+                  },
+                  "many" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "Tvoje oznake za %2$@ i %1$d drugih web-mjesta ne mogu se sinkronizirati jer neka njihova polja premašuju ograničenje broja znakova."
                     }
                   },
                   "one" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "Tvoje oznake za %2$@ i 1 drugo web-mjesto ne mogu se sinkronizirati jer neka njihova polja premašuju ograničenje znakova."
+                      "value" : "Tvoje oznake za %2$@ i 1 drugo web-mjesto ne mogu se sinkronizirati jer neka njihova polja premašuju ograničenje broja znakova."
                     }
                   },
                   "other" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "Tvoje oznake za %2$@ i %1$d drugih web-mjesta ne mogu se sinkronizirati jer neka njihova polja premašuju ograničenje znakova."
+                      "value" : "Tvoje oznake za %2$@ i %1$d drugih web-mjesta ne mogu se sinkronizirati jer neka njihova polja premašuju ograničenje broja znakova."
                     }
                   },
                   "zero" : {
@@ -2683,13 +2689,13 @@
                   "one" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "I tuoi segnalibri per %2$@ e 1 altro sito non possono essere sincronizzati perché alcuni dei loro campi superano il limite di caratteri."
+                      "value" : "I tuoi segnalibri per %2$@ e 1 altro sito non si possono sincronizzare perché alcuni dei loro campi superano il limite di caratteri."
                     }
                   },
                   "other" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "I segnalibri per %2$@ e altri %1$d siti non possono essere sincronizzati perché alcuni dei loro campi superano il limite di caratteri."
+                      "value" : "I tuoi segnalibri per %2$@ e altri %1$d siti non si possono sincronizzare perché alcuni dei loro campi superano il limite di caratteri."
                     }
                   },
                   "zero" : {
@@ -2717,7 +2723,7 @@
                   "other" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "一部のフィールドが文字数制限を超えているため、%2$@のブックマークと他の%1$d件のサイトは同期できません。"
+                      "value" : "一部のフィールドが文字数制限を超えているため、%2$@のブックマークと他の%1$dつのサイトは同期できません。"
                     }
                   },
                   "zero" : {
@@ -2745,25 +2751,25 @@
                   "few" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "Your bookmarks for %2$@ and %1$d other sites can't sync because some of their fields exceed the character limit."
+                      "value" : "Nepavyksta sinchronizuoti %2$@ ir dar %1$d svetainių adresyno žymelių, nes kai kuriuose laukuose viršytas leistinas simbolių skaičius."
                     }
                   },
                   "many" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "Your bookmarks for %2$@ and %1$d other sites can't sync because some of their fields exceed the character limit."
+                      "value" : "Nepavyksta sinchronizuoti %2$@ ir dar %1$d svetainės adresyno žymelių, nes kai kuriuose laukuose viršytas leistinas simbolių skaičius."
                     }
                   },
                   "one" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "Jūsų %2$@ ir 1 kitos svetainės žymės negali būti sinchronizuojamos, nes kai kurie jų laukai viršija simbolių limitą."
+                      "value" : "Nepavyksta sinchronizuoti %2$@ ir dar 1 svetainės adresyno žymelių, nes kai kuriuose laukuose viršytas leistinas simbolių skaičius."
                     }
                   },
                   "other" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "Jūsų %2$@ ir %1$d kitų svetainių žymės negali būti sinchronizuojamos, nes kai kurie jų laukai viršija simbolių limitą."
+                      "value" : "Nepavyksta sinchronizuoti %2$@ ir dar %1$d svetainių adresyno žymelių, nes kai kuriuose laukuose viršytas leistinas simbolių skaičius."
                     }
                   },
                   "zero" : {
@@ -2791,19 +2797,19 @@
                   "one" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "Your bookmarks for %2$@ and 1 other site can't sync because some of their fields exceed the character limit."
+                      "value" : "Tavas grāmatzīmes vietnei %2$@ un 1 citai vietnei nevar sinhronizēt, jo dažos to laukos ir pārsniegts rakstzīmju skaita ierobežojums."
                     }
                   },
                   "other" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "Your bookmarks for %2$@ and %1$d other sites can't sync because some of their fields exceed the character limit."
+                      "value" : "Tavas grāmatzīmes vietnei %2$@ un %1$d citām vietnēm nevar sinhronizēt, jo dažos to laukos ir pārsniegts rakstzīmju skaita ierobežojums."
                     }
                   },
                   "zero" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "Your bookmark for %2$@ can't sync because one of its fields exceeds the character limit."
+                      "value" : "Tavas grāmatzīmes vietnei %2$@ un %1$d citām vietnēm nevar sinhronizēt, jo dažos to laukos ir pārsniegts rakstzīmju skaita ierobežojums."
                     }
                   }
                 }
@@ -2825,13 +2831,13 @@
                   "one" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "Bokmerkene for %2$@ og 1 annet sted kan ikke synkroniseres fordi noen av feltene overskrider tegngrensen."
+                      "value" : "Bokmerkene for %2$@ og 1 annet nettsted kan ikke synkroniseres fordi noen av feltene overskrider tegngrensen."
                     }
                   },
                   "other" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "Bokmerkene for %2$@ og %1$d andre steder kan ikke synkroniseres fordi noen av feltene overskrider tegngrensen."
+                      "value" : "Bokmerkene for %2$@ og %1$d andre nettsteder kan ikke synkroniseres fordi noen av feltene overskrider tegngrensen."
                     }
                   },
                   "zero" : {
@@ -2859,7 +2865,7 @@
                   "one" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "Your bookmarks for %2$@ and 1 other site can't sync because some of their fields exceed the character limit."
+                      "value" : "Je bladwijzers voor %2$@ en 1 andere website kunnen niet worden gesynchroniseerd omdat sommige velden de tekenlimiet overschrijden."
                     }
                   },
                   "other" : {
@@ -2893,25 +2899,25 @@
                   "few" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "Your bookmarks for %2$@ and %1$d other sites can't sync because some of their fields exceed the character limit."
+                      "value" : "Nie można zsynchronizować zakładek dotyczących witryny %2$@ i %1$d innych, ponieważ niektóre ich pola przekraczają limit znaków."
                     }
                   },
                   "many" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "Your bookmarks for %2$@ and %1$d other sites can't sync because some of their fields exceed the character limit."
+                      "value" : "Nie można zsynchronizować zakładek dotyczących witryny %2$@ i %1$d innych, ponieważ niektóre ich pola przekraczają limit znaków."
                     }
                   },
                   "one" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "Your bookmarks for %2$@ and 1 other site can't sync because some of their fields exceed the character limit."
+                      "value" : "Nie można zsynchronizować zakładek dotyczących witryny %2$@ i 1 innej, ponieważ niektóre ich pola przekraczają limit znaków."
                     }
                   },
                   "other" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "Your bookmarks for %2$@ and %1$d other sites can't sync because some of their fields exceed the character limit."
+                      "value" : "Nie można zsynchronizować zakładek dotyczących witryny %2$@ i %1$d innej, ponieważ niektóre ich pola przekraczają limit znaków."
                     }
                   },
                   "zero" : {
@@ -2939,7 +2945,7 @@
                   "one" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "Não é possível sincronizar os teus marcadores para %2$@ e outro site porque alguns dos campos excedem o limite de carateres."
+                      "value" : "Não é possível sincronizar os teus marcadores para %2$@ e mais 1 site porque alguns dos campos excedem o limite de carateres."
                     }
                   },
                   "other" : {
@@ -2973,19 +2979,19 @@
                   "few" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "Your bookmarks for %2$@ and %1$d other sites can't sync because some of their fields exceed the character limit."
+                      "value" : "Marcajele tale pentru %2$@ și încă alte %1$d site-uri nu se pot sincroniza, deoarece unele dintre câmpurile lor depășesc limita de caractere."
                     }
                   },
                   "one" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "Marcajele tale pentru %2$@ și încă un alt site nu se pot sincroniza deoarece unele dintre câmpurile lor depășesc limita de caractere."
+                      "value" : "Marcajele tale pentru %2$@ și încă 1 alt site nu se pot sincroniza, deoarece unele dintre câmpurile lor depășesc limita de caractere."
                     }
                   },
                   "other" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "Marcajele tale pentru %2$@ și încă alte %1$d site-uri nu se pot sincroniza deoarece unele dintre câmpurile lor depășesc limita de caractere."
+                      "value" : "Marcajele tale pentru %2$@ și încă alte %1$d de site-uri nu se pot sincroniza, deoarece unele dintre câmpurile lor depășesc limita de caractere."
                     }
                   },
                   "zero" : {
@@ -3013,25 +3019,25 @@
                   "few" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "Your bookmarks for %2$@ and %1$d other sites can't sync because some of their fields exceed the character limit."
+                      "value" : "Синхронизировать ваши закладки на %2$@ и еще %1$d сайтах не удалось, так как содержимое некоторых полей превышает ограничение по числу символов."
                     }
                   },
                   "many" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "Your bookmarks for %2$@ and %1$d other sites can't sync because some of their fields exceed the character limit."
+                      "value" : "Синхронизировать ваши закладки на %2$@ и еще %1$d сайтах не удалось, так как содержимое некоторых полей превышает ограничение по числу символов."
                     }
                   },
                   "one" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "Your bookmarks for %2$@ and 1 other site can't sync because some of their fields exceed the character limit."
+                      "value" : "Синхронизировать ваши закладки на %2$@ и еще 1 сайте не удалось, так как содержимое некоторых полей превышает ограничение по числу символов."
                     }
                   },
                   "other" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "Your bookmarks for %2$@ and %1$d other sites can't sync because some of their fields exceed the character limit."
+                      "value" : "Синхронизировать ваши закладки на %2$@ и других сайтах (еще %1$d) не удалось, так как содержимое некоторых полей превышает ограничение по числу символов."
                     }
                   },
                   "zero" : {
@@ -3059,25 +3065,25 @@
                   "few" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "Your bookmarks for %2$@ and %1$d other sites can't sync because some of their fields exceed the character limit."
+                      "value" : "Tvoje záložky pre %2$@ a %1$d ďalšie lokality nemožno synchronizovať, pretože niektoré z ich polí prekračujú limit znakov."
                     }
                   },
                   "many" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "Your bookmarks for %2$@ and %1$d other sites can't sync because some of their fields exceed the character limit."
+                      "value" : "Tvoje záložky pre %2$@ a %1$d ďalších lokalít nemožno synchronizovať, pretože niektoré z ich polí prekračujú limit znakov."
                     }
                   },
                   "one" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "Vaše záložky pre %2$@ a 1 ďalšiu lokalitu nemožno synchronizovať, pretože niektoré z ich polí prekračujú limit znakov."
+                      "value" : "Tvoje záložky pre %2$@ a 1 ďalšiu lokalitu nemožno synchronizovať, pretože niektoré z ich polí prekračujú limit znakov."
                     }
                   },
                   "other" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "Vaše záložky pre %2$@ a ďalšie lokality v počte %1$d nemožno synchronizovať, pretože niektoré z ich polí prekračujú limit znakov."
+                      "value" : "Tvoje záložky pre %2$@ a %1$d ďalších lokalít nemožno synchronizovať, pretože niektoré z ich polí prekračujú limit znakov."
                     }
                   },
                   "zero" : {
@@ -3105,25 +3111,25 @@
                   "few" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "Your bookmarks for %2$@ and %1$d other sites can't sync because some of their fields exceed the character limit."
+                      "value" : "Vaših zaznamkov za %2$@ in za %1$d druga spletna mesta ni mogoče sinhronizirati, ker nekatera njihova polja presegajo omejitev števila znakov."
                     }
                   },
                   "one" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "Vaših zaznamkov za %2$@ in eno drugo spletno mesto ni mogoče sinhronizirati, ker nekatera njihova polja presegajo omejitev števila znakov."
+                      "value" : "Vaših zaznamkov za %2$@ in za 1 drugo spletno mesto ni mogoče sinhronizirati, ker nekatera njihova polja presegajo omejitev števila znakov."
                     }
                   },
                   "other" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "Vaših zaznamkov za %2$@ in druga spletna mesta (%1$d) ni mogoče sinhronizirati, ker nekatera njihova polja presegajo omejitev števila znakov."
+                      "value" : "Vaših zaznamkov za %2$@ in za %1$d drugih spletnih mest ni mogoče sinhronizirati, ker nekatera njihova polja presegajo omejitev števila znakov."
                     }
                   },
                   "two" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "Your bookmarks for %2$@ and %1$d other sites can't sync because some of their fields exceed the character limit."
+                      "value" : "Vaših zaznamkov za %2$@ in za %1$d drugi spletni mesti ni mogoče sinhronizirati, ker nekatera njihova polja presegajo omejitev števila znakov."
                     }
                   },
                   "zero" : {
@@ -3185,13 +3191,13 @@
                   "one" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "%2$@ ve 1 diğer site için yer işaretleriniz, bazı alanları karakter sınırını aştığı için senkronize edilemiyor."
+                      "value" : "%2$@ ve 1 diğer site için yer işaretlerin, bazı alanları karakter sınırını aştığı için senkronize edilemiyor."
                     }
                   },
                   "other" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "%2$@ ve %1$d diğer site için yer işaretleriniz, bazı alanları karakter sınırını aştığı için senkronize edilemiyor."
+                      "value" : "%2$@ ve %1$d diğer site için yer işaretlerin, bazı alanları karakter sınırını aştığı için senkronize edilemiyor."
                     }
                   },
                   "zero" : {
@@ -3878,7 +3884,7 @@
                   "other" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "Вашите пароли за %2$@ и %1$d други сайтове не могат да се синхронизират, защото някои от техните полета надвишават ограничението за знаци."
+                      "value" : "Вашите пароли за %2$@ и %1$d други сайта не могат да се синхронизират, защото някои от техните полета надвишават ограничението за знаци."
                     }
                   },
                   "zero" : {
@@ -3906,25 +3912,25 @@
                   "few" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "Your passwords for %2$@ and %1$d other sites can't sync because some of their fields exceed the character limit."
+                      "value" : "Tvoje hesla pro %2$@ a %1$d další weby se nedají synchronizovat, protože některá z jejich polí překračují maximální počet znaků."
                     }
                   },
                   "many" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "Your passwords for %2$@ and %1$d other sites can't sync because some of their fields exceed the character limit."
+                      "value" : "Tvoje hesla pro %2$@ a %1$d dalšího webu se nedají synchronizovat, protože některá z jejich polí překračují maximální počet znaků."
                     }
                   },
                   "one" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "Vaše hesla pro %2$@ a 1 další web nelze synchronizovat, protože některá jejich pole překračují maximální počet znaků."
+                      "value" : "Tvoje hesla pro %2$@ a 1 další web se nedají synchronizovat, protože některá z jejich polí překračují maximální počet znaků."
                     }
                   },
                   "other" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "Vaše hesla pro %2$@ a další weby (celkem: %1$d)  nelze synchronizovat, protože některá jejich pole přesahují maximální počet znaků."
+                      "value" : "Tvoje hesla pro %2$@ a %1$d dalších webů se nedají synchronizovat, protože některá z jejich polí překračují maximální počet znaků."
                     }
                   },
                   "zero" : {
@@ -4020,13 +4026,13 @@
                   "one" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "Οι κωδικοί πρόσβασής σας για τον %2$@ και 1 ακόμα ιστότοπο δεν μπορούν να συγχρονιστούν επειδή ορισμένα από τα πεδία τους υπερβαίνουν το όριο χαρακτήρων."
+                      "value" : "Οι κωδικοί πρόσβασής σου για τον %2$@ και 1 ακόμα ιστότοπο δεν μπορούν να συγχρονιστούν επειδή ορισμένα από τα πεδία τους υπερβαίνουν το όριο χαρακτήρων."
                     }
                   },
                   "other" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "Οι κωδικοί πρόσβασής σας για τον %2$@ και %1$d ακόμα ιστότοπους δεν μπορούν να συγχρονιστούν επειδή ορισμένα από τα πεδία τους υπερβαίνουν το όριο χαρακτήρων."
+                      "value" : "Οι κωδικοί πρόσβασής σου για τον %2$@ και %1$d ακόμα ιστότοπους δεν μπορούν να συγχρονιστούν επειδή ορισμένα από τα πεδία τους υπερβαίνουν το όριο χαρακτήρων."
                     }
                   },
                   "zero" : {
@@ -4088,13 +4094,13 @@
                   "one" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "Las contraseñas de %2$@ y otro sitio más no se pueden sincronizar porque algunos de sus campos superan el límite de caracteres."
+                      "value" : "Las contraseñas de %2$@ y 1 sitio más no se pueden sincronizar porque algunos de sus campos superan el límite de caracteres."
                     }
                   },
                   "other" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "Las contraseñas de %2$@ y %1$d otros sitios más no se pueden sincronizar porque algunos de sus campos superan el límite de caracteres."
+                      "value" : "Las contraseñas de %2$@ y %1$d sitios más no se pueden sincronizar porque algunos de sus campos superan el límite de caracteres."
                     }
                   },
                   "zero" : {
@@ -4122,13 +4128,13 @@
                   "one" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "Your passwords for %2$@ and 1 other site can't sync because some of their fields exceed the character limit."
+                      "value" : "Sinu paroole %2$@ ja 1 muu saidi jaoks ei saa sünkroonida, kuna mõned nende väljad ületavad tähemärgipiirangu."
                     }
                   },
                   "other" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "Your passwords for %2$@ and %1$d other sites can't sync because some of their fields exceed the character limit."
+                      "value" : "Sinu paroole %2$@ ja %1$d muu saidi jaoks ei saa sünkroonida, kuna mõned nende väljad ületavad tähemärgipiirangu."
                     }
                   },
                   "zero" : {
@@ -4156,7 +4162,7 @@
                   "one" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "Sivuston %2$@ ja 1 muun salasanoja ei voi synkronoida, koska jotkin niiden kentät ylittävät merkkirajoituksen."
+                      "value" : "Sivuston %2$@ ja yhden muun salasanoja ei voi synkronoida, koska jotkin niiden kentät ylittävät merkkirajoituksen."
                     }
                   },
                   "other" : {
@@ -4190,13 +4196,13 @@
                   "one" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "Vos mots de passe pour %2$@ et 1 autre site ne peuvent pas être synchronisés car certains de leurs champs dépassent la limite de caractères."
+                      "value" : "Vos mots de passe pour %2$@ et 1 autre site ne peuvent pas être synchronisés, car certains de leurs champs dépassent la limite de caractères."
                     }
                   },
                   "other" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "Vos mots de passe pour %2$@ et %1$d autres sites ne peuvent pas être synchronisés car certains de leurs champs dépassent la limite de caractères."
+                      "value" : "Vos mots de passe pour %2$@ et %1$d autres sites ne peuvent pas être synchronisés, car certains de leurs champs dépassent la limite de caractères."
                     }
                   },
                   "zero" : {
@@ -4224,19 +4230,25 @@
                   "few" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "Your passwords for %2$@ and %1$d other sites can't sync because some of their fields exceed the character limit."
+                      "value" : "Tvoje lozinke za %2$@ i %1$d druga web-mjesta ne mogu se sinkronizirati jer neka njihova polja premašuju ograničenje broja znakova."
+                    }
+                  },
+                  "many" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "Tvoje lozinke za %2$@ i %1$d drugih web-mjesta ne mogu se sinkronizirati jer neka njihova polja premašuju ograničenje broja znakova."
                     }
                   },
                   "one" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "Tvoje lozinke za %2$@ i 1 drugo web-mjesto ne mogu se sinkronizirati jer neka njihova polja premašuju ograničenje znakova."
+                      "value" : "Tvoje lozinke za %2$@ i 1 drugo web-mjesto ne mogu se sinkronizirati jer neka njihova polja premašuju ograničenje broja znakova."
                     }
                   },
                   "other" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "Tvoje lozinke za %2$@ i %1$d drugih web-mjesta ne mogu se sinkronizirati jer neka njihova polja premašuju ograničenje znakova."
+                      "value" : "Tvoje lozinke za %2$@ i %1$d drugih web-mjesta ne mogu se sinkronizirati jer neka njihova polja premašuju ograničenje broja znakova."
                     }
                   },
                   "zero" : {
@@ -4298,13 +4310,13 @@
                   "one" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "Le tue password per %2$@ e 1 altro sito non possono essere sincronizzate perché alcuni dei loro campi superano il limite di caratteri."
+                      "value" : "Le tue password per %2$@ e 1 altro sito non si possono sincronizzare perché alcuni dei loro campi superano il limite di caratteri."
                     }
                   },
                   "other" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "Le password di %2$@ e altri %1$d siti non possono essere sincronizzate perché alcuni dei loro campi superano il limite di caratteri."
+                      "value" : "Le password per %2$@ e altri %1$d siti non si possono sincronizzare perché alcuni dei loro campi superano il limite di caratteri."
                     }
                   },
                   "zero" : {
@@ -4332,7 +4344,7 @@
                   "other" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "一部のフィールドが文字数制限を超えているため、%2$@のパスワードと他の%1$d件のサイトは同期できません。"
+                      "value" : "一部のフィールドが文字数制限を超えているため、%2$@のパスワードと他の%1$dつのサイトは同期できません。"
                     }
                   },
                   "zero" : {
@@ -4360,25 +4372,25 @@
                   "few" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "Your passwords for %2$@ and %1$d other sites can't sync because some of their fields exceed the character limit."
+                      "value" : "Nepavyksta sinchronizuoti %2$@ ir dar %1$d svetainių slaptažodžių, nes kai kuriuose laukuose viršytas leistinas simbolių skaičius."
                     }
                   },
                   "many" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "Your passwords for %2$@ and %1$d other sites can't sync because some of their fields exceed the character limit."
+                      "value" : "Nepavyksta sinchronizuoti %2$@ ir dar %1$d svetainės slaptažodžių, nes kai kuriuose laukuose viršytas leistinas simbolių skaičius."
                     }
                   },
                   "one" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "Jūsų %2$@ ir 1 kitos svetainės slaptažodžių negalima sinchronizuoti, nes kai kurie jų laukai viršija simbolių limitą."
+                      "value" : "Nepavyksta sinchronizuoti %2$@ ir dar 1 svetainės slaptažodžių, nes kai kuriuose laukuose viršytas leistinas simbolių skaičius."
                     }
                   },
                   "other" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "Jūsų slaptažodžiai, skirti %2$@ ir %1$d kitoms svetainėms, negali būti sinchronizuojami, nes kai kurie jų laukai viršija simbolių limitą."
+                      "value" : "Nepavyksta sinchronizuoti %2$@ ir dar %1$d svetainių slaptažodžių, nes kai kuriuose laukuose viršytas leistinas simbolių skaičius."
                     }
                   },
                   "zero" : {
@@ -4406,19 +4418,19 @@
                   "one" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "Your passwords for %2$@ and 1 other site can't sync because some of their fields exceed the character limit."
+                      "value" : "Tavas paroles vietnei %2$@ un 1 citai vietnei nevar sinhronizēt, jo dažos to laukos ir pārsniegts rakstzīmju skaita ierobežojums."
                     }
                   },
                   "other" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "Your passwords for %2$@ and %1$d other sites can't sync because some of their fields exceed the character limit."
+                      "value" : "Tavas paroles vietnei %2$@ un %1$d citām vietnēm nevar sinhronizēt, jo dažos to laukos ir pārsniegts rakstzīmju skaita ierobežojums."
                     }
                   },
                   "zero" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "Your password for %2$@ can't sync because one of its fields exceeds the character limit."
+                      "value" : "Tavas paroles vietnei %2$@ un %1$d citām vietnēm nevar sinhronizēt, jo dažos to laukos ir pārsniegts rakstzīmju skaita ierobežojums."
                     }
                   }
                 }
@@ -4440,13 +4452,13 @@
                   "one" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "Passordene for %2$@ og 1 annet sted kan ikke synkroniseres fordi noen av feltene overskrider tegngrensen."
+                      "value" : "Passordene for %2$@ og 1 annet nettsted kan ikke synkroniseres fordi noen av feltene overskrider tegngrensen."
                     }
                   },
                   "other" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "Passordene for %2$@ og %1$d andre steder kan ikke synkroniseres fordi noen av feltene overskrider tegngrensen."
+                      "value" : "Passordene for %2$@ og %1$d andre nettsteder kan ikke synkroniseres fordi noen av feltene overskrider tegngrensen."
                     }
                   },
                   "zero" : {
@@ -4474,7 +4486,7 @@
                   "one" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "Je wachtwoorden voor %2$@ en één andere website kunnen niet worden gesynchroniseerd omdat sommige velden de tekenlimiet overschrijden."
+                      "value" : "Je wachtwoorden voor %2$@ en 1 andere website kunnen niet worden gesynchroniseerd omdat sommige velden de tekenlimiet overschrijden."
                     }
                   },
                   "other" : {
@@ -4508,25 +4520,25 @@
                   "few" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "Your passwords for %2$@ and %1$d other sites can't sync because some of their fields exceed the character limit."
+                      "value" : "Nie można zsynchronizować haseł do witryny %2$@ i %1$d innych, ponieważ niektóre ich pola przekraczają limit znaków."
                     }
                   },
                   "many" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "Your passwords for %2$@ and %1$d other sites can't sync because some of their fields exceed the character limit."
+                      "value" : "Nie można zsynchronizować haseł do witryny %2$@ i %1$d innych, ponieważ niektóre ich pola przekraczają limit znaków."
                     }
                   },
                   "one" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "Your passwords for %2$@ and 1 other site can't sync because some of their fields exceed the character limit."
+                      "value" : "Nie można zsynchronizować haseł do witryny %2$@ i 1 innej, ponieważ niektóre ich pola przekraczają limit znaków."
                     }
                   },
                   "other" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "Your passwords for %2$@ and %1$d other sites can't sync because some of their fields exceed the character limit."
+                      "value" : "Nie można zsynchronizować haseł do witryny %2$@ i %1$d innej, ponieważ niektóre ich pola przekraczają limit znaków."
                     }
                   },
                   "zero" : {
@@ -4554,7 +4566,7 @@
                   "one" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "Não é possível sincronizar as tuas palavras-passe para %2$@ e outro site porque alguns dos campos excedem o limite de carateres."
+                      "value" : "Não é possível sincronizar as tuas palavras-passe para %2$@ e mais 1 site porque alguns dos campos excedem o limite de carateres."
                     }
                   },
                   "other" : {
@@ -4588,19 +4600,19 @@
                   "few" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "Your passwords for %2$@ and %1$d other sites can't sync because some of their fields exceed the character limit."
+                      "value" : "Parolele tale pentru %2$@ și încă alte %1$d site-uri nu se pot sincroniza, deoarece unele dintre câmpurile lor depășesc limita de caractere."
                     }
                   },
                   "one" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "Parolele tale pentru %2$@ și încă un alt site nu se pot sincroniza deoarece unele dintre câmpurile lor depășesc limita de caractere."
+                      "value" : "Parolele tale pentru %2$@ și încă 1 alt site nu se pot sincroniza, deoarece unele dintre câmpurile lor depășesc limita de caractere."
                     }
                   },
                   "other" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "Parolele tale pentru %2$@ și încă alte %1$d site-uri nu se pot sincroniza deoarece unele dintre câmpurile lor depășesc limita de caractere."
+                      "value" : "Parolele tale pentru %2$@ și încă alte %1$d de site-uri nu se pot sincroniza, deoarece unele dintre câmpurile lor depășesc limita de caractere."
                     }
                   },
                   "zero" : {
@@ -4628,25 +4640,25 @@
                   "few" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "Your passwords for %2$@ and %1$d other sites can't sync because some of their fields exceed the character limit."
+                      "value" : "Синхронизировать ваши пароли на %2$@ и еще %1$d сайтах не удалось, так как содержимое некоторых полей превышает ограничение по числу символов."
                     }
                   },
                   "many" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "Your passwords for %2$@ and %1$d other sites can't sync because some of their fields exceed the character limit."
+                      "value" : "Синхронизировать ваши пароли на %2$@ и еще %1$d сайтах не удалось, так как содержимое некоторых полей превышает ограничение по числу символов."
                     }
                   },
                   "one" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "Your passwords for %2$@ and 1 other site can't sync because some of their fields exceed the character limit."
+                      "value" : "Синхронизировать ваши пароли на %2$@ и еще 1 сайте не удалось, так как содержимое некоторых полей превышает ограничение по числу символов."
                     }
                   },
                   "other" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "Your passwords for %2$@ and %1$d other sites can't sync because some of their fields exceed the character limit."
+                      "value" : "Синхронизировать ваши пароли на %2$@ и других сайтах (%1$d) не удалось, так как содержимое некоторых полей превышает ограничение по числу символов."
                     }
                   },
                   "zero" : {
@@ -4674,25 +4686,25 @@
                   "few" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "Your passwords for %2$@ and %1$d other sites can't sync because some of their fields exceed the character limit."
+                      "value" : "Tvoje heslá pre %2$@ a %1$d ďalšie lokality nemožno synchronizovať, pretože niektoré z ich polí prekračujú limit znakov."
                     }
                   },
                   "many" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "Your passwords for %2$@ and %1$d other sites can't sync because some of their fields exceed the character limit."
+                      "value" : "Tvoje heslá pre %2$@ a %1$d ďalších lokalít nemožno synchronizovať, pretože niektoré z ich polí prekračujú limit znakov."
                     }
                   },
                   "one" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "Vaše heslá pre %2$@ a 1 ďalšiu lokalitu nemožno synchronizovať, pretože niektoré z ich polí presahujú limit znakov."
+                      "value" : "Tvoje heslá pre %2$@ a 1 ďalšiu lokalitu nemožno synchronizovať, pretože niektoré z ich polí prekračujú limit znakov."
                     }
                   },
                   "other" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "Vaše heslá pre %2$@ a ďalšie lokality v počte %1$d nemožno synchronizovať, pretože niektoré z ich polí prekračujú limit znakov."
+                      "value" : "Tvoje heslá pre %2$@ a %1$d ďalších lokalít nemožno synchronizovať, pretože niektoré z ich polí prekračujú limit znakov."
                     }
                   },
                   "zero" : {
@@ -4720,25 +4732,25 @@
                   "few" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "Your passwords for %2$@ and %1$d other sites can't sync because some of their fields exceed the character limit."
+                      "value" : "Vaših gesel za %2$@ in za %1$d druga spletna mesta ni mogoče sinhronizirati, ker nekatera njihova polja presegajo omejitev števila znakov."
                     }
                   },
                   "one" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "Vaših gesel za %2$@ in eno drugo spletno mesto ni mogoče sinhronizirati, ker nekatera njihova polja presegajo omejitev števila znakov."
+                      "value" : "Vaših gesel za %2$@ in za 1 drugo spletno mesto ni mogoče sinhronizirati, ker nekatera njihova polja presegajo omejitev števila znakov."
                     }
                   },
                   "other" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "Vaših gesel za %2$@ in druga spletna mesta (%1$d) ni mogoče sinhronizirati, ker nekatera njihova polja presegajo omejitev števila znakov."
+                      "value" : "Vaših gesel za %2$@ in za %1$d drugih spletnih mest ni mogoče sinhronizirati, ker nekatera njihova polja presegajo omejitev števila znakov."
                     }
                   },
                   "two" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "Your passwords for %2$@ and %1$d other sites can't sync because some of their fields exceed the character limit."
+                      "value" : "Vaših gesel za %2$@ in za %1$d drugi spletni mesti ni mogoče sinhronizirati, ker nekatera njihova polja presegajo omejitev števila znakov."
                     }
                   },
                   "zero" : {
@@ -4800,13 +4812,13 @@
                   "one" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "%2$@ ve 1 diğer site için parolalarınız, bazı alanları karakter sınırını aştığı için senkronize edilemiyor."
+                      "value" : "%2$@ ve 1 diğer site için şifrelerin, bazı alanları karakter sınırını aştığı için senkronize edilemiyor."
                     }
                   },
                   "other" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "%2$@ ve %1$d diğer site için parolalarınız, bazı alanları karakter sınırını aştığı için senkronize edilemiyor."
+                      "value" : "%2$@ ve %1$d diğer site için şifrelerin, bazı alanları karakter sınırını aştığı için senkronize edilemiyor."
                     }
                   },
                   "zero" : {
@@ -5197,25 +5209,25 @@
                   "few" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "Your credit card %2$@ and %1$d other cards can't sync because some of their fields exceed the character limit."
+                      "value" : "Tvoji platební kartu %2$@ a %1$d další karty nejde synchronizovat, protože některá z jejich polí překračují maximální počet znaků."
                     }
                   },
                   "many" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "Your credit card %2$@ and %1$d other cards can't sync because some of their fields exceed the character limit."
+                      "value" : "Tvoji platební kartu %2$@ a %1$d další karty nejde synchronizovat, protože některá z jejich polí překračují maximální počet znaků."
                     }
                   },
                   "one" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "Tvoji platební kartu %2$@ a 1 další kartu nelze synchronizovat, protože některá jejich pole překračují maximální počet znaků."
+                      "value" : "Tvoji platební kartu %2$@ a 1 další kartu nejde synchronizovat, protože některá z jejich polí překračují maximální počet znaků."
                     }
                   },
                   "other" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "Tvoji platební kartu %2$@ a další karty (%1$d) nelze synchronizovat, protože některá jejich pole překračují maximální počet znaků."
+                      "value" : "Tvoji platební kartu %2$@ a %1$d dalších karet nejde synchronizovat, protože některá z jejich polí překračují maximální počet znaků."
                     }
                   },
                   "zero" : {
@@ -5311,13 +5323,13 @@
                   "one" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "Η πιστωτική κάρτα σας %2$@ και 1 άλλη κάρτα δεν μπορούν να συγχρονιστούν επειδή ορισμένα από τα πεδία τους υπερβαίνουν το όριο χαρακτήρων."
+                      "value" : "Η πιστωτική κάρτα σου %2$@ και 1 ακόμα κάρτα δεν μπορούν να συγχρονιστούν επειδή ορισμένα από τα πεδία τους υπερβαίνουν το όριο χαρακτήρων."
                     }
                   },
                   "other" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "Η πιστωτική κάρτα σας %2$@ και %1$d άλλες κάρτες δεν μπορούν να συγχρονιστούν επειδή ορισμένα από τα πεδία τους υπερβαίνουν το όριο χαρακτήρων."
+                      "value" : "Η πιστωτική κάρτα σου %2$@ και %1$d ακόμα κάρτες δεν μπορούν να συγχρονιστούν επειδή ορισμένα από τα πεδία τους υπερβαίνουν το όριο χαρακτήρων."
                     }
                   },
                   "zero" : {
@@ -5379,7 +5391,7 @@
                   "one" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "Tu tarjeta de crédito %2$@ y 1 más no se pueden sincronizar porque algunos de sus campos superan el límite de caracteres."
+                      "value" : "Tu tarjeta de crédito %2$@ y 1 tarjeta más no se pueden sincronizar porque algunos de sus campos superan el límite de caracteres."
                     }
                   },
                   "other" : {
@@ -5413,13 +5425,13 @@
                   "one" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "Teie krediitkaarti %2$@ ja 1 muu kaarti ei saa sünkroniseerida, kuna mõned nende väljad ületavad tähemärgilimiidi."
+                      "value" : "Sinu krediitkaarti %2$@ ja 1 muud kaarti ei saa sünkroonida, kuna mõned nende väljad ületavad tähemärgipiirangu."
                     }
                   },
                   "other" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "Teie krediitkaarti %2$@ ja %1$d muud kaarti ei saa sünkroonida, kuna mõne nende välja tähemärgilimiit on ületatud."
+                      "value" : "Sinu krediitkaarti %2$@ ja %1$d muud kaarti ei saa sünkroonida, kuna mõned nende väljad ületavad tähemärgipiirangu."
                     }
                   },
                   "zero" : {
@@ -5481,13 +5493,13 @@
                   "one" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "Votre carte bancaire %2$@ et 1 autre carte ne peuvent pas être synchronisées car certains de leurs champs dépassent la limite de caractères."
+                      "value" : "Votre carte bancaire %2$@ et %1$d autre carte ne peuvent pas être synchronisées, car certains de leurs champs dépassent la limite de caractères."
                     }
                   },
                   "other" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "Votre carte bancaire %2$@ et %1$d autres cartes ne peuvent pas être synchronisées car certains de leurs champs dépassent la limite de caractères."
+                      "value" : "Votre carte bancaire %2$@ et %1$d autres cartes ne peuvent pas être synchronisées, car certains de leurs champs dépassent la limite de caractères."
                     }
                   },
                   "zero" : {
@@ -5504,7 +5516,7 @@
         "hr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "\"%#@cards@\""
+            "value" : "%#@cards@"
           },
           "substitutions" : {
             "cards" : {
@@ -5515,7 +5527,13 @@
                   "few" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "Your credit card %2$@ and %1$d other cards can't sync because some of their fields exceed the character limit."
+                      "value" : "Tvoja kreditna kartica %2$@ i %1$d druge kartice ne mogu se sinkronizirati jer neka njihova polja premašuju ograničenje broja znakova."
+                    }
+                  },
+                  "many" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "Tvoja kreditna kartica %2$@ i %1$d drugih kartica ne mogu se sinkronizirati jer neka njihova polja premašuju ograničenje broja znakova."
                     }
                   },
                   "one" : {
@@ -5589,13 +5607,13 @@
                   "one" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "La tua carta di credito %2$@ e 1 altra carta non possono essere sincronizzate perché alcuni dei loro campi superano il limite di caratteri."
+                      "value" : "La tua carta di credito %2$@ e 1 altra carta non si possono sincronizzare perché alcuni dei loro campi superano il limite di caratteri."
                     }
                   },
                   "other" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "La tua carta di credito %2$@ e altre %1$d carte non possono essere sincronizzate perché alcuni dei loro campi superano il limite di caratteri."
+                      "value" : "La tua carta di credito %2$@ e altre %1$d carte non si possono sincronizzare perché alcuni dei loro campi superano il limite di caratteri."
                     }
                   },
                   "zero" : {
@@ -5651,25 +5669,25 @@
                   "few" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "Your credit card %2$@ and %1$d other cards can't sync because some of their fields exceed the character limit."
+                      "value" : "Nepavyksta sinchronizuoti kredito kortelės (%2$@) ir dar %1$d kortelių, nes kai kuriuose laukuose viršytas leistinas simbolių skaičius."
                     }
                   },
                   "many" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "Your credit card %2$@ and %1$d other cards can't sync because some of their fields exceed the character limit."
+                      "value" : "Nepavyksta sinchronizuoti kredito kortelės (%2$@) ir dar %1$d kortelės, nes kai kuriuose laukuose viršytas leistinas simbolių skaičius."
                     }
                   },
                   "one" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "Jūsų kredito kortelės %2$@ ir 1 kitos kortelės negalima sinchronizuoti, nes kai kurie jų laukai viršija simbolių limitą."
+                      "value" : "Nepavyksta sinchronizuoti kredito kortelės (%2$@) ir dar 1 kortelės, nes kai kuriuose laukuose viršytas leistinas simbolių skaičius."
                     }
                   },
                   "other" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "Jūsų kredito kortelės %2$@ ir %1$d kitų kortelių negalima sinchronizuoti, nes kai kurie jų laukai viršija simbolių limitą."
+                      "value" : "Nepavyksta sinchronizuoti kredito kortelės (%2$@) ir dar %1$d kortelių, nes kai kuriuose laukuose viršytas leistinas simbolių skaičius."
                     }
                   },
                   "zero" : {
@@ -5697,19 +5715,19 @@
                   "one" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "Jūsu kredītkarte %2$@ un vēl 1 karte nevar sinhronizēties, jo daži no to laukiem pārsniedz rakstzīmju ierobežojumu."
+                      "value" : "Tavu kredītkarti %2$@ un 1 citu karti nevar sinhronizēt, jo dažos to laukos ir pārsniegts rakstzīmju skaita ierobežojums."
                     }
                   },
                   "other" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "Jūsu kredītkarte %2$@ un vēl %1$d kartes nevar sinhronizēt, jo daži to lauki pārsniedz rakstzīmju limitu."
+                      "value" : "Tavu kredītkarti %2$@ un %1$d citas kartes nevar sinhronizēt, jo dažos to laukos ir pārsniegts rakstzīmju skaita ierobežojums."
                     }
                   },
                   "zero" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "Jūsu kredītkarte %2$@ nevar sinhronizēties, jo viens no tās laukiem pārsniedz rakstzīmju limitu."
+                      "value" : "Tavu kredītkarti %2$@ un %1$d citas kartes nevar sinhronizēt, jo dažos to laukos ir pārsniegts rakstzīmju skaita ierobežojums."
                     }
                   }
                 }
@@ -5731,13 +5749,13 @@
                   "one" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "Kredittkortet %2$@ og 1 annet kort kan ikke synkroniseres fordi noen av feltene overskrider grensen for antall tegn."
+                      "value" : "Kredittkortet %2$@ og 1 annet kort kan ikke synkroniseres fordi noen av feltene overskrider tegngrensen."
                     }
                   },
                   "other" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "Kredittkortet %2$@ og %1$d andre kort kan ikke synkroniseres fordi noen av feltene overskrider grensen for antall tegn."
+                      "value" : "Kredittkortet %2$@ og %1$d andre kort kan ikke synkroniseres fordi noen av feltene overskrider tegngrensen."
                     }
                   },
                   "zero" : {
@@ -5799,25 +5817,25 @@
                   "few" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "Your credit card %2$@ and %1$d other cards can't sync because some of their fields exceed the character limit."
+                      "value" : "Nie można zsynchronizować karty kredytowej %2$@ i %1$d innych, ponieważ niektóre z ich pól przekraczają limit znaków."
                     }
                   },
                   "many" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "Your credit card %2$@ and %1$d other cards can't sync because some of their fields exceed the character limit."
+                      "value" : "Nie można zsynchronizować karty kredytowej %2$@ i %1$d innych, ponieważ niektóre z ich pól przekraczają limit znaków."
                     }
                   },
                   "one" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "Your credit card %2$@ and 1 other card can't sync because some of their fields exceed the character limit."
+                      "value" : "Nie można zsynchronizować karty kredytowej %2$@ i 1 innej, ponieważ niektóre z ich pól przekraczają limit znaków."
                     }
                   },
                   "other" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "Your credit card %2$@ and %1$d other cards can't sync because some of their fields exceed the character limit."
+                      "value" : "Nie można zsynchronizować karty kredytowej %2$@ i %1$d innej, ponieważ niektóre z ich pól przekraczają limit znaków."
                     }
                   },
                   "zero" : {
@@ -5845,7 +5863,7 @@
                   "one" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "Não é possível sincronizar o teu cartão de crédito %2$@ e mais 1 cartão porque alguns dos campos excedem o limite de carateres."
+                      "value" : "Não é possível sincronizar o cartão de crédito %2$@ e mais 1 cartão porque alguns dos campos excedem o limite de carateres."
                     }
                   },
                   "other" : {
@@ -5879,19 +5897,19 @@
                   "few" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "Your credit card %2$@ and %1$d other cards can't sync because some of their fields exceed the character limit."
+                      "value" : "Cardul tău de credit %2$@ și încă alte %1$d carduri nu se pot sincroniza, deoarece unele dintre câmpurile lor depășesc limita de caractere."
                     }
                   },
                   "one" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "Cardul tău de credit %2$@ și încă un card nu se pot sincroniza deoarece unele dintre câmpurile lor depășesc limita de caractere."
+                      "value" : "Cardul tău de credit %2$@ și încă 1 alt card nu se pot sincroniza, deoarece unele dintre câmpurile lor depășesc limita de caractere."
                     }
                   },
                   "other" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "Cardul tău de credit %2$@ și încă alte %1$d carduri nu se pot sincroniza deoarece unele dintre câmpurile lor depășesc limita de caractere."
+                      "value" : "Cardul tău de credit %2$@ și încă alte %1$d de carduri nu se pot sincroniza, deoarece unele dintre câmpurile lor depășesc limita de caractere."
                     }
                   },
                   "zero" : {
@@ -5919,25 +5937,25 @@
                   "few" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "Your credit card %2$@ and %1$d other cards can't sync because some of their fields exceed the character limit."
+                      "value" : "Синхронизировать %2$@ и еще %1$d карты не удалось: содержимое некоторых полей превышает ограничение по числу символов."
                     }
                   },
                   "many" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "Your credit card %2$@ and %1$d other cards can't sync because some of their fields exceed the character limit."
+                      "value" : "Синхронизировать %2$@ и еще %1$d карт не удалось: содержимое некоторых полей превышает ограничение по числу символов."
                     }
                   },
                   "one" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "Your credit card %2$@ and 1 other card can't sync because some of their fields exceed the character limit."
+                      "value" : "Синхронизировать %2$@ и еще 1 карту не удалось: содержимое некоторых полей превышает ограничение по числу символов."
                     }
                   },
                   "other" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "Your credit card %2$@ and %1$d other cards can't sync because some of their fields exceed the character limit."
+                      "value" : "Синхронизировать %2$@ и другие карты (еще %1$d) не удалось: содержимое некоторых полей превышает ограничение по числу символов."
                     }
                   },
                   "zero" : {
@@ -5965,13 +5983,13 @@
                   "few" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "Your credit card %2$@ and %1$d other cards can't sync because some of their fields exceed the character limit."
+                      "value" : "Tvoju kreditnú kartu %2$@ a %1$d ďalšie karty nemožno synchronizovať, pretože niektoré z ich polí prekračujú limit znakov."
                     }
                   },
                   "many" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "Your credit card %2$@ and %1$d other cards can't sync because some of their fields exceed the character limit."
+                      "value" : "Tvoju kreditnú kartu %2$@ a %1$d ďalších kariet nemožno synchronizovať, pretože niektoré z ich polí prekračujú limit znakov."
                     }
                   },
                   "one" : {
@@ -5983,7 +6001,7 @@
                   "other" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "Tvoju platobnú kartu %2$@ a ďalšie karty v počte %1$d nemožno synchronizovať, pretože niektoré z ich polí prekračujú limit znakov."
+                      "value" : "Tvoju kreditnú kartu %2$@ a %1$d ďalších kariet nemožno synchronizovať, pretože niektoré z ich polí prekračujú limit znakov."
                     }
                   },
                   "zero" : {
@@ -6011,25 +6029,25 @@
                   "few" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "Your credit card %2$@ and %1$d other cards can't sync because some of their fields exceed the character limit."
+                      "value" : "Vaše kreditne kartice %2$@ in %1$d drugih kartic ni mogoče sinhronizirati, ker nekatera njihova polja presegajo omejitev števila znakov."
                     }
                   },
                   "one" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "Vaše kreditne kartice %2$@ in še ene druge kartice ni mogoče sinhronizirati, ker nekatera njuna polja presegajo omejitev števila znakov."
+                      "value" : "Vaše kreditne kartice %2$@ in 1 druge kartice ni mogoče sinhronizirati, ker nekatera njuna polja presegajo omejitev števila znakov."
                     }
                   },
                   "other" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "Vaše kreditne kartice %2$@ in še nekaj drugih kartic (%1$d) ni mogoče sinhronizirati, ker nekatera njihova polja presegajo omejitev števila znakov."
+                      "value" : "Vaše kreditne kartice %2$@ in %1$d drugih kartic ni mogoče sinhronizirati, ker nekatera njihova polja presegajo omejitev števila znakov."
                     }
                   },
                   "two" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "Your credit card %2$@ and %1$d other cards can't sync because some of their fields exceed the character limit."
+                      "value" : "Vaše kreditne kartice %2$@ in %1$d drugih kartic ni mogoče sinhronizirati, ker nekatera njihova polja presegajo omejitev števila znakov."
                     }
                   },
                   "zero" : {
@@ -6091,13 +6109,13 @@
                   "one" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "%2$@ kredi kartınız ve 1 diğer kart, bazı alanları karakter sınırını aştığı için senkronize edilemiyor."
+                      "value" : "%2$@ kredi kartın ve 1 diğer kart, bazı alanları karakter sınırını aştığı için senkronize edilemiyor."
                     }
                   },
                   "other" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "%2$@ kredi kartınız ve %1$d diğer kart, bazı alanları karakter sınırını aştığı için senkronize edilemiyor."
+                      "value" : "%2$@ kredi kartın ve %1$d diğer kart, bazı alanları karakter sınırını aştığı için senkronize edilemiyor."
                     }
                   },
                   "zero" : {

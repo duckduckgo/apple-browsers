@@ -17,8 +17,10 @@
 //  limitations under the License.
 //
 
+import AppExtensionTelemetry
 import UIKit
-import Core
+import AppStatistics
+import AppTelemetry
 import BrowserServicesKit
 import Common
 import FoundationExtensions

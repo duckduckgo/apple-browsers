@@ -1,6 +1,6 @@
 {
-  "source_commit": "31b0098697063f746f4fab272bec444bb8df8562",
-  "built_at": "2026-12-17T06:19:43.126Z",
+  "source_commit": "770fd2f453a60d9e40a80f15ef2682e96ba77df5",
+  "built_at": "2026-12-22T06:19:31.606Z",
   "games": [
     "dax_bricks",
     "dax_flutter",
@@ -16,7 +16,7 @@
     "dax_artillery",
     "dax_defense"
   ],
-  "locales_version": "962fe25ecfa3f51909f0ef8781f139c94f21268d",
+  "locales_version": "78968a561897859fe8623331aeb2ed2895850f26",
   "locales": [
     "af_ZA",
     "be_BY",

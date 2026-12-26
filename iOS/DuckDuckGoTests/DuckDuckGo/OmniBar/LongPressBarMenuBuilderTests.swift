@@ -17,9 +17,11 @@
 //  limitations under the License.
 //
 
+import UIKit
 import XCTest
+import AppStatistics
 @testable import DuckDuckGo
-@testable import Core
+@testable import AppTelemetry
 import DesignResourcesKitIcons
 @_spi(Testing) import PixelKit
 

@@ -21,7 +21,9 @@ import FeatureFlags_iOS
 import UIKit
 import WebKit
 import XCTest
-@testable import Core
+@testable import AppEnvironment
+@testable import AppStatistics
+@testable import BrowserUtilities
 @testable import DuckDuckGo
 
 final class FloatingUIFeatureFlagTests: XCTestCase {

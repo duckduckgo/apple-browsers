@@ -19,7 +19,6 @@
 
 import Foundation
 import Bookmarks
-import Core
 
 final class BrowsingMenuBuilder: BrowsingMenuBuilding {
 

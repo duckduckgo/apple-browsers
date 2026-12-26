@@ -74,9 +74,13 @@ def tabs(mac):
     return [line for line in mac.find("TabBarViewItem") if " id=TabBarViewItem " in line]
 
 
+def app_vm(mac):
+    return json.loads(read(os.path.join(mac.evidence, "launch.json"))).get("vm")
+
+
 def on_target(mac, *command):
     """Run a command where the app runs: in its VM over ssh, or on this Mac."""
-    vm = json.loads(read(os.path.join(mac.evidence, "launch.json"))).get("vm")
+    vm = app_vm(mac)
     subprocess.run(["ssh", "-o", "BatchMode=yes", vm, *command] if vm else list(command), check=True)
 
 
@@ -130,6 +134,8 @@ def run(mac):
     mac.check("the page unchanged by the refused actions", page() == before, dict(before=before, after=page()))
 
     # Another app in front: nothing is read or done, so a "gone" read can't pass on a closed popover or a lost focus.
+    if not app_vm(mac):
+        mac.end_recording("on this Mac it records only the app's window, and the next step brings Finder to the front")
     on_target(mac, "open", "-a", "Finder")
     wait_front(mac, "no")
     refused(mac, "press while another app is in front", lambda: mac.press("TabBarViewItem", nth=0), "NOT FRONTMOST")

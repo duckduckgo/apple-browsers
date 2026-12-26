@@ -78,7 +78,10 @@ struct AppShortcuts: AppShortcutsProvider {
                         "Use \(.applicationName) to browse",
                         "Use \(.applicationName) to search"
                     ],
-                    shortTitle: "Search",
+                    shortTitle: LocalizedStringResource(
+                        "app-shortcut.search.short-title",
+                        defaultValue: "Search",
+                        comment: "Short name of the app shortcut that starts a search. Shown in the Shortcuts app and Spotlight"),
                     systemImageName: "magnifyingglass"
         )
         AppShortcut(intent: AIChatIntent(),
@@ -103,7 +106,10 @@ struct AppShortcuts: AppShortcutsProvider {
                         "Start \(.applicationName) AI chat",
                         "Start \(.applicationName) Chat"
                     ],
-                    shortTitle: "Duck.ai Chat",
+                    shortTitle: LocalizedStringResource(
+                        "app-shortcut.duck-ai.short-title",
+                        defaultValue: "Duck.ai Chat",
+                        comment: "Short name of the app shortcut that opens a Duck.ai chat. Shown in the Shortcuts app and Spotlight"),
                     systemImageName: "circle.fill"
         )
         AppShortcut(intent: AIVoiceChatIntent(),
@@ -120,7 +126,10 @@ struct AppShortcuts: AppShortcutsProvider {
                         "Talk to \(.applicationName)",
                         "Talk to \(.applicationName) AI"
                     ],
-                    shortTitle: "Duck.ai Voice",
+                    shortTitle: LocalizedStringResource(
+                        "app-shortcut.duck-ai-voice.short-title",
+                        defaultValue: "Duck.ai Voice",
+                        comment: "Short name of the app shortcut that starts a Duck.ai voice chat. Shown in the Shortcuts app and Spotlight"),
                     systemImageName: "waveform"
         )
     }

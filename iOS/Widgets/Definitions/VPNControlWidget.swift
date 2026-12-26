@@ -24,8 +24,14 @@ import WidgetKit
 
 @available(iOSApplicationExtension 18.0, *)
 public struct VPNControlWidget: ControlWidget {
-    static let displayName = LocalizedStringResource(stringLiteral: "DuckDuckGo\nVPN")
-    static let description = LocalizedStringResource(stringLiteral: "View and manage your VPN connection. Requires a DuckDuckGo subscription.")
+    static let displayName = LocalizedStringResource(
+        "vpn.control.widget.display-name",
+        defaultValue: "DuckDuckGo\nVPN",
+        comment: "Name of the VPN control, on two lines. Keep the line break. Shown in the Control Center controls gallery")
+    static let description = LocalizedStringResource(
+        "vpn.control.widget.description",
+        defaultValue: "View and manage your VPN connection. Requires a DuckDuckGo subscription.",
+        comment: "Description of the VPN control. Shown in the Control Center controls gallery")
     static let unknownLocation = UserText.vpnControlWidgetLocationUnknown
 
     public init() {}

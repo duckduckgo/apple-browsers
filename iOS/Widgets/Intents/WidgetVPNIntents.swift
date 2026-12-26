@@ -47,8 +47,14 @@ enum WidgetsPixelKitSetup {
 @available(iOS 17.0, *)
 struct WidgetDisableVPNIntent: AppIntent {
 
-    static let title: LocalizedStringResource = "Disable DuckDuckGo VPN"
-    static let description: LocalizedStringResource = "Disables the DuckDuckGo VPN"
+    static let title = LocalizedStringResource(
+        "intent.vpn.disable.title",
+        defaultValue: "Disable DuckDuckGo VPN",
+        comment: "Title of the action that turns the VPN off. Shown in the Shortcuts app")
+    static let description = IntentDescription(LocalizedStringResource(
+        "intent.vpn.disable.description",
+        defaultValue: "Disables the DuckDuckGo VPN",
+        comment: "Description of the action that turns the VPN off"))
     static let openAppWhenRun: Bool = false
     static let isDiscoverable: Bool = false
     static var authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
@@ -99,8 +105,14 @@ struct WidgetEnableVPNIntent: AppIntent {
         }
     }
 
-    static let title: LocalizedStringResource = "Enable DuckDuckGo VPN"
-    static let description: LocalizedStringResource = "Enables the DuckDuckGo VPN"
+    static let title = LocalizedStringResource(
+        "intent.vpn.enable.title",
+        defaultValue: "Enable DuckDuckGo VPN",
+        comment: "Title of the action that turns the VPN on. Shown in the Shortcuts app")
+    static let description = IntentDescription(LocalizedStringResource(
+        "intent.vpn.enable.description",
+        defaultValue: "Enables the DuckDuckGo VPN",
+        comment: "Description of the action that turns the VPN on"))
     static let openAppWhenRun: Bool = false
     static let isDiscoverable: Bool = false
     static var authenticationPolicy: IntentAuthenticationPolicy = .alwaysAllowed
@@ -139,8 +151,14 @@ struct WidgetEnableVPNIntent: AppIntent {
 @available(iOS 17.0, *)
 struct CancelSnoozeVPNIntent: AppIntent {
 
-    static let title: LocalizedStringResource = "Resume VPN"
-    static let description: LocalizedStringResource = "Resumes the DuckDuckGo VPN"
+    static let title = LocalizedStringResource(
+        "intent.vpn.resume.title",
+        defaultValue: "Resume VPN",
+        comment: "Title of the action that resumes a snoozed VPN connection")
+    static let description = IntentDescription(LocalizedStringResource(
+        "intent.vpn.resume.description",
+        defaultValue: "Resumes the DuckDuckGo VPN",
+        comment: "Description of the action that resumes a snoozed VPN connection"))
     static let openAppWhenRun: Bool = false
     static let isDiscoverable: Bool = false
 
@@ -167,7 +185,10 @@ struct CancelSnoozeVPNIntent: AppIntent {
 @available(iOS 17.0, *)
 struct CancelSnoozeLiveActivityAppIntent: LiveActivityIntent {
 
-    static var title: LocalizedStringResource = "Cancel Snooze"
+    static var title = LocalizedStringResource(
+        "intent.vpn.cancel-snooze.title",
+        defaultValue: "Cancel Snooze",
+        comment: "Title of the Live Activity action that ends a VPN snooze early")
     static var isDiscoverable: Bool = false
     static var openAppWhenRun: Bool = false
 

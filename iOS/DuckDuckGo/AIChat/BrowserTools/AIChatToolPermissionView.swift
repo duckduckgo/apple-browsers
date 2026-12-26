@@ -113,7 +113,7 @@ struct AIChatToolPermissionView: View {
             case chat
             case access
 
-            var buttonTitle: LocalizedStringKey {
+            var buttonTitle: String {
                 switch self {
                 case .once: Copy.allowOnce
                 case .chat, .access: Copy.allowInThisChat
@@ -422,7 +422,7 @@ struct AIChatToolPermissionView: View {
         .accessibilityHidden(true)
     }
 
-    private func actionLabel(_ title: LocalizedStringKey, primary: Bool) -> some View {
+    private func actionLabel(_ title: String, primary: Bool) -> some View {
         Text(title)
             .font(primary ? .headline : .body)
             .foregroundStyle(Color(designSystemColor: primary ? .accentContentPrimary : .textPrimary))
@@ -451,18 +451,18 @@ private extension AIChatToolPermissionView {
             let detail: String
         }
 
-        static var multipleToolsTitle: String { String(localized: "Allow Duck.ai to do the following:") }
-        static var multipleToolsDetail: String { String(localized: "Duck.ai can take these actions without asking again in this chat.") }
-        static var allowOnce: LocalizedStringKey { "Allow Once" }
-        static var allowInThisChat: LocalizedStringKey { "Allow in This Chat" }
-        static var dontAllow: LocalizedStringKey { "Don’t Allow" }
+        static var multipleToolsTitle: String { UserText.browserToolPermissionTitleMultipleTools }
+        static var multipleToolsDetail: String { UserText.browserToolPermissionDetailMultipleTools }
+        static var allowOnce: String { UserText.browserToolPermissionAllowOnce }
+        static var allowInThisChat: String { UserText.browserToolPermissionAllowInThisChat }
+        static var dontAllow: String { UserText.browserToolPermissionDontAllow }
 
         static func tabContent(targetsOtherTab: Bool) -> ToolText {
             ToolText(
                 name: UserText.settingsBrowserAccessReadTabContent,
                 title: targetsOtherTab
-                    ? String(localized: "Allow Duck.ai to read the content of another tab?")
-                    : String(localized: "Allow Duck.ai to read the content of this tab?"),
+                    ? UserText.browserToolPermissionTitleReadOtherTab
+                    : UserText.browserToolPermissionTitleReadThisTab,
                 detail: UserText.settingsBrowserAccessReadTabContentDetail
             )
         }
@@ -470,7 +470,7 @@ private extension AIChatToolPermissionView {
         static var browsingHistory: ToolText {
             ToolText(
                 name: UserText.settingsBrowserAccessSearchHistory,
-                title: String(localized: "Allow Duck.ai to search your browsing history?"),
+                title: UserText.browserToolPermissionTitleSearchHistory,
                 detail: UserText.settingsBrowserAccessSearchHistoryDetail
             )
         }
@@ -494,7 +494,7 @@ private extension AIChatToolPermissionView {
         static var openTabs: ToolText {
             ToolText(
                 name: UserText.settingsBrowserAccessListOpenTabs,
-                title: String(localized: "Allow Duck.ai to see your open tabs?"),
+                title: UserText.browserToolPermissionTitleListOpenTabs,
                 detail: UserText.settingsBrowserAccessListOpenTabsDetail
             )
         }
@@ -535,8 +535,8 @@ private extension AIChatToolPermissionView {
             ToolText(
                 name: UserText.findInPage,
                 title: targetsOtherTab
-                    ? String(localized: "Allow Duck.ai to use Find in Page on another tab?")
-                    : String(localized: "Allow Duck.ai to use Find in Page on this tab?"),
+                    ? UserText.browserToolPermissionTitleFindInOtherTab
+                    : UserText.browserToolPermissionTitleFindInThisTab,
                 detail: UserText.settingsBrowserAccessFindInPageDetail
             )
         }

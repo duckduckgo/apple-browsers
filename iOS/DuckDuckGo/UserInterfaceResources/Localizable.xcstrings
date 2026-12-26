@@ -57095,32 +57095,41 @@
         }
       }
     },
-    "Allow Duck.ai to do the following:" : {
-      "shouldTranslate" : false
+    "app-shortcut.duck-ai-voice.short-title" : {
+      "comment" : "Short name of the app shortcut that starts a Duck.ai voice chat. Shown in the Shortcuts app and Spotlight",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Duck.ai Voice"
+          }
+        }
+      }
     },
-    "Allow Duck.ai to read the content of another tab?" : {
-      "shouldTranslate" : false
+    "app-shortcut.duck-ai.short-title" : {
+      "comment" : "Short name of the app shortcut that opens a Duck.ai chat. Shown in the Shortcuts app and Spotlight",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Duck.ai Chat"
+          }
+        }
+      }
     },
-    "Allow Duck.ai to read the content of this tab?" : {
-      "shouldTranslate" : false
-    },
-    "Allow Duck.ai to search your browsing history?" : {
-      "shouldTranslate" : false
-    },
-    "Allow Duck.ai to see your open tabs?" : {
-      "shouldTranslate" : false
-    },
-    "Allow Duck.ai to use Find in Page on another tab?" : {
-      "shouldTranslate" : false
-    },
-    "Allow Duck.ai to use Find in Page on this tab?" : {
-      "shouldTranslate" : false
-    },
-    "Allow in This Chat" : {
-      "shouldTranslate" : false
-    },
-    "Allow Once" : {
-      "shouldTranslate" : false
+    "app-shortcut.search.short-title" : {
+      "comment" : "Short name of the app shortcut that starts a search. Shown in the Shortcuts app and Spotlight",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Search"
+          }
+        }
+      }
     },
     "app.authentication.unlock" : {
       "comment" : "Shown on authentication screen",
@@ -77732,6 +77741,168 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Şifreyi Sil"
+          }
+        }
+      }
+    },
+    "autofill.logins.details.duck-address" : {
+      "comment" : "Label of the Duck Address (email protection) of a saved login. Duck Address is a feature name",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "bg" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Duck Address"
+          }
+        },
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Duck Address"
+          }
+        },
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Duck Address"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Duck Address"
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Duck Address"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Duck Address"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Duck Address"
+          }
+        },
+        "et" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Duck Address"
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Duck Address"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Duck Address"
+          }
+        },
+        "hr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Duck Address"
+          }
+        },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Duck-cím"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Duck Address"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Duck Address"
+          }
+        },
+        "lt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„Duck Address“"
+          }
+        },
+        "lv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Duck adrese"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Duck-adresse"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Duck Address"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Duck Address"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Duck Address"
+          }
+        },
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Duck Address"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Duck Address"
+          }
+        },
+        "sk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Duck Address"
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Naslov Duck Address"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Duck Address"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Duck Address"
           }
         }
       }
@@ -101692,6 +101863,54 @@
       },
       "shouldTranslate" : false
     },
+    "browser-tool.permission.allow-in-this-chat" : {
+      "comment" : "Button that lets Duck.ai use a browser tool for the rest of the current chat",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Allow in This Chat"
+          }
+        }
+      }
+    },
+    "browser-tool.permission.allow-once" : {
+      "comment" : "Button that lets Duck.ai use a browser tool this one time",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Allow Once"
+          }
+        }
+      }
+    },
+    "browser-tool.permission.detail.multiple-tools" : {
+      "comment" : "Message under the title of the prompt asking to let Duck.ai use several browser tools",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Duck.ai can take these actions without asking again in this chat."
+          }
+        }
+      }
+    },
+    "browser-tool.permission.dont-allow" : {
+      "comment" : "Button that stops Duck.ai from using a browser tool",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Don’t Allow"
+          }
+        }
+      }
+    },
     "browser-tool.permission.title.bookmark-tab" : {
       "comment" : "Title of the prompt asking to let Duck.ai bookmark a tab",
       "extractionState" : "extracted_with_value",
@@ -102016,6 +102235,54 @@
         }
       }
     },
+    "browser-tool.permission.title.find-in-other-tab" : {
+      "comment" : "Title of the prompt asking to let Duck.ai find text in a tab other than the current one. Find in Page is a browser feature",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Allow Duck.ai to use Find in Page on another tab?"
+          }
+        }
+      }
+    },
+    "browser-tool.permission.title.find-in-this-tab" : {
+      "comment" : "Title of the prompt asking to let Duck.ai find text in the current tab. Find in Page is a browser feature",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Allow Duck.ai to use Find in Page on this tab?"
+          }
+        }
+      }
+    },
+    "browser-tool.permission.title.list-open-tabs" : {
+      "comment" : "Title of the prompt asking to let Duck.ai see the list of open tabs",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Allow Duck.ai to see your open tabs?"
+          }
+        }
+      }
+    },
+    "browser-tool.permission.title.multiple-tools" : {
+      "comment" : "Title of the prompt asking to let Duck.ai use several browser tools, followed by the list of tools",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Allow Duck.ai to do the following:"
+          }
+        }
+      }
+    },
     "browser-tool.permission.title.open-tab" : {
       "comment" : "Title of the prompt asking to let Duck.ai open a new tab",
       "extractionState" : "extracted_with_value",
@@ -102174,6 +102441,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Duck.ai'ın yeni bir sekme açmasına izin verilsin mi?"
+          }
+        }
+      }
+    },
+    "browser-tool.permission.title.read-other-tab" : {
+      "comment" : "Title of the prompt asking to let Duck.ai read a tab other than the current one",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Allow Duck.ai to read the content of another tab?"
+          }
+        }
+      }
+    },
+    "browser-tool.permission.title.read-this-tab" : {
+      "comment" : "Title of the prompt asking to let Duck.ai read the current tab",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Allow Duck.ai to read the content of this tab?"
           }
         }
       }
@@ -102498,6 +102789,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Duck.ai'ın indirilen dosyalarınızı aramasına izin verilsin mi?"
+          }
+        }
+      }
+    },
+    "browser-tool.permission.title.search-history" : {
+      "comment" : "Title of the prompt asking to let Duck.ai search the browsing history",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Allow Duck.ai to search your browsing history?"
           }
         }
       }
@@ -108502,13 +108805,7 @@
       },
       "shouldTranslate" : false
     },
-    "Cancel Snooze" : {
-      "shouldTranslate" : false
-    },
     "Change Tier" : {
-      "shouldTranslate" : false
-    },
-    "Chat with Duck.ai in DuckDuckGo" : {
       "shouldTranslate" : false
     },
     "Check for email confirmation" : {
@@ -117431,6 +117728,349 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ekranın en altındaki **Kontrol Ekle** seçeneğine dokunun"
+          }
+        }
+      }
+    },
+    "control.widget.duck-address.description" : {
+      "comment" : "Description of the action behind the Duck Address control. Shown in the Shortcuts app",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Instantly generate a new private Duck Address from the Control Center."
+          }
+        }
+      }
+    },
+    "control.widget.duck-address.title" : {
+      "comment" : "Name of the control that generates a private Duck Address (email protection). Duck Address is a feature name. Shown in Control Center, its controls gallery and the Shortcuts app",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "bg" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Duck Address"
+          }
+        },
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Duck Address"
+          }
+        },
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Duck Address"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Duck Address"
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Duck Address"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Duck Address"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Duck Address"
+          }
+        },
+        "et" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Duck Address"
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Duck Address"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Duck Address"
+          }
+        },
+        "hr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Duck Address"
+          }
+        },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Duck-cím"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Duck Address"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Duck Address"
+          }
+        },
+        "lt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„Duck Address“"
+          }
+        },
+        "lv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Duck adrese"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Duck-adresse"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Duck Address"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Duck Address"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Duck Address"
+          }
+        },
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Duck Address"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Duck Address"
+          }
+        },
+        "sk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Duck Address"
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Naslov Duck Address"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Duck Address"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Duck Address"
+          }
+        }
+      }
+    },
+    "control.widget.duck-ai-voice.description" : {
+      "comment" : "Description of the action behind the Duck.ai Voice control. Shown in the Shortcuts app",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Start a voice chat in Duck.ai from the Control Center."
+          }
+        }
+      }
+    },
+    "control.widget.duck-ai-voice.title" : {
+      "comment" : "Name of the control that starts a Duck.ai voice chat. Shown in Control Center, its controls gallery and the Shortcuts app",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Duck.ai Voice"
+          }
+        }
+      }
+    },
+    "control.widget.duck-ai.description" : {
+      "comment" : "Description of the action behind the Duck.ai control. Shown in the Shortcuts app",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Launches Duck.ai from the Control Center."
+          }
+        }
+      }
+    },
+    "control.widget.duck-ai.title" : {
+      "comment" : "Name of the control that opens Duck.ai. Duck.ai is a product name. Shown in Control Center, its controls gallery and the Shortcuts app",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Duck.ai"
+          }
+        }
+      }
+    },
+    "control.widget.favorites.description" : {
+      "comment" : "Description of the action behind the Favorites control. Shown in the Shortcuts app",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Open your favorites from the Control Center."
+          }
+        }
+      }
+    },
+    "control.widget.favorites.title" : {
+      "comment" : "Name of the control that opens favorites. Shown in Control Center, its controls gallery and the Shortcuts app",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Favorites"
+          }
+        }
+      }
+    },
+    "control.widget.fire-button.description" : {
+      "comment" : "Description of the action behind the Fire Button control. Shown in the Shortcuts app",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Instantly delete your browsing history and start a new private search in DuckDuckGo."
+          }
+        }
+      }
+    },
+    "control.widget.fire-button.title" : {
+      "comment" : "Name of the control that clears browsing data. Fire Button is a feature name that stays in English. Shown in Control Center, its controls gallery and the Shortcuts app",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Fire Button"
+          }
+        }
+      },
+      "shouldTranslate" : false
+    },
+    "control.widget.passwords.description" : {
+      "comment" : "Description of the action behind the Passwords control. Shown in the Shortcuts app",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Open your passwords from the Control Center."
+          }
+        }
+      }
+    },
+    "control.widget.passwords.title" : {
+      "comment" : "Name of the control that opens saved passwords. Shown in Control Center, its controls gallery and the Shortcuts app",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Passwords"
+          }
+        }
+      }
+    },
+    "control.widget.search.description" : {
+      "comment" : "Description of the action behind the Search control. Shown in the Shortcuts app",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Start a new search from the Control Center."
+          }
+        }
+      }
+    },
+    "control.widget.search.title" : {
+      "comment" : "Name of the control that starts a new search. Shown in Control Center, its controls gallery and the Shortcuts app",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Search"
+          }
+        }
+      }
+    },
+    "control.widget.voice-search.description" : {
+      "comment" : "Description of the action behind the Voice Search control. Shown in the Shortcuts app",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Start a new voice search from the Control Center."
+          }
+        }
+      }
+    },
+    "control.widget.voice-search.title" : {
+      "comment" : "Name of the control that starts a voice search. Shown in Control Center, its controls gallery and the Shortcuts app",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Voice Search"
           }
         }
       }
@@ -136065,18 +136705,6 @@
     "Dialog style" : {
       "shouldTranslate" : false
     },
-    "Disable DuckDuckGo VPN" : {
-      "shouldTranslate" : false
-    },
-    "Disables the DuckDuckGo VPN" : {
-      "shouldTranslate" : false
-    },
-    "Dismisses the DuckPlayer welcome message" : {
-      "shouldTranslate" : false
-    },
-    "Don’t Allow" : {
-      "shouldTranslate" : false
-    },
     "donotsell.disabled" : {
       "comment" : "GPC Setting state",
       "extractionState" : "extracted_with_value",
@@ -139479,160 +140107,6 @@
         }
       }
     },
-    "Duck Address" : {
-      "localizations" : {
-        "bg" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Duck Address"
-          }
-        },
-        "cs" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Duck Address"
-          }
-        },
-        "da" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Duck Address"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Duck Address"
-          }
-        },
-        "el" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Duck Address"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Duck Address"
-          }
-        },
-        "et" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Duck Address"
-          }
-        },
-        "fi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Duck Address"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Duck Address"
-          }
-        },
-        "hr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Duck Address"
-          }
-        },
-        "hu" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Duck-cím"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Duck Address"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Duck Address"
-          }
-        },
-        "lt" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "„Duck Address“"
-          }
-        },
-        "lv" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Duck adrese"
-          }
-        },
-        "nb" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Duck-adresse"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Duck Address"
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Duck Address"
-          }
-        },
-        "pt" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Duck Address"
-          }
-        },
-        "ro" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Duck Address"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Duck Address"
-          }
-        },
-        "sk" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Duck Address"
-          }
-        },
-        "sl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Naslov Duck Address"
-          }
-        },
-        "sv" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Duck Address"
-          }
-        },
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Duck Address"
-          }
-        }
-      }
-    },
     "duck-player.contingency-title" : {
       "comment" : "Title for message explaining to the user that Duck Player is not available",
       "extractionState" : "extracted_with_value",
@@ -140118,18 +140592,6 @@
           }
         }
       }
-    },
-    "Duck.ai" : {
-      "shouldTranslate" : false
-    },
-    "Duck.ai can take these actions without asking again in this chat." : {
-      "shouldTranslate" : false
-    },
-    "Duck.ai Chat" : {
-      "shouldTranslate" : false
-    },
-    "Duck.ai Voice" : {
-      "shouldTranslate" : false
     },
     "duckai.address.bar.menu.new.chat" : {
       "comment" : "Address bar Duck.ai menu option that opens a fresh chat with no page context",
@@ -165816,163 +166278,6 @@
         }
       }
     },
-    "DuckDuckGo for iOS" : {
-      "localizations" : {
-        "bg" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DuckDuckGo за iOS"
-          }
-        },
-        "cs" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DuckDuckGo pro iOS"
-          }
-        },
-        "da" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DuckDuckGo til iOS"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DuckDuckGo für iOS"
-          }
-        },
-        "el" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DuckDuckGo για iOS"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DuckDuckGo para iOS"
-          }
-        },
-        "et" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DuckDuckGo iOS-ile"
-          }
-        },
-        "fi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DuckDuckGo iOS:lle"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DuckDuckGo pour iOS"
-          }
-        },
-        "hr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DuckDuckGo za iOS"
-          }
-        },
-        "hu" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DuckDuckGo iOS verzió"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DuckDuckGo per iOS"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "iOS用DuckDuckGo"
-          }
-        },
-        "lt" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "„iOS“ skirta „DuckDuckGo“"
-          }
-        },
-        "lv" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DuckDuckGo operētājsistēmai iOS"
-          }
-        },
-        "nb" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DuckDuckGo for iOS"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DuckDuckGo voor iOS"
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DuckDuckGo dla systemu iOS"
-          }
-        },
-        "pt" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DuckDuckGo para iOS"
-          }
-        },
-        "ro" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DuckDuckGo pentru iOS"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DuckDuckGo для iOS"
-          }
-        },
-        "sk" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DuckDuckGo pre iOS"
-          }
-        },
-        "sl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DuckDuckGo za iOS"
-          }
-        },
-        "sv" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DuckDuckGo för iOS"
-          }
-        },
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "iOS için DuckDuckGo"
-          }
-        }
-      }
-    },
-    "DuckDuckGo Search" : {
-      "shouldTranslate" : false
-    },
     "duckduckgo.subscription.activate.header.title" : {
       "comment" : "Header title for the subscription activation view",
       "extractionState" : "extracted_with_value",
@@ -168244,6 +168549,30 @@
         }
       }
     },
+    "duckplayer.opt-in.message.close.accessibility-hint" : {
+      "comment" : "Accessibility hint of the button that closes the Duck Player opt-in message",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Dismisses the DuckPlayer welcome message"
+          }
+        }
+      }
+    },
+    "duckplayer.opt-in.message.close.accessibility-label" : {
+      "comment" : "Accessibility label of the button that closes the Duck Player opt-in message",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Close"
+          }
+        }
+      }
+    },
     "duckplayer.opt-in.message.content" : {
       "comment" : "Content for Duck Player opt-in message",
       "extractionState" : "extracted_with_value",
@@ -168564,6 +168893,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Daha az reklam ve daha fazla gizlilikle Youtube izleyin"
+          }
+        }
+      }
+    },
+    "duckplayer.opt-in.message.watch.accessibility-hint" : {
+      "comment" : "Accessibility hint of the button in the Duck Player opt-in message that opens the video in Duck Player",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Opens the video in DuckPlayer for privacy protection"
+          }
+        }
+      }
+    },
+    "duckplayer.opt-in.message.watch.accessibility-label" : {
+      "comment" : "Accessibility label of the button in the Duck Player opt-in message that opens the video in Duck Player",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Watch in DuckPlayer"
           }
         }
       }
@@ -178942,13 +179295,7 @@
         }
       }
     },
-    "Enable DuckDuckGo VPN" : {
-      "shouldTranslate" : false
-    },
     "Enabled" : {
-      "shouldTranslate" : false
-    },
-    "Enables the DuckDuckGo VPN" : {
       "shouldTranslate" : false
     },
     "Enrolled" : {
@@ -184263,9 +184610,6 @@
           }
         }
       }
-    },
-    "Favorites" : {
-      "shouldTranslate" : false
     },
     "favorites.settings.all-devices" : {
       "comment" : "Display Mode for favorites",
@@ -198684,9 +199028,6 @@
         }
       }
     },
-    "Fire Button" : {
-      "shouldTranslate" : false
-    },
     "fire.confirmation.aichats.subtitle" : {
       "comment" : "AI Chats option subtitle in fire confirmation",
       "extractionState" : "extracted_with_value",
@@ -208130,11 +208471,584 @@
     "Installed Extensions (%lld)" : {
       "shouldTranslate" : false
     },
-    "Instantly delete your browsing history and start a new private search in DuckDuckGo." : {
-      "shouldTranslate" : false
+    "intent.duck-ai-voice.description" : {
+      "comment" : "Description of the action that starts a Duck.ai voice chat. Shown in the Shortcuts app",
+      "localizations" : {
+        "bg" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Start a private voice chat with Duck.ai"
+          }
+        },
+        "cs" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Start a private voice chat with Duck.ai"
+          }
+        },
+        "da" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Start a private voice chat with Duck.ai"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Start a private voice chat with Duck.ai"
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Start a private voice chat with Duck.ai"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Start a private voice chat with Duck.ai"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Start a private voice chat with Duck.ai"
+          }
+        },
+        "et" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Start a private voice chat with Duck.ai"
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Start a private voice chat with Duck.ai"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Start a private voice chat with Duck.ai"
+          }
+        },
+        "hr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Start a private voice chat with Duck.ai"
+          }
+        },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Start a private voice chat with Duck.ai"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Start a private voice chat with Duck.ai"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Start a private voice chat with Duck.ai"
+          }
+        },
+        "lt" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Start a private voice chat with Duck.ai"
+          }
+        },
+        "lv" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Start a private voice chat with Duck.ai"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Start a private voice chat with Duck.ai"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Start a private voice chat with Duck.ai"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Start a private voice chat with Duck.ai"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Start a private voice chat with Duck.ai"
+          }
+        },
+        "ro" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Start a private voice chat with Duck.ai"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Start a private voice chat with Duck.ai"
+          }
+        },
+        "sk" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Start a private voice chat with Duck.ai"
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Start a private voice chat with Duck.ai"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Start a private voice chat with Duck.ai"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Start a private voice chat with Duck.ai"
+          }
+        }
+      }
     },
-    "Instantly generate a new private Duck Address from the Control Center." : {
-      "shouldTranslate" : false
+    "intent.duck-ai-voice.title" : {
+      "comment" : "Title of the action that starts a Duck.ai voice chat. Shown in the Shortcuts app",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Start a voice chat with Duck.ai in DuckDuckGo"
+          }
+        }
+      }
+    },
+    "intent.duck-ai.description" : {
+      "comment" : "Description of the action that opens a Duck.ai chat. Shown in the Shortcuts app",
+      "localizations" : {
+        "bg" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Open a private chat with Duck.ai"
+          }
+        },
+        "cs" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Open a private chat with Duck.ai"
+          }
+        },
+        "da" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Open a private chat with Duck.ai"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Open a private chat with Duck.ai"
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Open a private chat with Duck.ai"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open a private chat with Duck.ai"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Open a private chat with Duck.ai"
+          }
+        },
+        "et" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Open a private chat with Duck.ai"
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Open a private chat with Duck.ai"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Open a private chat with Duck.ai"
+          }
+        },
+        "hr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Open a private chat with Duck.ai"
+          }
+        },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Open a private chat with Duck.ai"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Open a private chat with Duck.ai"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Open a private chat with Duck.ai"
+          }
+        },
+        "lt" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Open a private chat with Duck.ai"
+          }
+        },
+        "lv" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Open a private chat with Duck.ai"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Open a private chat with Duck.ai"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Open a private chat with Duck.ai"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Open a private chat with Duck.ai"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Open a private chat with Duck.ai"
+          }
+        },
+        "ro" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Open a private chat with Duck.ai"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Open a private chat with Duck.ai"
+          }
+        },
+        "sk" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Open a private chat with Duck.ai"
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Open a private chat with Duck.ai"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Open a private chat with Duck.ai"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Open a private chat with Duck.ai"
+          }
+        }
+      }
+    },
+    "intent.duck-ai.title" : {
+      "comment" : "Title of the action that opens a Duck.ai chat. Shown in the Shortcuts app",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Chat with Duck.ai in DuckDuckGo"
+          }
+        }
+      }
+    },
+    "intent.search.description" : {
+      "comment" : "Description of the action that starts a search. Shown in the Shortcuts app",
+      "localizations" : {
+        "bg" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Search privately in DuckDuckGo"
+          }
+        },
+        "cs" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Search privately in DuckDuckGo"
+          }
+        },
+        "da" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Search privately in DuckDuckGo"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Search privately in DuckDuckGo"
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Search privately in DuckDuckGo"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Search privately in DuckDuckGo"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Search privately in DuckDuckGo"
+          }
+        },
+        "et" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Search privately in DuckDuckGo"
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Search privately in DuckDuckGo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Search privately in DuckDuckGo"
+          }
+        },
+        "hr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Search privately in DuckDuckGo"
+          }
+        },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Search privately in DuckDuckGo"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Search privately in DuckDuckGo"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Search privately in DuckDuckGo"
+          }
+        },
+        "lt" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Search privately in DuckDuckGo"
+          }
+        },
+        "lv" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Search privately in DuckDuckGo"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Search privately in DuckDuckGo"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Search privately in DuckDuckGo"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Search privately in DuckDuckGo"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Search privately in DuckDuckGo"
+          }
+        },
+        "ro" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Search privately in DuckDuckGo"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Search privately in DuckDuckGo"
+          }
+        },
+        "sk" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Search privately in DuckDuckGo"
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Search privately in DuckDuckGo"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Search privately in DuckDuckGo"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Search privately in DuckDuckGo"
+          }
+        }
+      }
+    },
+    "intent.search.title" : {
+      "comment" : "Title of the action that starts a search. Shown in the Shortcuts app",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "DuckDuckGo Search"
+          }
+        }
+      }
+    },
+    "intent.vpn.cancel-snooze.title" : {
+      "comment" : "Title of the Live Activity action that ends a VPN snooze early",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Cancel Snooze"
+          }
+        }
+      }
+    },
+    "intent.vpn.disable.description" : {
+      "comment" : "Description of the action that turns the VPN off",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Disables the DuckDuckGo VPN"
+          }
+        }
+      }
+    },
+    "intent.vpn.disable.title" : {
+      "comment" : "Title of the action that turns the VPN off. Shown in the Shortcuts app",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Disable DuckDuckGo VPN"
+          }
+        }
+      }
+    },
+    "intent.vpn.enable.description" : {
+      "comment" : "Description of the action that turns the VPN on",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Enables the DuckDuckGo VPN"
+          }
+        }
+      }
+    },
+    "intent.vpn.enable.title" : {
+      "comment" : "Title of the action that turns the VPN on. Shown in the Shortcuts app",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Enable DuckDuckGo VPN"
+          }
+        }
+      }
     },
     "intent.vpn.needs.to.be.enabled.from.app" : {
       "comment" : "Message that comes up when trying to enable the VPN from intents, asking the user to enable it from the app so it's configured",
@@ -208294,6 +209208,66 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "VPN'i DuckDuckGo Uygulamasından etkinleştirmeniz gerekir."
+          }
+        }
+      }
+    },
+    "intent.vpn.resume.description" : {
+      "comment" : "Description of the action that resumes a snoozed VPN connection",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Resumes the DuckDuckGo VPN"
+          }
+        }
+      }
+    },
+    "intent.vpn.resume.title" : {
+      "comment" : "Title of the action that resumes a snoozed VPN connection",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Resume VPN"
+          }
+        }
+      }
+    },
+    "intent.vpn.toggle.description" : {
+      "comment" : "Description of the action behind the VPN control in Control Center",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Toggles the DuckDuckGo VPN from the Control Center widget"
+          }
+        }
+      }
+    },
+    "intent.vpn.toggle.parameter.enabled" : {
+      "comment" : "Name of the on/off parameter of the action that turns the VPN on or off",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Enabled"
+          }
+        }
+      }
+    },
+    "intent.vpn.toggle.title" : {
+      "comment" : "Title of the action behind the VPN control in Control Center",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Toggle DuckDuckGo VPN from the Control Center Widget"
           }
         }
       }
@@ -212844,9 +213818,6 @@
       }
     },
     "Last Name" : {
-      "shouldTranslate" : false
-    },
-    "Launches Duck.ai from the Control Center." : {
       "shouldTranslate" : false
     },
     "linkMenu.attachmentFailed" : {
@@ -273580,15 +274551,6 @@
         }
       }
     },
-    "Open a private chat with Duck.ai" : {
-      "shouldTranslate" : false
-    },
-    "Open your favorites from the Control Center." : {
-      "shouldTranslate" : false
-    },
-    "Open your passwords from the Control Center." : {
-      "shouldTranslate" : false
-    },
     "open.externally.failed" : {
       "comment" : "’Link’ is link on a website",
       "extractionState" : "extracted_with_value",
@@ -273750,9 +274712,6 @@
           }
         }
       }
-    },
-    "Opens the video in DuckPlayer for privacy protection" : {
-      "shouldTranslate" : false
     },
     "Opt Out" : {
       "shouldTranslate" : false
@@ -274562,15 +275521,6 @@
           }
         }
       }
-    },
-    "Passwords" : {
-      "shouldTranslate" : false
-    },
-    "Play" : {
-      "shouldTranslate" : false
-    },
-    "Plays the video in DuckPlayer" : {
-      "shouldTranslate" : false
     },
     "pm.activate" : {
       "comment" : "Activate button",
@@ -284271,160 +285221,6 @@
       },
       "shouldTranslate" : false
     },
-    "Privacy Protections" : {
-      "localizations" : {
-        "bg" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Защита на поверителността"
-          }
-        },
-        "cs" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ochrana osobních údajů"
-          }
-        },
-        "da" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Beskyttelse af privatlivet"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Datenschutz"
-          }
-        },
-        "el" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Προστασία προσωπικών δεδομένων"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Protecciones de privacidad"
-          }
-        },
-        "et" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Privaatsuskaitsed"
-          }
-        },
-        "fi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Yksityisyyden suoja"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Protections de la confidentialité"
-          }
-        },
-        "hr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Zaštita privatnosti"
-          }
-        },
-        "hu" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Adatvédelem"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Protezioni della Privacy"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "プライバシー保護"
-          }
-        },
-        "lt" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Privatumo apsaugos priemonės"
-          }
-        },
-        "lv" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Privātuma aizsardzība"
-          }
-        },
-        "nb" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Personvern"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Privacybescherming"
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mechanizmy Ochrony Prywatności"
-          }
-        },
-        "pt" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Proteções de Privacidade"
-          }
-        },
-        "ro" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Măsuri de protecție a confidențialității"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Защита конфиденциальности"
-          }
-        },
-        "sk" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ochrana súkromia"
-          }
-        },
-        "sl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Zaščita zasebnosti"
-          }
-        },
-        "sv" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Integritetsskydd"
-          }
-        },
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Gizlilik Korumaları"
-          }
-        }
-      }
-    },
     "privacy.icon.dax" : {
       "comment" : "Privacy Icon accessibility title",
       "extractionState" : "extracted_with_value",
@@ -292665,12 +293461,6 @@
       },
       "shouldTranslate" : false
     },
-    "Resume VPN" : {
-      "shouldTranslate" : false
-    },
-    "Resumes the DuckDuckGo VPN" : {
-      "shouldTranslate" : false
-    },
     "RMF UI previews" : {
       "shouldTranslate" : false
     },
@@ -296306,12 +297096,6 @@
         }
       }
     },
-    "Search" : {
-      "shouldTranslate" : false
-    },
-    "Search privately in DuckDuckGo" : {
-      "shouldTranslate" : false
-    },
     "search.hint.duckduckgo" : {
       "comment" : "No comment provided by engineer.",
       "extractionState" : "extracted_with_value",
@@ -299054,6 +299838,168 @@
         }
       },
       "shouldTranslate" : false
+    },
+    "settings.about.app.header" : {
+      "comment" : "Header of the settings section that shows the app version",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "bg" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "DuckDuckGo за iOS"
+          }
+        },
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "DuckDuckGo pro iOS"
+          }
+        },
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "DuckDuckGo til iOS"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "DuckDuckGo für iOS"
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "DuckDuckGo για iOS"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "DuckDuckGo for iOS"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "DuckDuckGo para iOS"
+          }
+        },
+        "et" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "DuckDuckGo iOS-ile"
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "DuckDuckGo iOS:lle"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "DuckDuckGo pour iOS"
+          }
+        },
+        "hr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "DuckDuckGo za iOS"
+          }
+        },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "DuckDuckGo iOS verzió"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "DuckDuckGo per iOS"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iOS用DuckDuckGo"
+          }
+        },
+        "lt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„iOS“ skirta „DuckDuckGo“"
+          }
+        },
+        "lv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "DuckDuckGo operētājsistēmai iOS"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "DuckDuckGo for iOS"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "DuckDuckGo voor iOS"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "DuckDuckGo dla systemu iOS"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "DuckDuckGo para iOS"
+          }
+        },
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "DuckDuckGo pentru iOS"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "DuckDuckGo для iOS"
+          }
+        },
+        "sk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "DuckDuckGo pre iOS"
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "DuckDuckGo za iOS"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "DuckDuckGo för iOS"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iOS için DuckDuckGo"
+          }
+        }
+      }
     },
     "settings.about.ddg" : {
       "comment" : "Settings cell for About DDG",
@@ -323762,6 +324708,168 @@
         }
       }
     },
+    "settings.privacy-protections.header" : {
+      "comment" : "Header of the settings section that lists the privacy protections",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "bg" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Защита на поверителността"
+          }
+        },
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ochrana osobních údajů"
+          }
+        },
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beskyttelse af privatlivet"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Datenschutz"
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Προστασία προσωπικών δεδομένων"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Privacy Protections"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Protecciones de privacidad"
+          }
+        },
+        "et" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Privaatsuskaitsed"
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yksityisyyden suoja"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Protections de la confidentialité"
+          }
+        },
+        "hr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zaštita privatnosti"
+          }
+        },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adatvédelem"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Protezioni della Privacy"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "プライバシー保護"
+          }
+        },
+        "lt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Privatumo apsaugos priemonės"
+          }
+        },
+        "lv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Privātuma aizsardzība"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Personvern"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Privacybescherming"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mechanizmy Ochrony Prywatności"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Proteções de Privacidade"
+          }
+        },
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Măsuri de protecție a confidențialității"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Защита конфиденциальности"
+          }
+        },
+        "sk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ochrana súkromia"
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zaščita zasebnosti"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Integritetsskydd"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gizlilik Korumaları"
+          }
+        }
+      }
+    },
     "settings.private.search" : {
       "comment" : "The name of Settings category in Privacy Features related to configuration of the search",
       "extractionState" : "extracted_with_value",
@@ -341948,21 +343056,6 @@
       "shouldTranslate" : false
     },
     "Spring instead of curve" : {
-      "shouldTranslate" : false
-    },
-    "Start a new search from the Control Center." : {
-      "shouldTranslate" : false
-    },
-    "Start a new voice search from the Control Center." : {
-      "shouldTranslate" : false
-    },
-    "Start a private voice chat with Duck.ai" : {
-      "shouldTranslate" : false
-    },
-    "Start a voice chat in Duck.ai from the Control Center." : {
-      "shouldTranslate" : false
-    },
-    "Start a voice chat with Duck.ai in DuckDuckGo" : {
       "shouldTranslate" : false
     },
     "State (2 letters)" : {
@@ -378149,12 +379242,6 @@
         }
       }
     },
-    "Toggle DuckDuckGo VPN from the Control Center Widget" : {
-      "shouldTranslate" : false
-    },
-    "Toggles the DuckDuckGo VPN from the Control Center widget" : {
-      "shouldTranslate" : false
-    },
     "Tokens" : {
       "shouldTranslate" : false
     },
@@ -382210,9 +383297,6 @@
       "shouldTranslate" : false
     },
     "View Mode" : {
-      "shouldTranslate" : false
-    },
-    "Voice Search" : {
       "shouldTranslate" : false
     },
     "voice-search-toggle-serp-option" : {
@@ -395012,9 +396096,6 @@
           }
         }
       }
-    },
-    "Watch in DuckPlayer" : {
-      "shouldTranslate" : false
     },
     "Web Extensions" : {
       "shouldTranslate" : false

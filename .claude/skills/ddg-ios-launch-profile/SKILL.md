@@ -80,6 +80,7 @@ Keys marked * need `"internalUser": true` in the same profile (flags, experiment
 | `debug.atRiskSegments.defaultBrowser` | `actual`, `notDefault`, `default` | Saved | Default-browser answer the at-risk segment check uses instead of asking the system |
 | `debug.atRiskSegments.activeDays` | `actual` or [Int 0–27] | Saved | Days before today the at-risk segment check treats as active, instead of the real history; today is always active |
 | `debug.disableAnimations` | Bool | One launch | `true` turns off UIKit animations, in UI test mode only |
+| `debug.disableToolbarRevealTip` | Bool | One launch | `true` hides the menu button’s “Hide the toolbars” tip in UI test mode only |
 | `debug.trackingProtection.protectedDomains` | [domain names] | Saved | Removes only the listed domains from Unprotected Sites |
 | `debug.configURLs.<name>` * | http(s) URL | Saved | Custom configuration URL; `<name>` is `privacyConfiguration`, `trackerDataSet`, `surrogates`, `remoteMessagingConfig`, `bloomFilterSpec`, `bloomFilterBinary` or `bloomFilterExcludedDomains` |
 

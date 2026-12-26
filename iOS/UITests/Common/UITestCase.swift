@@ -103,6 +103,8 @@ class UITestCase: XCTestCase {
 
         launchProfile = [
             "onboardingCompleted": true,
+            // The "Hide the toolbars" tip can cover page controls. A test that needs it sets this to false.
+            "debug.disableToolbarRevealTip": true,
             // Maestro's toolbar: the floating UI stays off unless a test turns it on.
             "featureFlags.floatingUIiOS26": false,
             "featureFlags.floatingUIiOS27": false,

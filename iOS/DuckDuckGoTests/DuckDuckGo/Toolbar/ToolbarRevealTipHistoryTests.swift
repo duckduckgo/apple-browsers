@@ -19,6 +19,7 @@
 
 import Foundation
 import Testing
+import UIKit
 @testable import DuckDuckGo
 
 @MainActor
@@ -145,5 +146,21 @@ final class ToolbarRevealTipHistoryTests {
         for kind in ToolbarRevealTipPresenter.Kind.allCases {
             #expect(relaunched.round(for: kind, on: date(day: 3), initialTipInvalidated: false) == .initial)
         }
+    }
+
+    @available(iOS 26.0, macOS 13, *)
+    @Test(.timeLimit(.minutes(1)), arguments: [false, true])
+    func disablingTheMenuButtonTipLeavesTheOtherTipsEnabled(isDisabled: Bool) {
+        let presenter = ToolbarRevealTipPresenter(isMenuButtonTipDisabled: isDisabled) { true }
+        // The presenter asks for an anchor only for a tip it may show. Without one, it stops before TipKit.
+        var kindsAskingForAnchor: [ToolbarRevealTipPresenter.Kind] = []
+        for kind in ToolbarRevealTipPresenter.Kind.allCases {
+            presenter.show(kind, from: UIViewController(), anchoredTo: {
+                kindsAskingForAnchor.append(kind)
+                return nil
+            })
+        }
+
+        #expect(kindsAskingForAnchor == (isDisabled ? [.scroll, .menu] : [.scroll, .menu, .menuButton]))
     }
 }

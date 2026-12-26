@@ -137,7 +137,8 @@ extension TabViewController {
 
         Task { @MainActor in
             let imageAction = await imageLongPressMenu?.linkedImageAction(for: url, pageURL: pageURL)
-            let preview = LongPressLinkPreview(source: source, identity: state.identity, url: pageURL)
+            let preview = LongPressLinkPreview(source: source, identity: state.identity, url: pageURL,
+                                               menuElementIdentifier: ObjectIdentifier(elementInfo), pixelFiring: pixelFiring)
             guard preview.isSourceCurrent else {
                 completionHandler(nil)
                 return
@@ -161,13 +162,18 @@ extension TabViewController {
         }, actionProvider: { [weak self] _ in
             guard let self else { return nil }
             let askDuckAIAction = imageAction ?? linkPreview.map { preview in
-                Self.makeLongPressAskDuckAIAction { [weak self] in
+                preview.makeAskDuckAIAction { [weak self] in
                     self?.openChatWithLink(preview, backgroundURL: showsPreview ? nil : url)
                 }
             }
             // We don't use provided elements as they are not built with correct URL in case of AMP links.
             return self.buildLinkPreviewMenu(for: url, withProvided: [], askDuckAIAction: askDuckAIAction)
         })
+    }
+
+    func webView(_ webView: WKWebView, contextMenuWillPresentForElement elementInfo: WKContextMenuElementInfo) {
+        guard webView === self.webView else { return }
+        longPressLinkPreview?.menuWillPresent(for: ObjectIdentifier(elementInfo))
     }
 
     func webView(_ webView: WKWebView, contextMenuDidEndForElement elementInfo: WKContextMenuElementInfo) {
@@ -323,15 +329,43 @@ final class LongPressLinkPreview {
     private let sourceState: () -> MultiTabAttachmentPage.State?
     private let identity: MultiTabAttachmentPage.Identity
     private let url: URL
+    private let menuElementIdentifier: ObjectIdentifier
+    private let pixelFiring: (any PixelKitFiring)?
+    private var didReportMenuPresentation = false
 
-    init(source: MultiTabAttachmentPage, identity: MultiTabAttachmentPage.Identity, url: URL) {
+    init(source: MultiTabAttachmentPage, identity: MultiTabAttachmentPage.Identity, url: URL,
+         menuElementIdentifier: ObjectIdentifier, pixelFiring: (any PixelKitFiring)?) {
         self.sourceState = source.state
         self.identity = identity
         self.url = url
+        self.menuElementIdentifier = menuElementIdentifier
+        self.pixelFiring = pixelFiring
+    }
+
+    func menuWillPresent(for elementIdentifier: ObjectIdentifier) {
+        guard elementIdentifier == menuElementIdentifier, !didReportMenuPresentation else { return }
+        didReportMenuPresentation = true
+        pixelFiring?.fire(LinkLongPressAskDuckAIPixel.shown, frequency: .standard)
+    }
+
+    func makeAskDuckAIAction(_ action: @escaping () -> Void) -> UIAction {
+        TabViewController.makeLongPressAskDuckAIAction { [pixelFiring] in
+            pixelFiring?.fire(LinkLongPressAskDuckAIPixel.clicked, frequency: .standard)
+            action()
+        }
     }
 
     var isSourceCurrent: Bool {
         guard let state = sourceState(), !state.hasTerminatedProcess else { return false }
         return state.identity == identity && state.url == url
     }
+}
+
+private enum LinkLongPressAskDuckAIPixel: String, PixelKit.Event {
+    case shown = "link_long_press_ask_duck_ai_shown"
+    case clicked = "link_long_press_ask_duck_ai_clicked"
+
+    var name: String { rawValue }
+    var parameters: [String: String]? { nil }
+    var standardParameters: [PixelKitStandardParameter]? { nil }
 }

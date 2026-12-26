@@ -5,5 +5,19 @@
         "triggers": ["other"],
         "suffixes": ["platform", "form_factor"],
         "parameters": ["appVersion", "browsingMode"]
+    },
+    "link_long_press_ask_duck_ai_shown": {
+        "description": "Fires when a link long-press menu presents Ask Duck.ai for a page link. Linked images are excluded.",
+        "owners": ["hassaanelgarem"],
+        "triggers": ["user_interaction"],
+        "suffixes": ["platform", "form_factor"],
+        "parameters": ["appVersion"]
+    },
+    "link_long_press_ask_duck_ai_clicked": {
+        "description": "Fires when the user selects Ask Duck.ai from the long-press menu for a page link. Linked images are excluded.",
+        "owners": ["hassaanelgarem"],
+        "triggers": ["user_interaction"],
+        "suffixes": ["platform", "form_factor"],
+        "parameters": ["appVersion"]
     }
 }

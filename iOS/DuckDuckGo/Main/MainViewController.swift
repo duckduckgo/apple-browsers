@@ -9508,12 +9508,14 @@ extension MainViewController: TabDelegate {
               unifiedToggleInputCoordinator != nil else { return }
         let chatURL = tab.aiChatContentHandler.buildQueryURL(query: nil, autoSend: false, flowType: .default, tools: nil)
         let attachment = pageContext.flatMap(UnifiedToggleInputTabAttachment.init(linkPreview:))
+        let source = fireAIChatEntryPointPixel(source: .linkLongPress, opensNewTab: true, hasPrompt: false)
         let recipient = tabManager.add(url: chatURL, inBackground: true, inheritedAttribution: nil,
                                        in: tabManager.tabsModel(for: tab.tabModel.mode)) {
             $0.tabModel.newChatInputRequest = DuckAINewChatInputRequest()
             $0.tabModel.pendingPageAttachmentDraft = attachment.map { [$0] } ?? []
             $0.tabModel.startedWithBrowserMenuAttachments = attachment != nil
             $0.tabModel.linkPreviewAttachmentFailed = attachment == nil
+            $0.tabModel.duckAIEntrySource = source
         }
         newTabTransitions.open { selectTab(recipient.tabModel) }
     }

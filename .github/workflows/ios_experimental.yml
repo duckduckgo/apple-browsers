@@ -116,8 +116,6 @@ jobs:
     - name: Select Xcode
       if: steps.check-upload.outputs.should_skip != 'true'
       uses: ./.github/actions/select-xcode-version
-      with:
-        xcode-version: "27.1"
 
     - name: Setup Ruby and dependencies
       if: steps.check-upload.outputs.should_skip != 'true'

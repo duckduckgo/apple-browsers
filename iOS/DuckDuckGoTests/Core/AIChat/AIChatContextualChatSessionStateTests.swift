@@ -532,6 +532,79 @@ final class AIChatContextualChatSessionStateTests: XCTestCase {
         XCTAssertFalse(sessionState.shouldSuspendSuggestionsRefresh)
     }
 
+    func testAutoAttachmentResumesOnNavigationOnceTheImageDraftIsGone() {
+        mockSettings.isAutomaticContextAttachmentEnabled = true
+        let sourceURL = URL(string: "https://example.com/image")!
+        let destinationURL = URL(string: "https://example.com/other")!
+        var hasImageDraft = true
+        sessionState.inputHasImageDraft = { hasImageDraft }
+        _ = sessionState.beginLongPressImageDraft(sourceURL: sourceURL)
+
+        sessionState.notifyPageChanged(pageURL: sourceURL)
+        XCTAssertFalse(sessionState.shouldTriggerAutoCollect())
+
+        sessionState.markPendingSignalsOnlyCollection()
+        hasImageDraft = false
+        sessionState.notifyPageChanged(pageURL: sourceURL)
+        XCTAssertFalse(sessionState.shouldTriggerAutoCollect())
+
+        sessionState.notifyPageChanged(pageURL: destinationURL)
+        XCTAssertTrue(sessionState.shouldTriggerAutoCollect())
+        sessionState.updateContext(makeTestContext(title: "Next Page"))
+        XCTAssertEqual(sessionState.intendedAttachedContext?.title, "Next Page")
+    }
+
+    func testPageOfferResumesOnNavigationAfterSubmittingAnImageDraft() {
+        mockSettings.isAutomaticContextAttachmentEnabled = false
+        let sourceURL = URL(string: "https://example.com/image")!
+        sessionState.updateUnifiedToggleInputActive(true)
+        var hasImageDraft = true
+        sessionState.inputHasImageDraft = { hasImageDraft }
+        _ = sessionState.beginLongPressImageDraft(sourceURL: sourceURL)
+        sessionState.beginChatForUTISubmission()
+        sessionState.notifyPageChanged(pageURL: sourceURL)
+        XCTAssertFalse(sessionState.shouldOfferPageContext())
+
+        hasImageDraft = false
+        sessionState.notifyPageChanged(pageURL: URL(string: "https://example.com/other")!)
+        XCTAssertTrue(sessionState.shouldOfferPageContext())
+        sessionState.updateContext(makeTestContext(title: "Next Page"))
+        XCTAssertEqual(sessionState.visibleSuggestedContext?.title, "Next Page")
+    }
+
+    func testAutoAttachmentResumesOnReturnToTheSourceAfterRemovingTheImageOnAnotherPage() {
+        mockSettings.isAutomaticContextAttachmentEnabled = true
+        let sourceURL = URL(string: "https://example.com/image")!
+        let otherURL = URL(string: "https://example.com/other")!
+        var hasImageDraft = true
+        sessionState.inputHasImageDraft = { hasImageDraft }
+        _ = sessionState.beginLongPressImageDraft(sourceURL: sourceURL)
+
+        sessionState.notifyPageChanged(pageURL: otherURL)
+        XCTAssertFalse(sessionState.shouldTriggerAutoCollect(for: otherURL))
+
+        hasImageDraft = false
+        sessionState.notifyPageChanged(pageURL: sourceURL)
+        XCTAssertTrue(sessionState.shouldTriggerAutoCollect(for: sourceURL))
+    }
+
+    func testImageDraftKeepsManuallyAttachedPageOnlyOnSameDocumentReopen() {
+        mockSettings.isAutomaticContextAttachmentEnabled = true
+        let sourceURL = URL(string: "https://example.com/image")!
+        let destinationURL = URL(string: "https://example.com/other")!
+        sessionState.attachContextFromSuggestionTap(makeTestContext(url: sourceURL.absoluteString))
+        sessionState.inputHasImageDraft = { true }
+        _ = sessionState.beginLongPressImageDraft(sourceURL: sourceURL)
+
+        XCTAssertTrue(sessionState.shouldSuspendSuggestionsRefresh)
+        XCTAssertFalse(sessionState.clearManualContextIfStale(for: sourceURL))
+        XCTAssertNotNil(sessionState.intendedAttachedContext)
+
+        XCTAssertTrue(sessionState.clearManualContextIfStale(for: destinationURL))
+        XCTAssertNil(sessionState.intendedAttachedContext)
+        XCTAssertFalse(sessionState.shouldTriggerAutoCollect(for: destinationURL))
+    }
+
     func testManualAttachWithAutoAttachOffStaysStickyAcrossNavigationWhileSheetIsOpen() {
         mockSettings.isAutomaticContextAttachmentEnabled = false
         sessionState.beginManualAttach()

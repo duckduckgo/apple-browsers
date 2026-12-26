@@ -207,11 +207,10 @@ final class ImageLongPressMenu: NSObject, WKScriptMessageHandler, UIContextMenuI
             guard let self, self.isCurrentDocument(pageURL, id: documentID) else { return }
             measurement.rowSelected()
             guard let tab = self.tab, let webView = self.webView, let main = tab.parent as? MainViewController else { return }
-            let isImageDocument = measurement.target == .image && imageURL == pageURL && tab.isTopLevelImageDocument(at: pageURL)
             let isCurrentDocument: @MainActor () -> Bool = { [weak self] in
                 self?.isCurrentDocument(pageURL, id: documentID) == true
             }
-            main.openChatWithLongPressImage(from: tab, isImageDocument: isImageDocument, isCurrentDocument: isCurrentDocument) { [weak webView] fileLimits in
+            main.openChatWithLongPressImage(from: tab, isCurrentDocument: isCurrentDocument) { [weak webView] fileLimits in
                 guard let webView, isCurrentDocument() else { return nil }
                 let image = await Self.downloadImage(imageURL, from: webView, pageURL: pageURL, fileLimits: fileLimits)
                 return isCurrentDocument() ? image : nil

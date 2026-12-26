@@ -9519,11 +9519,10 @@ extension MainViewController: TabDelegate {
     }
 
     func openChatWithLongPressImage(from tab: TabViewController,
-                                    isImageDocument: Bool,
                                     isCurrentDocument: @escaping @MainActor () -> Bool,
                                     load: @escaping @MainActor (AIChatAttachmentFileLimits?) async -> UIImage?) {
         guard tab === currentTab, !clearInProgress, isCurrentDocument() else { return }
-        guard isImageDocument, UIDevice.current.userInterfaceIdiom == .phone, aiChatContextualModeFeature.isAvailable else {
+        guard UIDevice.current.userInterfaceIdiom == .phone, aiChatContextualModeFeature.isAvailable else {
             openLongPressImageInNewChat(from: tab, load: load)
             return
         }

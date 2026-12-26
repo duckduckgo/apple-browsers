@@ -1795,6 +1795,24 @@ final class UnifiedToggleInputCoordinatorTests: XCTestCase {
         XCTAssertEqual(mockDelegate.submittedAttachments?.images?.count, 1)
     }
 
+    func test_contextualImageLoadingIsClearedWhenTheInputIsDismissedAndReopened() throws {
+        let flags = MockFeatureFlagger(enabledFeatureFlags: [.aiChatTabSwitcherMenus])
+        sut = UnifiedToggleInputCoordinator(host: .contextualChat, isToggleEnabled: false,
+                                            preferences: mockPreferences, subscriptionManager: subscriptionManager,
+                                            contextualStart: .expandedPreSubmit, featureFlagger: flags)
+        sut.viewController.loadViewIfNeeded()
+        sut.beginContextualInputPresentation()
+        let strip = try XCTUnwrap(firstDescendant(of: UnifiedToggleInputAttachmentsStripView.self, in: sut.viewController.view))
+
+        sut.prepareLongPressImage { _ in nil }
+        XCTAssertTrue(strip.showsLongPressImageLoading)
+
+        sut.endContextualInputPresentation()
+        sut.beginContextualInputPresentation()
+
+        XCTAssertFalse(strip.showsLongPressImageLoading)
+    }
+
     func test_longPressImageLoadingIsClearedWhenADifferentExistingChatOpens() throws {
         sut.activateForTab("tab-A")
         sut.activateFromOmnibar(inputMode: .aiChat)

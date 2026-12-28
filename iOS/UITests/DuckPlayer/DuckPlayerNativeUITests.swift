@@ -33,6 +33,8 @@ final class DuckPlayerNativeUITests: UITestCase {
     private let watchOnYouTubeIdentifier = "Watch on YouTube"
     private let watchInYouTubeIdentifier = "Open YouTube videos here"
     private let entryPillIdentifier = "Play this video in Duck Player"
+    // The pinned flow also forbids this identifier, although no current app control uses it.
+    private let legacyEntryPillIdentifier = "Play in Duck Player"
     private let resumePillIdentifier = "Resume in Duck Player"
     private let welcomePillIdentifier = "duckPlayerWelcomePill"
     private let playerCloseIdentifier = "xmark"
@@ -72,7 +74,7 @@ final class DuckPlayerNativeUITests: UITestCase {
 
     private var allPills: XCUIElementQuery {
         app.descendants(matching: .any).matching(NSPredicate(
-            format: "identifier IN %@", [welcomePillIdentifier, resumePillIdentifier, entryPillIdentifier] as NSArray))
+            format: "identifier IN %@", [welcomePillIdentifier, resumePillIdentifier, entryPillIdentifier, legacyEntryPillIdentifier] as NSArray))
     }
 
     override var additionalLaunchProfile: [String: Any] {
@@ -128,7 +130,7 @@ final class DuckPlayerNativeUITests: UITestCase {
         try bindBrowserControls()
         openYouTubeVideo()
         try assertNavigatedToYouTube()
-        assertNoPillAppears("A Duck Player pill appeared although the YouTube mode is Don't Show.")
+        assertNoPillAppears(in: allPills, "A Duck Player pill appeared although the YouTube mode is Don't Show.")
         try assertAddressBarShowsVideoURL()
     }
 
@@ -196,7 +198,14 @@ final class DuckPlayerNativeUITests: UITestCase {
         try tapControl(playerChevronIdentifier)
         try tapControl(watchOnYouTubeIdentifier)
         try assertNavigatedToYouTube()
-        assertNoPillAppears("A Duck Player pill appeared after choosing to watch on YouTube.")
+        // The pinned flow forbids both entry pill identifiers but doesn't mention the welcome pill, so record that one.
+        // Waiting only for the forbidden pills means a visible welcome pill can't end the wait early.
+        let forbiddenPills = app.descendants(matching: .any).matching(NSPredicate(
+            format: "identifier IN %@", [entryPillIdentifier, legacyEntryPillIdentifier, resumePillIdentifier] as NSArray))
+        assertNoPillAppears(in: forbiddenPills, "A Duck Player pill appeared after choosing to watch on YouTube.")
+        if welcomePill.exists {
+            recordObservation("OBSERVED: Duck Player welcome pill after Watch on YouTube")
+        }
         try assertAddressBarShowsVideoURL()
     }
 
@@ -384,8 +393,34 @@ final class DuckPlayerNativeUITests: UITestCase {
     }
 
     private func openSerpWatchResult() {
-        let resultURL = app.webViews.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "watch?v=\(videoID)")).firstMatch
-        XCTAssertTrue(resultURL.waitForExistence(timeout: timeout))
+        let deadline = ProcessInfo.processInfo.systemUptime + timeout
+        var remainingTime: TimeInterval { max(0, deadline - ProcessInfo.processInfo.systemUptime) }
+        let isResultURL = NSPredicate(format: "label CONTAINS %@", "watch?v=\(videoID)")
+        let isNoResultsMessage = NSPredicate(format: "label == %@", "No results found for \"\(videoTitle)\" site:youtube.com")
+        let webContent = app.webViews.descendants(matching: .any)
+        let resultURL = webContent.matching(isResultURL).firstMatch
+        let noResultsMessage = webContent.matching(isNoResultsMessage).firstMatch
+        let resultOrMessage = webContent
+            .matching(NSCompoundPredicate(orPredicateWithSubpredicates: [isResultURL, isNoResultsMessage])).firstMatch
+        let refreshButton = app.buttons["Browser.OmniBar.Button.Refresh"]
+        var didRefresh = false
+
+        // Search sometimes finishes with no results for this query. Refresh that page once, within the same time limit.
+        // The Refresh button replaces Stop when loading ends, so check the page again after it becomes available.
+        if resultOrMessage.waitForExistence(timeout: remainingTime),
+           !resultURL.exists,
+           refreshButton.waitForHittableInAppWindow(in: app, timeout: remainingTime),
+           noResultsMessage.exists,
+           !resultURL.exists,
+           remainingTime > 0 {
+            recordObservation("OBSERVED: Refreshing the No results found page once")
+            refreshButton.tap()
+            didRefresh = true
+        }
+        XCTAssertTrue(
+            resultURL.waitForExistence(timeout: remainingTime),
+            "Search did not list watch?v=\(videoID) within \(timeout)s. Refreshed: \(didRefresh). No results message visible: \(noResultsMessage.exists)."
+        )
         let titleLinks = app.webViews.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", videoTitle)).allElementsBoundByIndex
         let titleBelowWatchURL = titleLinks
             .filter { $0.frame.minY >= resultURL.frame.maxY }
@@ -408,10 +443,26 @@ final class DuckPlayerNativeUITests: UITestCase {
         )
     }
 
-    private func assertNoPillAppears(_ message: String, file: StaticString = #filePath, line: UInt = #line) {
-        // The pinned “Play in Duck Player” string has no app identifier; the actual entry pill exposes this identifier.
+    private func assertNoPillAppears(in pills: XCUIElementQuery,
+                                     _ message: String,
+                                     file: StaticString = #filePath,
+                                     line: UInt = #line) {
+        let pill = pills.firstMatch
         // The app waits a second before it shows a pill, so give an unwanted one time to appear.
-        XCTAssertFalse(allPills.firstMatch.waitForExistence(timeout: UITestTimeouts.elementExistence), message, file: file, line: line)
+        XCTAssertFalse(
+            pill.waitForExistence(timeout: UITestTimeouts.elementExistence),
+            "\(message) Identifier: \((try? pill.snapshot().identifier) ?? "unreadable")",
+            file: file, line: line)
+    }
+
+    /// Keeps a named screenshot in the test results, even when the test passes.
+    private func recordObservation(_ name: String) {
+        XCTContext.runActivity(named: name) { activity in
+            let screenshot = XCTAttachment(screenshot: app.screenshot())
+            screenshot.name = name
+            screenshot.lifetime = .keepAlways
+            activity.add(screenshot)
+        }
     }
 
     /// Checks the app's own controls, because YouTube can replace its video player with a sign-in page.

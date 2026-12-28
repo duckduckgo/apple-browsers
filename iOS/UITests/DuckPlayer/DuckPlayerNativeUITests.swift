@@ -79,7 +79,8 @@ final class DuckPlayerNativeUITests: UITestCase {
         openSerp()
         try bindBrowserControls()
         openSerpWatchResult()
-        try assertYouTubeAndCheckPillVisibility()
+        try assertYouTubeVideoPage()
+        try assertPillsAreMutuallyExclusive()
     }
 
     func testSerpOffVideosResultOpensYouTube() throws {
@@ -87,7 +88,8 @@ final class DuckPlayerNativeUITests: UITestCase {
         openSerp()
         try bindBrowserControls()
         openSerpVideosResult()
-        try assertYouTubeAndCheckPillVisibility()
+        try assertYouTubeVideoPage()
+        try assertPillsAreMutuallyExclusive()
     }
 
     func testSerpOnOrganicResultOpensDuckPlayerAndCloses() throws {
@@ -130,7 +132,7 @@ final class DuckPlayerNativeUITests: UITestCase {
         try assertYouTubeVideoPage()
         let welcomePillVisible = welcomePill.waitForExistence(timeout: timeout)
         XCTAssertTrue(welcomePillVisible, "Duck Player welcome pill did not appear on the YouTube page.")
-        XCTAssertFalse(playerPill.exists, "The welcome pill and Duck Player resume pill should not appear together.")
+        try assertPillsAreMutuallyExclusive()
         try tapControl("duckPlayerWelcomeButton")
         try assertPlayerVisible()
         XCTAssertTrue(app.switches.matching(identifier: watchInYouTubeIdentifier).firstMatch.waitForExistence(timeout: timeout))
@@ -378,8 +380,7 @@ final class DuckPlayerNativeUITests: UITestCase {
         titleBelowWatchURL?.tapWhenHittable(in: app)
     }
 
-    private func assertYouTubeAndCheckPillVisibility() throws {
-        try assertYouTubeVideoPage()
+    private func assertPillsAreMutuallyExclusive() throws {
         // The pinned shared flow checks mutual exclusion only when either pill is visible; neither visible is allowed.
         // One lookup finds every pill, then each match is read separately. A match that can't be read fails the test.
         let visiblePills = try app.descendants(matching: .any)

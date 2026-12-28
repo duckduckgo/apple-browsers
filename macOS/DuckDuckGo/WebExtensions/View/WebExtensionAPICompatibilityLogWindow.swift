@@ -41,6 +41,8 @@ final class WebExtensionAPICompatibilityLogViewModel: ObservableObject {
 
     @Published private(set) var rows: [Row] = []
     @Published private(set) var errorMessage: String?
+    /// Whether `rows` holds a completed read of the log, so UI tests know the list is final.
+    @Published private(set) var hasLoaded = false
 
     /// The extension the list is limited to, as `extensionLabel(name:version:)`; `nil` shows all extensions.
     @Published var selectedExtension: String?
@@ -82,6 +84,7 @@ final class WebExtensionAPICompatibilityLogViewModel: ObservableObject {
             case .failure(let error):
                 errorMessage = "Could not read the log: \(error.localizedDescription)"
             }
+            hasLoaded = true
         }
     }
 
@@ -133,6 +136,9 @@ struct WebExtensionAPICompatibilityLogView: View {
                 .fixedSize()
                 if let errorMessage = viewModel.errorMessage {
                     Text(errorMessage).foregroundColor(.red)
+                } else if viewModel.hasLoaded {
+                    Text(verbatim: "\(viewModel.filteredRows.count) entries")
+                        .accessibilityIdentifier("WebExtensionAPICompatibilityLog.entryCount")
                 }
                 Spacer()
             }
@@ -144,8 +150,12 @@ struct WebExtensionAPICompatibilityLogView: View {
                     HStack(alignment: .top) {
                         Text(row.date.formatted(date: .omitted, time: .standard)).frame(width: 90, alignment: .leading)
                         Text(row.extensionLabel).frame(width: 200, alignment: .leading)
-                        Text(row.entry.kind.rawValue).frame(width: 90, alignment: .leading)
-                        Text(row.entry.api).textSelection(.enabled)
+                        Text(row.entry.kind.rawValue)
+                            .frame(width: 90, alignment: .leading)
+                            .accessibilityIdentifier("WebExtensionAPICompatibilityLog.entryKind")
+                        Text(row.entry.api)
+                            .textSelection(.enabled)
+                            .accessibilityIdentifier("WebExtensionAPICompatibilityLog.entryAPI")
                         Spacer()
                     }
                 }

@@ -71,7 +71,7 @@ extension WebExtensionManager {
     private func externallyConnectableContexts(for frameURL: URL) -> [WKWebExtensionContext] {
         controller.extensionContexts.filter { context in
             guard context.needsChromeCompatibility,
-                  let externallyConnectable = context.webExtension.manifest["externally_connectable"] as? [String: Any],
+                  let externallyConnectable = context.webExtension.cachedManifest["externally_connectable"] as? [String: Any],
                   let matches = externallyConnectable["matches"] as? [Any] else {
                 return false
             }

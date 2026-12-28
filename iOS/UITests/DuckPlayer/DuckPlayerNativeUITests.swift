@@ -414,13 +414,14 @@ final class DuckPlayerNativeUITests: UITestCase {
 
         // Search sometimes finishes with no results for this query. Tap that page's own retry link once, within the same time limit.
         // The Refresh button replaces Stop when loading ends. A video link ends the wait at once, even while the page is loading.
-        let listsVideoOrOffersRetry = NSPredicate { [self] _, _ in
-            resultURL.exists
-                || (noResultsMessage.exists && refreshButton.isHittableInAppWindow(in: app) && retryLink.isHittableInAppWindow(in: app))
+        func pageOffersRetry() -> Bool {
+            noResultsMessage.exists && refreshButton.isHittableInAppWindow(in: app) && retryLink.isHittableInAppWindow(in: app)
         }
+        let listsVideoOrOffersRetry = NSPredicate { _, _ in resultURL.exists || pageOffersRetry() }
+        // The page can change after the wait, so check it again. Look for the video last, because it takes priority.
         if app.wait(for: listsVideoOrOffersRetry, timeout: remainingTime),
+           pageOffersRetry(),
            !resultURL.exists,
-           retryLink.exists,
            remainingTime > 0 {
             recordObservation("OBSERVED: Retrying the No results found search once without quotes")
             retryLink.tap()

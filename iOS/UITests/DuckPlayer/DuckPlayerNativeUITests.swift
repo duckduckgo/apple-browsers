@@ -417,16 +417,25 @@ final class DuckPlayerNativeUITests: UITestCase {
         func pageOffersRetry() -> Bool {
             noResultsMessage.exists && refreshButton.isHittableInAppWindow(in: app) && retryLink.isHittableInAppWindow(in: app)
         }
-        let listsVideoOrOffersRetry = NSPredicate { _, _ in resultURL.exists || pageOffersRetry() }
-        // The page can change after the wait, so check it again. Look for the video last, because it takes priority.
-        if app.wait(for: listsVideoOrOffersRetry, timeout: remainingTime),
-           pageOffersRetry(),
-           !resultURL.exists,
-           remainingTime > 0 {
-            recordObservation("OBSERVED: Retrying the No results found search once without quotes")
-            retryLink.tap()
-            didRetry = true
+        var waitFoundVideo = false
+        let listsVideoOrOffersRetry = NSPredicate { _, _ in
+            waitFoundVideo = resultURL.exists
+            return waitFoundVideo || pageOffersRetry()
         }
+        repeat {
+            // Retry only if the wait itself found the whole offer. The page can change after the wait, so check it again.
+            // Look for the video last, because it takes priority.
+            if app.wait(for: listsVideoOrOffersRetry, timeout: remainingTime),
+               !waitFoundVideo,
+               pageOffersRetry(),
+               !resultURL.exists,
+               remainingTime > 0 {
+                recordObservation("OBSERVED: Retrying the No results found search once without quotes")
+                retryLink.tap()
+                didRetry = true
+            }
+            // If the page changed and now shows neither, keep waiting for both until the same deadline.
+        } while !didRetry && remainingTime > 0 && !resultURL.exists
         XCTAssertTrue(
             resultURL.waitForExistence(timeout: remainingTime),
             "Search did not list watch?v=\(videoID) within \(timeout)s. Retried without quotes: \(didRetry). "

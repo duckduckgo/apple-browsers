@@ -41,6 +41,7 @@ struct AutofillSettingsView: View {
                     } label: {
                         CountRowView(viewModel: viewModel, autofillType: .creditCards)
                     }
+                    .accessibilityIdentifier("Autofill.Settings.CreditCards")
                 }
             }
             .listRowBackground(Color(designSystemColor: .surfaceTertiary))

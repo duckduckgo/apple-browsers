@@ -9524,7 +9524,7 @@ extension MainViewController: TabDelegate {
                                     isCurrentDocument: @escaping @MainActor () -> Bool,
                                     load: @escaping @MainActor (AIChatAttachmentFileLimits?) async -> UIImage?) {
         guard tab === currentTab, !clearInProgress, isCurrentDocument() else { return }
-        guard UIDevice.current.userInterfaceIdiom == .phone, aiChatContextualModeFeature.isAvailable else {
+        guard aiChatContextualModeFeature.isAvailable else {
             openLongPressImageInNewChat(from: tab, load: load)
             return
         }

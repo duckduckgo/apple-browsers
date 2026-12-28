@@ -63,14 +63,6 @@ final class DuckPlayerNativeUITests: UITestCase {
         app.descendants(matching: .any).matching(identifier: resumePillIdentifier).firstMatch
     }
 
-    override var launchesAppInSetUp: Bool { false }
-
-    override func setUpWithError() throws {
-        try super.setUpWithError()
-        app.launchArguments += ["-config.rollout.duckPlayer.enableDuckPlayer", "true"]
-        app.launch()
-    }
-
     override var additionalLaunchProfile: [String: Any] {
         super.additionalLaunchProfile.merging([
             "debug.disableAnimations": true,
@@ -78,6 +70,7 @@ final class DuckPlayerNativeUITests: UITestCase {
             "featureFlags.slideToDelete": false,
             "featureFlags.adBlockingExtensionEnabledByDefault": false,
             "featureFlags.duckPlayerNativeUI": true,
+            "privacyConfig.features": ["duckPlayer": "enabled"],
         ]) { _, featureValue in featureValue }
     }
 
@@ -313,14 +306,13 @@ final class DuckPlayerNativeUITests: UITestCase {
         openDuckPlayerSettings()
         let mode = app.buttons[youtubeModeIdentifier].firstMatch
         XCTAssertTrue(mode.waitForExistence(timeout: timeout), "YouTube mode picker was not exposed.")
-        if mode.label != label {
-            mode.tapWhenHittable(in: app)
-            // SwiftUI's Menu exposes its system-rendered options as buttons in a collection view without app identifiers.
-            let option = app.collectionViews.descendants(matching: .button)
-                .matching(NSPredicate(format: "label == %@", label)).firstMatch
-            XCTAssertTrue(option.waitForExistence(timeout: timeout), "YouTube mode option was not exposed in the picker menu.")
-            option.tapWhenHittable(in: app)
-        }
+        mode.tapWhenHittable(in: app)
+        // SwiftUI's Menu exposes its system-rendered options as buttons in a collection view without app identifiers.
+        // The picker itself is excluded because it has the same label when this mode is already selected.
+        let option = app.collectionViews.descendants(matching: .button)
+            .matching(NSPredicate(format: "label == %@ AND identifier != %@", label, youtubeModeIdentifier)).firstMatch
+        XCTAssertTrue(option.waitForExistence(timeout: timeout), "YouTube mode option was not exposed in the picker menu.")
+        option.tapWhenHittable(in: app)
         XCTAssertTrue(mode.wait(for: \.label, equals: label, timeout: timeout), "YouTube mode did not reach the requested value.")
         closeSettings()
     }
@@ -389,11 +381,16 @@ final class DuckPlayerNativeUITests: UITestCase {
     private func assertYouTubeAndCheckPillVisibility() throws {
         try assertYouTubeVideoPage()
         // The pinned shared flow checks mutual exclusion only when either pill is visible; neither visible is allowed.
-        if welcomePill.exists {
-            XCTAssertFalse(playerPill.exists, "The welcome pill and Duck Player pill should not appear together.")
-        } else if playerPill.exists {
-            XCTAssertFalse(welcomePill.exists, "The Duck Player pill and welcome pill should not appear together.")
-        }
+        // One lookup finds every pill, then each match is read separately. A match that can't be read fails the test.
+        let visiblePills = try app.descendants(matching: .any)
+            .matching(NSPredicate(
+                format: "identifier IN %@", [welcomePillIdentifier, resumePillIdentifier, entryPillIdentifier] as NSArray))
+            .allElementsBoundByAccessibilityElement
+            .map { try $0.snapshot().identifier }
+        XCTAssertFalse(
+            visiblePills.contains(welcomePillIdentifier) && visiblePills.contains { $0 != welcomePillIdentifier },
+            "The welcome pill and another Duck Player pill should not appear together: \(visiblePills)"
+        )
     }
 
     private func assertYouTubeVideoPage() throws {

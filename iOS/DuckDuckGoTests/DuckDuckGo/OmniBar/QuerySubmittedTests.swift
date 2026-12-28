@@ -567,6 +567,8 @@ final class MockOmniBarDelegate: OmniBarDelegate {
     var suggestion: Suggestion?
     var promptControlValues: IPadDuckAIControlValues?
     var onPromptSubmittedAction: (() -> Void)?
+    var tabAttachmentSourceProvider: ((Tab) -> MultiTabAttachmentSource?)?
+    var onTabMentionSuggestionsChangedAction: (([MultiTabMentionController.Suggestion]?) -> Void)?
     var wasOnOmniQuerySubmittedCalled = false
     var wasOnPromptSubmittedCalled = false
     var wasOnOmniSuggestionSelectedCalled = false
@@ -598,6 +600,14 @@ final class MockOmniBarDelegate: OmniBarDelegate {
 
     func isSuggestionTrayVisible() -> Bool {
         false
+    }
+
+    func omnibarTabAttachmentSource(for tab: Tab) -> MultiTabAttachmentSource? {
+        tabAttachmentSourceProvider?(tab)
+    }
+
+    func onTabMentionSuggestionsChanged(_ suggestions: [MultiTabMentionController.Suggestion]?) {
+        onTabMentionSuggestionsChangedAction?(suggestions)
     }
 
     // MARK: - Unused methods

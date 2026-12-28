@@ -62,6 +62,8 @@ enum IPadOmnibarFocusModel {
         /// Sticky: true once the user has typed since the page URL was last displayed (a tap doesn't
         /// count, and typing-then-deleting back to the URL stays `true`).
         var userHasEditedText: Bool
+        /// Whether the `@` tab list is open. It takes the popover's place.
+        var isTabMentionListOpen: Bool
     }
 
     /// The field shows the page's address untouched — not a user-entered query.
@@ -78,6 +80,7 @@ enum IPadOmnibarFocusModel {
     /// The single source of truth for which surface the popover presents. Whether the Duck.ai list
     /// actually has rows to show (an async concern) is gated by the presenter, not here.
     static func surface(for context: Context) -> Surface {
+        guard !context.isTabMentionListOpen else { return .none }
         switch context.mode {
         case .duckAI:
             return .duckAISuggestions(query: effectiveQuery(context))

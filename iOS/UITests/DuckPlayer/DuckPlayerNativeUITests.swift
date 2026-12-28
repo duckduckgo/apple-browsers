@@ -32,9 +32,18 @@ final class DuckPlayerNativeUITests: UITestCase {
     private let watchOnYouTubeIdentifier = "Watch on YouTube"
     private let watchInYouTubeIdentifier = "Open YouTube videos here"
     private let entryPillIdentifier = "Play this video in Duck Player"
+    private let resumePillIdentifier = "Resume in Duck Player"
+    private let welcomePillIdentifier = "duckPlayerWelcomePill"
+    private let playerCloseIdentifier = "xmark"
+    private let playerSettingsIdentifier = "DuckPlayerOpenSettings"
+    private let playerChevronIdentifier = "chevron.up"
+
+    // Bound before a video opens, so checks on the YouTube watch page don't have to search it.
+    private var addressBar: XCUIElement?
+    private var backButton: XCUIElement?
 
     private var welcomePill: XCUIElement {
-        app.descendants(matching: .any).matching(identifier: "duckPlayerWelcomePill").firstMatch
+        app.descendants(matching: .any).matching(identifier: welcomePillIdentifier).firstMatch
     }
 
     private var playerTitle: XCUIElement {
@@ -42,19 +51,16 @@ final class DuckPlayerNativeUITests: UITestCase {
     }
 
     private var playerCloseButton: XCUIElement {
-        app.buttons.matching(identifier: "xmark").firstMatch
-    }
-
-    private var playerChevron: XCUIElement {
-        app.buttons.matching(identifier: "chevron.up").firstMatch
+        app.buttons.matching(identifier: playerCloseIdentifier).firstMatch
     }
 
     private var watchOnYouTubeButton: XCUIElement {
-        app.buttons.matching(identifier: watchOnYouTubeIdentifier).firstMatch
+        // `matching(identifier:)` also matches labels, which YouTube's embedded player can share.
+        app.buttons.matching(NSPredicate(format: "identifier == %@", watchOnYouTubeIdentifier)).firstMatch
     }
 
     private var playerPill: XCUIElement {
-        app.descendants(matching: .any).matching(identifier: "Resume in Duck Player").firstMatch
+        app.descendants(matching: .any).matching(identifier: resumePillIdentifier).firstMatch
     }
 
     override var launchesAppInSetUp: Bool { false }
@@ -75,166 +81,215 @@ final class DuckPlayerNativeUITests: UITestCase {
         ]) { _, featureValue in featureValue }
     }
 
-    func testSerpOffOrganicResultOpensYouTube() {
+    func testSerpOffOrganicResultOpensYouTube() throws {
         setNativeSerpEnabled(false)
         openSerp()
+        try bindBrowserControls()
         openSerpWatchResult()
-        assertYouTubeAndCheckPillVisibility()
+        try assertYouTubeAndCheckPillVisibility()
     }
 
-    func testSerpOffVideosResultOpensYouTube() {
+    func testSerpOffVideosResultOpensYouTube() throws {
         setNativeSerpEnabled(false)
         openSerp()
+        try bindBrowserControls()
         openSerpVideosResult()
-        assertYouTubeAndCheckPillVisibility()
+        try assertYouTubeAndCheckPillVisibility()
     }
 
-    func testSerpOnOrganicResultOpensDuckPlayerAndCloses() {
+    func testSerpOnOrganicResultOpensDuckPlayerAndCloses() throws {
         setNativeSerpEnabled(true)
         openSerp()
         openSerpWatchResult()
-        assertPlayerVisible()
+        try assertPlayerVisible()
         assertWatchOnYouTubeActionVisible()
-        closePlayer()
+        try closePlayer()
     }
 
-    func testSerpOnVideosResultOpensDuckPlayerAndCloses() {
+    func testSerpOnVideosResultOpensDuckPlayerAndCloses() throws {
         setNativeSerpEnabled(true)
         openSerp()
         openSerpVideosResult()
-        assertPlayerVisible()
+        try assertPlayerVisible()
         assertWatchOnYouTubeActionVisible()
-        closePlayer()
+        try closePlayer()
     }
 
-    func testYouTubeDontShowSuppressesDuckPlayerPill() {
+    func testYouTubeDontShowSuppressesDuckPlayerPill() throws {
         setYouTubeMode("Don't Show")
         openYouTubeSearch()
+        try bindBrowserControls()
         openYouTubeVideo()
-        assertYouTubeVideoPage()
-        XCTAssertFalse(welcomePill.exists)
-        XCTAssertFalse(playerPill.exists)
+        try assertYouTubeVideoPage()
         // The pinned “Play in Duck Player” string has no app identifier; the actual entry pill exposes this identifier.
-        XCTAssertFalse(app.buttons[entryPillIdentifier].exists)
+        let pills = app.descendants(matching: .any).matching(NSPredicate(
+            format: "identifier IN %@", [welcomePillIdentifier, resumePillIdentifier, entryPillIdentifier] as NSArray))
+        // The app waits a second before it shows a pill, so give an unwanted one time to appear.
+        XCTAssertFalse(pills.firstMatch.waitForExistence(timeout: UITestTimeouts.elementExistence),
+                       "A Duck Player pill appeared although the YouTube mode is Don't Show.")
     }
 
-    func testYouTubeLetMeChooseCanOpenAndResumeDuckPlayer() {
+    func testYouTubeLetMeChooseCanOpenAndResumeDuckPlayer() throws {
         setYouTubeMode("Let me choose")
         openYouTubeSearch()
+        try bindBrowserControls()
         openYouTubeVideo()
-        assertYouTubeVideoPage()
+        try assertYouTubeVideoPage()
         let welcomePillVisible = welcomePill.waitForExistence(timeout: timeout)
         XCTAssertTrue(welcomePillVisible, "Duck Player welcome pill did not appear on the YouTube page.")
         XCTAssertFalse(playerPill.exists, "The welcome pill and Duck Player resume pill should not appear together.")
-        app.buttons.matching(identifier: "duckPlayerWelcomeButton").firstMatch.tapWhenHittable(in: app)
-        assertPlayerVisible()
+        try tapControl("duckPlayerWelcomeButton")
+        try assertPlayerVisible()
         XCTAssertTrue(app.switches.matching(identifier: watchInYouTubeIdentifier).firstMatch.waitForExistence(timeout: timeout))
-        closePlayer()
-        playerPill.tapWhenHittable(in: app)
-        assertPlayerVisible()
-        closePlayer()
-        playerPill.tapWhenHittable(in: app)
-        assertPlayerVisible()
-        closePlayer()
-        useFireButton()
+        try closePlayer()
+        try tapControl(resumePillIdentifier, from: app.descendants(matching: .any))
+        try assertPlayerVisible()
+        try closePlayer()
+        try tapControl(resumePillIdentifier, from: app.descendants(matching: .any))
+        try assertPlayerVisible()
+        try closePlayer()
+        try useFireButton()
+        app.dismissAddressBarEditing()
         openDuckPlayerSettings()
         let youtubeMode = app.buttons[youtubeModeIdentifier]
         XCTAssertTrue(youtubeMode.waitForExistence(timeout: timeout), "YouTube mode was not exposed after Fire.")
         XCTAssertTrue(youtubeMode.wait(for: \.label, equals: "Let me choose", timeout: timeout), "Fire did not preserve the selected YouTube mode.")
         closeSettings()
         openYouTubeSearch()
+        try bindBrowserControls()
         openYouTubeVideo()
-        assertYouTubeVideoPage()
-        let entryPill = app.buttons[entryPillIdentifier]
-        XCTAssertTrue(entryPill.waitForExistence(timeout: timeout), "Duck Player entry pill did not appear after Fire.")
-        entryPill.tapWhenHittable(in: app)
-        assertPlayerVisible()
+        try assertYouTubeVideoPage()
+        try tapControl(entryPillIdentifier)
+        try assertPlayerVisible()
     }
 
-    func testYouTubeAutoOpensDuckPlayerAndLeavesResumePill() {
+    func testYouTubeAutoOpensDuckPlayerAndLeavesResumePill() throws {
         setYouTubeMode("Open Automatically")
         openYouTubeSearch()
         openYouTubeVideo()
-        assertPlayerVisible()
-        closePlayer()
+        try assertPlayerVisible()
+        try closePlayer()
         XCTAssertTrue(playerPill.waitForExistence(timeout: timeout))
     }
 
-    func testYouTubeAutoDuckPlayerSettingsOpensSettings() {
+    func testYouTubeAutoDuckPlayerSettingsOpensSettings() throws {
         setYouTubeMode("Open Automatically")
         openYouTubeSearch()
         openYouTubeVideo()
-        assertPlayerVisible()
-        let settingsButton = app.buttons.matching(identifier: "DuckPlayerOpenSettings").firstMatch
-        settingsButton.tapWhenHittable(in: app)
+        try assertPlayerVisible()
+        try tapControl(playerSettingsIdentifier)
         XCTAssertTrue(app.images["SettingsDuckPlayerHero"].waitForExistence(timeout: timeout))
     }
 
-    func testSerpWatchOnYouTubeExpandsPlayerAndOpensYouTube() {
+    func testSerpWatchOnYouTubeExpandsPlayerAndOpensYouTube() throws {
         setNativeSerpEnabled(true)
         openSerp()
+        try bindBrowserControls()
         openSerpWatchResult()
-        assertPlayerVisible()
+        try assertPlayerVisible()
         assertWatchOnYouTubeActionVisible()
-        let chevron = playerChevron
-        chevron.tapWhenHittable(in: app)
+        try tapControl(playerChevronIdentifier)
         XCTAssertTrue(
             watchOnYouTubeButton.wait(
                 for: NSPredicate(format: "exists == false"), timeout: timeout
             ),
             "The watch-on-YouTube action remained visible after collapsing Duck Player."
         )
-        chevron.tapWhenHittable(in: app)
-        XCTAssertTrue(watchOnYouTubeButton.waitForExistence(timeout: timeout))
-        watchOnYouTubeButton.tapWhenHittable(in: app)
-        assertYouTubeVideoPage()
+        try tapControl(playerChevronIdentifier)
+        try tapControl(watchOnYouTubeIdentifier)
+        try assertYouTubeVideoPage()
         XCTAssertFalse(app.buttons[entryPillIdentifier].exists)
     }
 
-    func testYouTubeWatchInYouTubeOptionOpensYouTubeAndPreservesAutoSetting() {
+    func testYouTubeWatchInYouTubeOptionOpensYouTubeAndPreservesAutoSetting() throws {
         setYouTubeMode("Let me choose")
         openYouTubeSearch()
+        try bindBrowserControls()
         openYouTubeVideo()
-        assertYouTubeVideoPage()
+        try assertYouTubeVideoPage()
         let welcomePillVisible = welcomePill.waitForExistence(timeout: timeout)
         XCTAssertTrue(welcomePillVisible, "Duck Player welcome pill did not appear on YouTube.")
-        app.buttons.matching(identifier: "duckPlayerWelcomeButton").firstMatch.tapWhenHittable(in: app)
-        assertPlayerVisible()
+        try tapControl("duckPlayerWelcomeButton")
+        try assertPlayerVisible()
         let watchInYouTubeSwitch = app.switches.matching(identifier: watchInYouTubeIdentifier).firstMatch
         XCTAssertTrue(watchInYouTubeSwitch.waitForExistence(timeout: timeout))
-        let chevron = playerChevron
-        chevron.tapWhenHittable(in: app)
+        try tapControl(playerChevronIdentifier)
         XCTAssertTrue(
             watchInYouTubeSwitch.wait(
                 for: NSPredicate(format: "exists == false"), timeout: timeout
             ),
             "The watch-on-YouTube option remained visible after collapsing Duck Player."
         )
-        chevron.tapWhenHittable(in: app)
-        app.switches.matching(identifier: watchInYouTubeIdentifier).firstMatch.tapWhenHittable(in: app)
-        closePlayer()
-        assertYouTubeVideoPage()
-        openDuckPlayerSettings()
+        try tapControl(playerChevronIdentifier)
+        try tapControl(watchInYouTubeIdentifier, from: app.switches)
+        try closePlayer()
+        try assertYouTubeVideoPage()
+        // The YouTube page is still open here, so find the menu button once.
+        try openDuckPlayerSettings(from: boundControls(["Browser.Toolbar.Button.Menu"], from: app.buttons)[0])
         let youtubeMode = app.buttons[youtubeModeIdentifier]
         XCTAssertTrue(youtubeMode.wait(for: \.label, equals: "Open Automatically", timeout: timeout))
     }
 
-    private func openDuckPlayerSettings() {
-        app.dismissAddressBarEditing()
-        app.buttons["Browser.Toolbar.Button.Menu"].tapWhenHittable(in: app)
+    /// Waits until every control is exposed, then returns elements bound to them in the requested order.
+    ///
+    /// An unbound element repeats its whole query each time one of its properties is read. On YouTube that can mean
+    /// searching the page's web content again, and one search can outlast the wait it belongs to.
+    private func boundControls(_ identifiers: [String],
+                               from query: XCUIElementQuery,
+                               file: StaticString = #filePath,
+                               line: UInt = #line) throws -> [XCUIElement] {
+        let matches = query.matching(NSPredicate(format: "identifier IN %@", identifiers as NSArray))
+        let deadline = ProcessInfo.processInfo.systemUptime + timeout
+        var controls: [XCUIElement]?
+        repeat {
+            // A snapshot throws if the element has gone, where reading `identifier` directly would fail the test.
+            let candidates = matches.allElementsBoundByAccessibilityElement.map { element in
+                (identifier: (try? element.snapshot())?.identifier, element: element)
+            }
+            let found = identifiers.compactMap { identifier in
+                candidates.first { $0.identifier == identifier }?.element
+            }
+            if found.count == identifiers.count {
+                controls = found
+            } else {
+                RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.1))
+            }
+        } while controls == nil && ProcessInfo.processInfo.systemUptime < deadline
+        return try XCTUnwrap(controls, "Controls were not all exposed: \(identifiers)", file: file, line: line)
+    }
+
+    /// Taps a control shown with YouTube content, where `tapWhenHittable` alone would repeat a slow lookup.
+    private func tapControl(_ identifier: String,
+                            from query: XCUIElementQuery? = nil,
+                            file: StaticString = #filePath,
+                            line: UInt = #line) throws {
+        try boundControls([identifier], from: query ?? app.buttons, file: file, line: line)[0]
+            .tapWhenHittable(in: app, file: file, line: line)
+    }
+
+    private func bindBrowserControls() throws {
+        let controls = try boundControls(["searchEntry", "Browser.Toolbar.Button.Back"],
+                                         from: app.browserWindow.descendants(matching: .any))
+        addressBar = controls[0]
+        backButton = controls[1]
+    }
+
+    private func openDuckPlayerSettings(from menuButton: XCUIElement? = nil) {
+        (menuButton ?? app.buttons["Browser.Toolbar.Button.Menu"]).tapWhenHittable(in: app)
         app.buttons["Browser.Menu.Settings"].tapWhenHittable(in: app)
         app.buttons["Settings.YouTubeAdBlocking"].tapWhenHittable(in: app)
         app.buttons["Settings.DuckPlayer.Entry"].tapWhenHittable(in: app)
     }
 
     private func closeSettings() {
-        // SwiftUI's system back buttons expose the previous settings screen title instead of an app identifier.
-        app.navigationBars.buttons["Ad Blocking"].tapWhenHittable(in: app)
-        app.navigationBars.buttons["Settings"].tapWhenHittable(in: app)
+        // The system back button has the same identifier on both screens: Duck Player, then Ad Blocking.
+        app.navigationBars.buttons["BackButton"].firstMatch.tapWhenHittable(in: app)
+        app.navigationBars.buttons["BackButton"].firstMatch.tapWhenHittable(in: app)
         app.buttons["Settings.Button.Done"].tapWhenHittable(in: app)
     }
 
     private func setNativeSerpEnabled(_ enabled: Bool) {
+        app.dismissAddressBarEditing()
         openDuckPlayerSettings()
         let identifiedSwitch = app.switches[serpToggleIdentifier].firstMatch
         XCTAssertTrue(identifiedSwitch.waitForExistence(timeout: timeout), "Native SERP setting toggle was not exposed.")
@@ -254,6 +309,7 @@ final class DuckPlayerNativeUITests: UITestCase {
     }
 
     private func setYouTubeMode(_ label: String) {
+        app.dismissAddressBarEditing()
         openDuckPlayerSettings()
         let mode = app.buttons[youtubeModeIdentifier].firstMatch
         XCTAssertTrue(mode.waitForExistence(timeout: timeout), "YouTube mode picker was not exposed.")
@@ -330,8 +386,8 @@ final class DuckPlayerNativeUITests: UITestCase {
         titleBelowWatchURL?.tapWhenHittable(in: app)
     }
 
-    private func assertYouTubeAndCheckPillVisibility() {
-        assertYouTubeVideoPage()
+    private func assertYouTubeAndCheckPillVisibility() throws {
+        try assertYouTubeVideoPage()
         // The pinned shared flow checks mutual exclusion only when either pill is visible; neither visible is allowed.
         if welcomePill.exists {
             XCTAssertFalse(playerPill.exists, "The welcome pill and Duck Player pill should not appear together.")
@@ -340,24 +396,24 @@ final class DuckPlayerNativeUITests: UITestCase {
         }
     }
 
-    private func assertYouTubeVideoPage() {
-        // YouTube's embedded video player is external page content without an app-owned accessibility identifier.
-        assertYouTubeMobileDomainVisible()
-        let backButton = app.buttons.matching(identifier: "Browser.Toolbar.Button.Back").firstMatch
+    private func assertYouTubeVideoPage() throws {
+        try assertYouTubeMobileDomainVisible()
+        let backButton = try XCTUnwrap(backButton, "Bind the browser controls before opening the video.")
         XCTAssertTrue(
             backButton.wait(for: NSPredicate(format: "isEnabled == true"), timeout: timeout),
             "The selected YouTube result did not navigate away from its search results page."
         )
-        XCTAssertTrue(app.webViews.otherElements["YouTube Video Player"].waitForExistence(timeout: timeout))
+        // YouTube's embedded video player is external page content without an app-owned accessibility identifier.
+        let videoPlayer = app.webViews.otherElements.matching(identifier: "YouTube Video Player").firstMatch
+        XCTAssertTrue(videoPlayer.waitForExistence(timeout: timeout))
     }
 
     private func assertWatchOnYouTubeActionVisible() {
         XCTAssertTrue(watchOnYouTubeButton.waitForExistence(timeout: timeout))
     }
 
-    private func assertYouTubeMobileDomainVisible() {
-        let addressBar = app.browserWindow.descendants(matching: .any)
-            .matching(identifier: "searchEntry").firstMatch
+    private func assertYouTubeMobileDomainVisible() throws {
+        let addressBar = try XCTUnwrap(addressBar, "Bind the browser controls before opening the video.")
         XCTAssertTrue(addressBar.waitForExistence(timeout: timeout), "Browser address bar was not visible on YouTube.")
         XCTAssertTrue(
             addressBar.wait(for: \.value, equals: youtubeMobileDomain, timeout: timeout),
@@ -365,34 +421,32 @@ final class DuckPlayerNativeUITests: UITestCase {
         )
     }
 
-    private func assertPlayerVisible() {
+    private func assertPlayerVisible() throws {
         XCTAssertTrue(playerTitle.waitForExistence(timeout: timeout))
         XCTAssertEqual(playerTitle.label, "Duck Player", "The visible Duck Player title did not match the pinned shared flow.")
-        XCTAssertTrue(playerCloseButton.waitForExistence(timeout: timeout))
-        let settingsButton = app.buttons.matching(identifier: "DuckPlayerOpenSettings").firstMatch
+        let controls = try boundControls([playerSettingsIdentifier, playerCloseIdentifier, playerChevronIdentifier], from: app.buttons)
         XCTAssertTrue(
-            settingsButton.waitForHittableInAppWindow(in: app, timeout: timeout),
+            controls[0].waitForHittableInAppWindow(in: app, timeout: timeout),
             "Duck Player settings control was missing or unavailable."
         )
-        XCTAssertTrue(playerChevron.waitForExistence(timeout: timeout))
     }
 
-    private func closePlayer() {
-        let closeButton = playerCloseButton
-        closeButton.tapWhenHittable(in: app)
+    private func closePlayer() throws {
+        try tapControl(playerCloseIdentifier)
         XCTAssertTrue(
-            closeButton.wait(for: NSPredicate(format: "exists == false"), timeout: timeout),
+            playerCloseButton.wait(for: NSPredicate(format: "exists == false"), timeout: timeout),
             "Duck Player remained visible after tapping its close button."
         )
     }
 
-    private func useFireButton() {
-        app.buttons["Browser.Toolbar.Button.Fire"].tapWhenHittable(in: app)
+    private func useFireButton() throws {
+        try tapControl("Browser.Toolbar.Button.Fire")
         let confirmButton = app.buttons["alert.forget-data.confirm"]
         confirmButton.tapWhenHittable(in: app)
         XCTAssertTrue(
             confirmButton.wait(for: NSPredicate(format: "exists == false"), timeout: timeout),
             "Fire confirmation did not dismiss."
         )
+        app.waitForFireOverlayToDisappear()
     }
 }

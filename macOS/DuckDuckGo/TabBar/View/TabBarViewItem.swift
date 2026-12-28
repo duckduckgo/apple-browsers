@@ -552,6 +552,12 @@ final class TabBarItemCellView: NSView {
         faviconView.startSpinnerIfNeeded(isLoading: isLoading, url: url, error: error)
     }
 
+    var isMultiSelected = false
+
+    func refreshMultiSelectionColor(theme: ThemeStyleProviding) {
+        backgroundView.multiSelectionColor = isMultiSelected ? theme.palette.accentAltPrimary : nil
+    }
+
     func refreshStateIfNeeded(isSelected: Bool, isDragged: Bool, isMouseOver: Bool) {
         // Don't animate when switching Tabs via Keyboard Shortcuts
         let animated = NSApp.currentEvent?.isMouse ?? true
@@ -567,6 +573,7 @@ extension TabBarItemCellView: ThemeUpdateListening {
 
         backgroundView.backgroundColor = colorsProvider.navigationBackgroundColor
         backgroundView.overlayColor = tabStyleProvider.hoverTabColor
+        refreshMultiSelectionColor(theme: theme)
         rightSeparatorView.backgroundColor = tabStyleProvider.separatorColor
     }
 }
@@ -1030,6 +1037,35 @@ final class TabBarViewItem: NSCollectionViewItem {
     private var isDragged = false {
         didSet {
             updateSubviews()
+        }
+    }
+
+    var isDraggedAlong = false {
+        didSet {
+            guard isDraggedAlong != oldValue else { return }
+            isDragged = isDraggedAlong
+            cell.refreshStateIfNeeded(isSelected: isSelected, isDragged: isDragged, isMouseOver: isMouseOver)
+            view.wantsLayer = true
+            view.layer?.mask = isDraggedAlong ? Self.makeDimmingMask() : nil
+        }
+    }
+
+    private static func makeDimmingMask() -> CALayer {
+        let mask = CALayer()
+        mask.backgroundColor = NSColor.black.withAlphaComponent(0.4).cgColor
+        mask.frame = NSRect(x: -100, y: -100, width: 2000, height: 300)
+        return mask
+    }
+
+    func endHover() {
+        cell.mouseOverView.isMouseOver = false
+    }
+
+    var isMultiSelected = false {
+        didSet {
+            guard isMultiSelected != oldValue else { return }
+            cell.isMultiSelected = isMultiSelected
+            cell.refreshMultiSelectionColor(theme: theme)
         }
     }
 

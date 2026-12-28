@@ -267,6 +267,8 @@ public enum MacOSBrowserConfigSubfeature: String, PrivacySubfeature {
     case trafficLightObserver
     /// https://app.asana.com/1/137249556945/project/1201037661562251/task/1215966320151884
     case verticalTabs
+    /// https://app.asana.com/1/137249556945/project/1213659555956031/task/1206383230169474
+    case tabMultiSelection
 
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1221483860721459
     case offlineGames

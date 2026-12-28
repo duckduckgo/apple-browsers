@@ -32,14 +32,14 @@
         "owners": ["tomasstrba"],
         "triggers": ["other"],
         "suffixes": ["first_daily_count"],
-        "parameters": ["appVersion", "pixelSource"]
+        "parameters": ["appVersion", "pixelSource", "channel"]
     },
     "m_mac_new-tab-page_aichat_recent_chat_selected_pinned_keyboard": {
         "description": "Fires when the user opens a pinned recent AI chat from the New Tab Page omnibar by pressing enter on the keyboard.",
         "owners": ["tomasstrba"],
         "triggers": ["other"],
         "suffixes": ["first_daily_count"],
-        "parameters": ["appVersion", "pixelSource"]
+        "parameters": ["appVersion", "pixelSource", "channel"]
     },
     "m_mac_new-tab-page_aichat_recent_chat_selected_mouse": {
         "description": "Fires when the user opens a non-pinned recent AI chat from the New Tab Page omnibar by clicking with the mouse.",
@@ -53,7 +53,7 @@
         "owners": ["tomasstrba"],
         "triggers": ["other"],
         "suffixes": ["first_daily_count"],
-        "parameters": ["appVersion", "pixelSource"]
+        "parameters": ["appVersion", "pixelSource", "channel"]
     },
     // The four pixels below intentionally use an "ntp_" prefix rather than this file's usual
     // "new-tab-page_" prefix — the wire names are agreed cross-platform (iOS/Android/Windows) since

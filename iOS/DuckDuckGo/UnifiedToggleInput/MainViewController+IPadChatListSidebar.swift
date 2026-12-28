@@ -20,7 +20,7 @@
 import AIChat
 import Combine
 import Common
-import Core
+import AppTelemetry
 import DesignResourcesKit
 import DesignResourcesKitIcons
 import PixelKit

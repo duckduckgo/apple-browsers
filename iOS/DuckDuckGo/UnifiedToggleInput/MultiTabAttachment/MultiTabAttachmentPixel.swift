@@ -17,6 +17,7 @@
 //  limitations under the License.
 //
 
+import AIChat
 import PixelKit
 
 struct MultiTabPixelAttribution {
@@ -60,7 +61,7 @@ struct MultiTabSentPixel: PixelKit.Event {
     var name: String { "aichat_unified_input_tabs_sent" }
     var parameters: [String: String]? {
         ["surface": attribution.surface.rawValue, "page_type": attribution.pageType.rawValue,
-         "payload_tab_count": count == 1 ? "one" : count < 4 ? "some" : "many"]
+         "payload_tab_count": tabCountBucket(count)]
     }
     var standardParameters: [PixelKitStandardParameter]? { nil }
 }
@@ -114,4 +115,51 @@ final class MultiTabPickerPixelSession {
             report(.pickerCanceled, shownAttribution)
         }
     }
+}
+
+/// Why a page or tab the user chose to attach left the input with an error instead of a chip.
+enum PageContextAttachFailure: Equatable {
+    case unreadable(PageContextExtractionOutcome.FailureReason)
+    case tooLarge
+
+    /// Anything but the document size ceiling reads as unreadable; a read with no reported outcome counts as `deserializeFailed`.
+    init(_ outcome: PageContextExtractionOutcome?) {
+        switch outcome {
+        case .prevented(PageContextExtractionOutcome.documentTooLargeCategory): self = .tooLarge
+        case .failure(let reason): self = .unreadable(reason)
+        default: self = .unreadable(.deserializeFailed)
+        }
+    }
+}
+
+/// Valued like the desktop `aichat_addressbar_page_context_error_shown`, so one dashboard covers every platform.
+struct PageContextErrorShownPixel: PixelKit.Event {
+    let failure: PageContextAttachFailure
+    let tabCount: Int
+    let surface: UnifiedToggleInputPixelSurface
+
+    var name: String { "aichat_unified_input_page_context_error_shown" }
+    var parameters: [String: String]? {
+        switch failure {
+        case .unreadable(let reason):
+            ["surface": surface.rawValue, "error": "cant_read_page", "reason": Self.desktopReason(reason), "tab_count": tabCountBucket(tabCount)]
+        case .tooLarge:
+            ["surface": surface.rawValue, "error": "file_too_large", "reason": "document_too_large", "tab_count": tabCountBucket(tabCount)]
+        }
+    }
+    var standardParameters: [PixelKitStandardParameter]? { nil }
+
+    /// Reasons outside the desktop list are sent as `deserialize_failed`, as macOS does.
+    private static func desktopReason(_ reason: PageContextExtractionOutcome.FailureReason) -> String {
+        switch reason {
+        case .timeout, .emptyContent, .deserializeFailed, .noWebView, .tabEvicted, .documentUnavailable, .navigationFailed:
+            reason.rawValue
+        default:
+            PageContextExtractionOutcome.FailureReason.deserializeFailed.rawValue
+        }
+    }
+}
+
+private func tabCountBucket(_ count: Int) -> String {
+    count == 1 ? "one" : count < 4 ? "some" : "many"
 }

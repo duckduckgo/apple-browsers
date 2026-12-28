@@ -169,6 +169,8 @@ def check_xcstrings_strings_missing_translations(
         # Skip if key is not a dictionary or shouldTranslate is False
         if not isinstance(value, dict) or value.get("shouldTranslate") is False:
             continue
+        if not source_text(value, key, current_data.get("sourceLanguage", "en")).strip():
+            continue
 
         # Check translations
         localizations = value.get("localizations", {})
@@ -190,6 +192,14 @@ def check_xcstrings_strings_missing_translations(
             issues.append((file_path, key, missing_locales, ISSUE_TYPE_MISSING))
 
     return issues
+
+def source_text(entry: Dict, key: str, source: str) -> str:
+    """The text of a string's English, or its key when it has none. Smartling isn't sent a blank one to translate."""
+    english = entry.get("localizations", {}).get(source)
+    if not isinstance(english, dict):
+        return key
+    return "".join(unit.get("value", "") for unit in flatten_localization(english).values())
+
 
 def check_xcstrings_needs_review(
     file_path: str,

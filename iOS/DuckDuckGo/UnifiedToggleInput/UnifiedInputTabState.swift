@@ -18,7 +18,7 @@
 //
 
 import AIChat
-import Core
+import BrowserPrivacy
 
 /// Per-tab unified address-bar AI configuration. Persisted with the tab via
 /// NSCoding so reopening the app restores the tab's selected model/reasoning/tool

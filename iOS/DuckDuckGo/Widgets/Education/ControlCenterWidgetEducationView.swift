@@ -19,7 +19,6 @@
 
 import SwiftUI
 import DesignResourcesKit
-import Core
 
 @available(iOS 18.0, *)
 struct ControlCenterWidgetEducationView: View {

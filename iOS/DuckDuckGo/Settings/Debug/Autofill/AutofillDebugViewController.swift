@@ -20,7 +20,8 @@
 import UIKit
 import SwiftUI
 import BrowserServicesKit
-import Core
+import AppEnvironment
+import InstallStatistics
 import Common
 import FoundationExtensions
 import PrivacyDashboard

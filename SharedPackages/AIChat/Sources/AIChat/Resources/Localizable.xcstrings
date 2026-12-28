@@ -608,7 +608,7 @@
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Najlepsze do codziennego użytku"
+            "value" : "Najlepszy do codziennego użytku"
           }
         },
         "pt" : {
@@ -770,7 +770,7 @@
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Solidny, ale szybciej zużywa limity"
+            "value" : "Solidny, ale szybciej osiąga limity"
           }
         },
         "pt" : {
@@ -1166,7 +1166,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ton anpassen"
+            "value" : "Ton"
           }
         },
         "el" : {
@@ -1994,7 +1994,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Corrije gramática"
+            "value" : "Corregir gramática"
           }
         },
         "et" : {
@@ -2318,7 +2318,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Reformula"
+            "value" : "Reformular"
           }
         },
         "et" : {
@@ -2642,7 +2642,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Resume"
+            "value" : "Resumir"
           }
         },
         "et" : {
@@ -2804,7 +2804,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Traduce"
+            "value" : "Traducir"
           }
         },
         "et" : {
@@ -2948,7 +2948,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Locker"
+            "value" : "Lässig"
           }
         },
         "el" : {
@@ -2966,7 +2966,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Casual"
+            "value" : "Informal"
           }
         },
         "et" : {
@@ -3032,7 +3032,7 @@
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ongedwongen"
+            "value" : "Casual"
           }
         },
         "pl" : {
@@ -3128,7 +3128,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Seguro"
+            "value" : "Segura"
           }
         },
         "et" : {

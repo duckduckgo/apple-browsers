@@ -24,7 +24,8 @@ import UIKit
 import WebKit
 import BareBonesBrowserKit
 import BrowserServicesKit
-import Core
+import AppEnvironment
+import BrowserPrivacy
 import DataBrokerProtection_iOS
 import AIChat
 import WebExtensions
@@ -115,7 +116,7 @@ extension DebugScreensViewModel {
             .view(title: "Segment Skip", { d in
                 SegmentSkipPrefixListDebugView(manager: d.segmentSkipPrefixList)
             }),
-            .view(title: "AI Chat", { dependencies in
+            .view(title: "AI Chat", accessibilityIdentifier: "Debug.Screen.AIChat", { dependencies in
                 AIChatDebugView(duckAiNativeStorageHandler: dependencies.duckAiNativeStorageHandler,
                                 aiChatBonusMessageLog: dependencies.aiChatBonusMessageLog,
                                 featureFlagger: AppDependencyProvider.shared.featureFlagger,
@@ -235,7 +236,7 @@ extension DebugScreensViewModel {
                                               tabsModel: d.tabManager.allTabsModel,
                                               fireproofing: d.fireproofing)
             }),
-            .controller(title: "Sync", { d in
+            .controller(title: "Sync", accessibilityIdentifier: "Debug.Screen.Sync", { d in
                 SyncDebugViewController(sync: d.syncService, bookmarksDatabase: d.bookmarksDatabase)
             }),
             .controller(title: "Log Viewer", { d in

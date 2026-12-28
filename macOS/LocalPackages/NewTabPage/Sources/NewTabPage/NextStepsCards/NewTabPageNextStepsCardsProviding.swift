@@ -29,6 +29,11 @@ public protocol NewTabPageNextStepsCardsProviding: AnyObject {
     var cards: [NewTabPageDataModel.CardID] { get }
     var cardsPublisher: AnyPublisher<[NewTabPageDataModel.CardID], Never> { get }
 
+    /// Values for the placeholders in a card's copy, for a card that has any.
+    func replacements(for card: NewTabPageDataModel.CardID) -> [String: String]?
+    /// An image a card shows in place of its own illustration.
+    func iconUri(for card: NewTabPageDataModel.CardID) -> String?
+
     @MainActor
     func handleAction(for card: NewTabPageDataModel.CardID)
 

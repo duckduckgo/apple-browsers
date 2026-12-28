@@ -192,7 +192,8 @@ final class UTIStateMachine {
                             isInputVisibleForKeyboard: Bool,
                             isContentOverlaySuppressed: Bool,
                             isToggleEnabled: Bool,
-                            floatingReturnKeyState: UnifiedToggleInputFloatingReturnKeyState) -> UTIRenderState {
+                            floatingReturnKeyState: UnifiedToggleInputFloatingReturnKeyState,
+                            isBackInHostTopBar: Bool = false) -> UTIRenderState {
         let isExpanded: Bool
         let isInputVisible: Bool
         let isContentVisible: Bool
@@ -263,7 +264,7 @@ final class UTIStateMachine {
             isFloatingReturnKeyVisible: canShowFloatingReturnKey,
             contentInputMode: inputMode,
             inputMode: inputMode,
-            isInlineDismissHidden: isAITabState || isContextualChatState,
+            isInlineDismissHidden: isAITabState || isContextualChatState || isBackInHostTopBar,
             isAITab: isAITabState
         )
         // Keyboard changes during the return travel re-render the session; it must keep the resting shape.

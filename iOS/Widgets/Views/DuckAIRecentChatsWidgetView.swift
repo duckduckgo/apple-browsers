@@ -17,7 +17,8 @@
 //  limitations under the License.
 //
 
-import Core
+import AppEnvironment
+import AppRouting
 import DesignResourcesKit
 import DesignResourcesKitIcons
 import SwiftUI

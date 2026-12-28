@@ -19,7 +19,7 @@
 
 import Common
 import FoundationExtensions
-import Core
+import AppTelemetry
 import Foundation
 import RemoteMessaging
 import PixelKit

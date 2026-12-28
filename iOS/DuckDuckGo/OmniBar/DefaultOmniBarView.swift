@@ -1380,6 +1380,7 @@ final class DefaultOmniBarView: UIView, OmniBarView, ExpandableOmniBarView {
         fireButtonView.setImage(DesignSystemImages.Glyphs.Size24.fireSolid)
         DefaultOmniBarView.setUpCommonProperties(for: fireButtonView)
         fireButtonView.accessibilityIdentifier = "Browser.Toolbar.Button.Fire"
+        fireButtonView.accessibilityLabel = UserText.actionForgetAll
         fireButtonView.isHidden = true
 
         tabSwitcherContainerView.translatesAutoresizingMaskIntoConstraints = false
@@ -2695,7 +2696,7 @@ extension DefaultOmniBarView {
         // stands in when the input is truly empty (no text and no attachments) and the Terms of Service
         // disclaimer isn't asking for Ask.
         let attachments = attachmentsStripView.attachments
-        let hasValidAttachment = attachments.contains { !$0.isInvalid }
+        let hasValidAttachment = attachments.contains { !$0.isInvalid && !$0.isTab }
         let hasInvalidAttachment = attachments.contains(where: \.isInvalid)
         let canSubmit = !isInputBlockedByUsageLimit && !hasInvalidAttachment && !isPromptOverLimit && (hasText || hasValidAttachment)
         let accentColor = fireMode ? UIColor(singleUseColor: .fireModeAccent) : UIColor(designSystemColor: .accentPrimary)

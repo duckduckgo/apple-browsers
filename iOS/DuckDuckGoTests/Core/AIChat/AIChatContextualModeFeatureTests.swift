@@ -20,7 +20,6 @@
 import XCTest
 import FeatureFlags_iOS
 @testable import DuckDuckGo
-@testable import Core
 
 final class AIChatContextualModeFeatureTests: XCTestCase {
 

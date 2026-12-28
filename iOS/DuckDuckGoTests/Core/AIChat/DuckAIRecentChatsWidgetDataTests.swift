@@ -18,7 +18,8 @@
 //
 
 import AIChat
-import Core
+import AppEnvironment
+import AppRouting
 @_spi(Testing) import PixelKit
 import UIKit
 import XCTest

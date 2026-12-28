@@ -19,7 +19,8 @@
 
 import UIKit
 import BackgroundTasks
-import Core
+import AppEnvironment
+import BrowserPrivacy
 
 class ConfigurationDebugViewController: UITableViewController {
 

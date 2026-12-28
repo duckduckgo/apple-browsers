@@ -74,7 +74,7 @@ public final class CloseTabsBrowserTool: BrowserTool {
             return .failure(failure)
         case .success(let batch):
             // Closing the chat's own tab would close the chat, so a call that names it closes nothing.
-            guard !batch.ids.contains(context.ownerTabID) else { return .failure(.unavailable) }
+            guard !batch.ids.contains(context.ownerTabID) else { return .failure(.unavailableBecause(.ownTab)) }
             guard !Task.isCancelled else { return .failure(.cancelled) }
 
             let closedIDs = batch.close()

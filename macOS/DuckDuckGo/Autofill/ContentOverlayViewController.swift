@@ -52,7 +52,9 @@ public final class ContentOverlayViewController: NSViewController, EmailManagerR
     }()
 
     lazy var credentialsImportManager: AutofillCredentialsImportManager = {
-        let manager = AutofillCredentialsImportManager(isBurnerWindow: false)
+        let manager = AutofillCredentialsImportManager(isBurnerWindow: false,
+                                                       extensionsPromo: extensionsPromo,
+                                                       webExtensionManager: { Application.appDelegate.webExtensionManager })
         manager.presentationDelegate = self
         return manager
     }()
@@ -84,6 +86,7 @@ public final class ContentOverlayViewController: NSViewController, EmailManagerR
     lazy var passwordManagerCoordinator: PasswordManagerCoordinating = Application.appDelegate.passwordManagerCoordinator
 
     lazy var autofillImportPromoReporter: AutofillImportPromoReporting = Application.appDelegate.autofillImportPromoObserver
+    lazy var extensionsPromo: ExtensionsPromoDelegate = Application.appDelegate.extensionsAutofillDropdownPromoDelegate
 
     private let privacyConfigurationManager: PrivacyConfigurationManaging
     private let webTrackingProtectionPreferences: WebTrackingProtectionPreferences
@@ -170,14 +173,19 @@ public final class ContentOverlayViewController: NSViewController, EmailManagerR
         return scriptSourceProviding.buildAutofillSource()
     }
 
+    static func makeWebViewConfiguration(debugScriptEnabled: Bool) -> WKWebViewConfiguration {
+        let configuration = WKWebViewConfiguration()
+        configuration.setURLSchemeHandler(ExtensionIconSchemeHandler(), forURLScheme: URL.NavigationalScheme.duck.rawValue)
+        configuration.preferences.setValue(debugScriptEnabled, forKey: "developerExtrasEnabled")
+        return configuration
+    }
+
     private func initWebView() {
         let scriptSourceProvider = buildAutofillSource()
         self.topAutofillUserScript = OverlayAutofillUserScript(scriptSourceProvider: scriptSourceProvider, overlay: self)
         guard let topAutofillUserScript = topAutofillUserScript else { return }
-        let configuration = WKWebViewConfiguration()
         let debugScriptEnabled = AutofillPreferences().debugScriptEnabled
-        configuration.preferences.setValue(debugScriptEnabled, forKey: "developerExtrasEnabled")
-
+        let configuration = Self.makeWebViewConfiguration(debugScriptEnabled: debugScriptEnabled)
         let webView = WKWebView(frame: .zero, configuration: configuration)
         webView.allowsLinkPreview = false
         webView.window?.acceptsMouseMovedEvents = true
@@ -193,6 +201,7 @@ public final class ContentOverlayViewController: NSViewController, EmailManagerR
         topAutofillUserScript.emailDelegate = emailManager
         topAutofillUserScript.vaultDelegate = vaultManager
         topAutofillUserScript.passwordImportDelegate = credentialsImportManager
+        topAutofillUserScript.passwordManagerPromoDelegate = credentialsImportManager
     }
 
     // EmailManagerRequestDelegate
@@ -457,5 +466,9 @@ extension ContentOverlayViewController: AutofillCredentialsImportPresentationDel
 
     public func autofillDidPermanentlyDismissCredentialsImportPrompt() {
         autofillImportPromoReporter.overlayDidPermanentlyDismissImportPrompt(self)
+    }
+
+    public func autofillDidOpenPasswordManagerPromo() {
+        Application.appDelegate.windowControllersManager.showTab(with: .settings(pane: .extensions))
     }
 }

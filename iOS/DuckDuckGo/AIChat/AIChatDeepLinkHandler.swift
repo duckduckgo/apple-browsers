@@ -17,10 +17,15 @@
 //  limitations under the License.
 //
 
-import Foundation
-import Core
 import AIChat
+import AIChatShare
+import AppExtensionTelemetry
+import AppRouting
+import AppTelemetry
+import Common
+import Foundation
 import PixelKit
+import UIKit
 
 protocol AIChatDeepLinkPresenting: UIViewController {
     func openAIVoiceChatFromDeepLink(source: AIChatEntryPointSource)

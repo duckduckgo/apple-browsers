@@ -43,7 +43,8 @@ tags:
 - tapOn:
     id: "Settings.AIFeatures.Picker.SearchAndDuckAI"
 - tapOn: "Settings"
-- tapOn: "Done"
+- tapOn:
+    id: "Settings.Button.Done"
 - tapOn:
     id: "searchEntry"
 - assertVisible:
@@ -62,7 +63,8 @@ tags:
 - tapOn:
     id: "Settings.AIFeatures.Picker.SearchOnly"
 - tapOn: "Settings"
-- tapOn: "Done"
+- tapOn:
+    id: "Settings.Button.Done"
 - assertNotVisible:
     id: "Browser.OmniBar.Button.ModeToggle.Search"
 - assertNotVisible:

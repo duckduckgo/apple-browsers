@@ -55,16 +55,24 @@ enum BrowserToolTargetTab {
         guard let token = context.ownerWindowToken,
               let collection = AIChatTabPickerSource.tabCollectionViewModel(forWindowToken: token,
                                                                            in: windowControllersManager) else {
-            return .failure(.unavailable)
+            return .failure(.unavailableBecause(.noWindow))
         }
         guard let tab = tab(withID: tabID, in: collection) else {
             return .failure(.notFound)
         }
         // The chat's own tab too: the sidebar can sit beside Settings or another browser page.
         guard isListed(tab) else {
-            return .failure(.unavailable)
+            return .failure(.unavailableBecause(isDuckAI(tab) ? .duckAITab : .nonWebTab))
         }
         return .resolved(tabID: tabID, collection: collection)
+    }
+
+    private static func isDuckAI(_ tab: AnyTab) -> Bool {
+        switch tab.content {
+        case .aiChat: true
+        case .url(let url, _, _): url.isDuckAIURL
+        default: false
+        }
     }
 
     /// The tabs every tool may act on: web pages other than Duck.ai. Browser pages such as
@@ -109,7 +117,7 @@ enum BrowserToolTargetTab {
 /// Page text for the read and find tools, behind a seam so the tools are testable without a web view.
 @MainActor
 protocol BrowserToolPageContentReading: AnyObject {
-    func pageContext(forTabID tabID: TabIdentifier, in collection: TabCollectionViewModel) async -> AIChatPageContextData?
+    func pageContext(forTabID tabID: TabIdentifier, in collection: TabCollectionViewModel) async -> AIChatPageContextRead
 }
 
 @MainActor
@@ -121,8 +129,8 @@ final class BrowserToolPageContentReader: BrowserToolPageContentReading {
         self.windowControllersManager = windowControllersManager
     }
 
-    func pageContext(forTabID tabID: TabIdentifier, in collection: TabCollectionViewModel) async -> AIChatPageContextData? {
-        await AIChatUserScriptHandler.extractPageContext(forTabId: tabID, origin: collection, in: windowControllersManager)
+    func pageContext(forTabID tabID: TabIdentifier, in collection: TabCollectionViewModel) async -> AIChatPageContextRead {
+        await AIChatUserScriptHandler.readPageContext(forTabId: tabID, origin: collection, in: windowControllersManager)
     }
 }
 

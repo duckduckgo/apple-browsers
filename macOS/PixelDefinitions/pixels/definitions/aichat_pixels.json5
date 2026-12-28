@@ -344,7 +344,7 @@
     "m_mac_aichat_report_metric_decode_error": {
         "description": "Fired when the Duck.ai frontend sends a reportMetric payload that native code cannot decode",
         "owners": ["aataraxiaa", "Bunn", "samsymons"],
-        "triggers": ["other"],
+        "triggers": ["exception"],
         "suffixes": ["daily_count"],
         "parameters": [
             "appVersion",

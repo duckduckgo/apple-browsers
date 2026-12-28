@@ -109,7 +109,37 @@ extension XCUIApplication {
     }
 
     func openPasswordManagerFromBrowsingMenu(file: StaticString = #filePath, line: UInt = #line) {
-        openBrowsingMenuItem("Browser.Menu.Passwords", file: file, line: line)
+        dismissAddressBarEditing(file: file, line: line)
+        buttons["Browser.Toolbar.Button.Menu"].tapWhenHittable(in: self, file: file, line: line)
+        let deadline = Date().addingTimeInterval(UITestTimeouts.elementExistence)
+        let item = descendants(matching: .any)["Browser.Menu.Passwords"]
+        let menu = descendants(matching: .any)["Browser.Menu.List"]
+        guard menu.waitForExistence(timeout: deadline.timeIntervalSinceNow) else {
+            XCTFail("Browsing menu did not appear.", file: file, line: line)
+            return
+        }
+
+        let isClipped = !item.exists || !menu.frame.contains(item.frame)
+        if isClipped, Date() < deadline {
+            menu.swipeUp()
+        }
+
+        let isRevealed = NSPredicate { _, _ in
+            item.exists && item.isHittable && menu.frame.contains(item.frame)
+        }
+        // Check before waiting and once at timeout because XCTest can miss a short interval.
+        guard isRevealed.evaluate(with: item)
+            || item.wait(for: isRevealed, timeout: max(0, deadline.timeIntervalSinceNow))
+            || isRevealed.evaluate(with: item)
+        else {
+            XCTFail("Passwords row was not fully visible in the browsing menu.", file: file, line: line)
+            return
+        }
+
+        item.tap()
+        XCTAssertTrue(
+            menu.waitForNonExistence(timeout: UITestTimeouts.elementExistence),
+            "Browsing menu stayed open after opening Passwords.", file: file, line: line)
     }
 
     func closePasswordManagerToBrowser(file: StaticString = #filePath, line: UInt = #line) {

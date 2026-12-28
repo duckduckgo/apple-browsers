@@ -59,7 +59,7 @@ protocol SwitchBarHandling: AnyObject {
     var isTopBarPosition: Bool { get }
     var isToggleEnabled: Bool { get }
     var isFireTab: Bool { get }
-    var isImageGenerationSelected: Bool { get }
+    var imagePromptMode: AIChatPlaceholderState.ImageMode { get }
 
     var isUsingExpandedBottomBarHeight: Bool { get }
     var isUsingFadeOutAnimation: Bool { get }
@@ -110,7 +110,7 @@ extension SwitchBarHandling {
     func submitAIChatAttachmentOnlyPrompt(trigger: TextSubmissionTrigger) {}
     func saveToggleState() {}
     func stopGeneratingButtonTapped() {}
-    var isImageGenerationSelected: Bool { false }
+    var imagePromptMode: AIChatPlaceholderState.ImageMode { .none }
     var usesExpandedAIChatTextEntryLayout: Bool { false }
     var usesLegacyLayoutMetrics: Bool { false }
     var submitsAIChatOnKeyboardReturn: Bool { true }

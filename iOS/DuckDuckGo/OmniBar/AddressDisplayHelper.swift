@@ -21,7 +21,9 @@ import Foundation
 import DuckPlayer
 import AIChat
 import Common
-import Core
+import AppEnvironment
+import AppStatistics
+import BrowserUtilities
 
 struct AddressDisplayHelper {
 

@@ -19,7 +19,6 @@
 
 import XCTest
 @testable import TrackerRadarKit
-@testable import Core
 import Foundation
 import os.log
 

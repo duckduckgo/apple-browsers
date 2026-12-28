@@ -18,6 +18,7 @@
 
 import Combine
 import Foundation
+import PixelKit
 
 /// Runs a surface's extensions promo through the promo queue. It offers to add the password manager detected
 /// in another browser, and points to the catalog when none was detected.
@@ -27,6 +28,8 @@ final class ExtensionsPromoDelegate: InternalPromoDelegate {
 
     private let decider: PasswordManagerPromoOfferDeciding
     private let offersDiscovery: Bool
+    private let source: ExtensionsPromoSource
+    private let pixelFiring: PixelKitFiring?
     // The decider is main-actor bound, while the promo queue reads eligibility on its own queue.
     private let offerSubject = CurrentValueSubject<PasswordManagerPromoOffer?, Never>(nil)
     private let isPromoActiveSubject = CurrentValueSubject<Bool, Never>(false)
@@ -34,9 +37,15 @@ final class ExtensionsPromoDelegate: InternalPromoDelegate {
     private var offerChangesCancellable: AnyCancellable?
 
     @MainActor
-    init(decider: PasswordManagerPromoOfferDeciding, offersDiscovery: Bool = true, offerChanges: AnyPublisher<Void, Never>) {
+    init(decider: PasswordManagerPromoOfferDeciding,
+         offersDiscovery: Bool = true,
+         offerChanges: AnyPublisher<Void, Never>,
+         source: ExtensionsPromoSource,
+         pixelFiring: PixelKitFiring? = PixelKit.shared) {
         self.decider = decider
         self.offersDiscovery = offersDiscovery
+        self.source = source
+        self.pixelFiring = pixelFiring
         refreshOffer()
 
         offerChangesCancellable = offerChanges
@@ -100,9 +109,33 @@ final class ExtensionsPromoDelegate: InternalPromoDelegate {
             .eraseToAnyPublisher()
     }
 
+    /// - Parameter offer: What the surface shows, when it differs from the promo's offer.
     @MainActor
-    func dismiss() {
+    func dismiss(_ offer: PasswordManagerPromoOffer? = nil) {
+        if let offer = offer ?? visibleOffer {
+            pixelFiring?.fire(WebExtensionPixel.promoDismissed(source: source, offer: offer), frequency: .dailyAndCount)
+        }
         finishShowing(with: .ignored())
+    }
+
+    // MARK: - Pixels
+
+    /// Call each time the surface puts the promo on screen.
+    @MainActor
+    func reportShown(_ offer: PasswordManagerPromoOffer? = nil) {
+        guard let offer = offer ?? visibleOffer else { return }
+        pixelFiring?.fire(WebExtensionPixel.promoShown(source: source, offer: offer), frequency: .dailyAndCount)
+    }
+
+    /// Call when the user follows the promo.
+    @MainActor
+    func reportClicked(_ offer: PasswordManagerPromoOffer? = nil) {
+        guard let offer = offer ?? visibleOffer else { return }
+        pixelFiring?.fire(WebExtensionPixel.promoClicked(source: source, offer: offer), frequency: .dailyAndCount)
+    }
+
+    private var visibleOffer: PasswordManagerPromoOffer? {
+        isPromoActiveSubject.value ? offerSubject.value : nil
     }
 
     /// Ends the current showing, if any, and hands its result to the promo queue.

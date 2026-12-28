@@ -17,9 +17,11 @@
 //  limitations under the License.
 //
 
+import UIKit
 import Foundation
 import Bookmarks
-import Core
+import AppEnvironment
+import InstallStatistics
 import Onboarding
 import Persistence
 import WebExtensions
@@ -114,7 +116,6 @@ public class AppUserDefaults: AppSettings {
         static let refreshButtonPosition = "com.duckduckgo.ios.refreshbuttonposition"
 
         static let crashCollectionOptInStatus = "com.duckduckgo.ios.crashCollectionOptInStatus"
-        static let crashCollectionShouldRevertOptedInStatusTrigger = "com.duckduckgo.ios.crashCollectionShouldRevertOptedInStatusTrigger"
 
         static let duckPlayerMode = "com.duckduckgo.ios.duckPlayerMode"
         static let duckPlayerAskModeOverlayHidden = "com.duckduckgo.ios.duckPlayerAskModeOverlayHidden"
@@ -600,19 +601,6 @@ public class AppUserDefaults: AppSettings {
         }
         set {
             userDefaults?.setValue(newValue.rawValue, forKey: Keys.crashCollectionOptInStatus)
-        }
-    }
-    
-    var crashCollectionShouldRevertOptedInStatusTrigger: Int {
-        get {
-            if let resetTrigger = userDefaults?.integer(forKey: Keys.crashCollectionShouldRevertOptedInStatusTrigger) {
-                return resetTrigger
-            } else {
-                return 0
-            }
-        }
-        set {
-            userDefaults?.setValue(newValue, forKey: Keys.crashCollectionShouldRevertOptedInStatusTrigger)
         }
     }
     

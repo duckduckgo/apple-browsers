@@ -21,7 +21,7 @@
 /*
 import Testing
 import Foundation
-@testable import Core
+import AppRouting
 @testable import DuckDuckGo
 
 @Suite("Quick Actions Medium Widget")

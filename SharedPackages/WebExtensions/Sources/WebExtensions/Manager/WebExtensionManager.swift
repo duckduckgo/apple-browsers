@@ -156,7 +156,7 @@ open class WebExtensionManager: NSObject, WebExtensionManaging, WebExtensionInst
     @MainActor
     private var updateDisabledExtensionCache: [String: WKWebExtension] = [:]
 
-    /// Parsed extensions captured by `unloadAllExtensions()` so that `reloadInstalledExtensions()`
+    /// Parsed extensions captured by `unloadAllExtensions()` or `unloadEmbeddedExtensions()` so that `reloadInstalledExtensions()`
     /// can re-create their contexts without re-reading and re-parsing them from disk. Cleared once
     /// consumed by a reload.
     private var unloadedExtensionsCache: [String: WKWebExtension] = [:]
@@ -843,11 +843,22 @@ open class WebExtensionManager: NSObject, WebExtensionManaging, WebExtensionInst
 
     @MainActor
     public func unloadAllExtensions() {
+        unloadForDataClearing(controller.extensionContexts)
+    }
+
+    @MainActor
+    public func unloadEmbeddedExtensions() {
+        unloadForDataClearing(controller.extensionContexts.filter {
+            installationStore.installedExtension(withUniqueIdentifier: $0.uniqueIdentifier)?.isEmbedded == true
+        })
+    }
+
+    @MainActor
+    private func unloadForDataClearing(_ contexts: Set<WKWebExtensionContext>) {
         extensionUpdateGenerations.removeAll()
         updateInstaller?.cancelStartup()
         isDataClearingReloadPending = true
-        let contexts = controller.extensionContexts
-        Logger.webExtensions.debug("🔄 Unloading all extensions from memory (count: \(contexts.count))")
+        Logger.webExtensions.debug("🔄 Unloading extensions from memory (count: \(contexts.count))")
 
         var successCount = 0
         var failureCount = 0
@@ -1450,7 +1461,7 @@ open class WebExtensionManager: NSObject, WebExtensionManaging, WebExtensionInst
         return summary
     }
 
-    /// Reloads the extensions that the most recent `unloadAllExtensions()` removed, reusing the
+    /// Reloads the extensions that the most recent unload for data clearing removed, reusing the
     /// parsed `WKWebExtension` objects captured at unload time. This deliberately skips the disk
     /// resolution, manifest parsing, installed-store reads and orphaned-file cleanup performed by
     /// `loadInstalledExtensions()`; the only retained work is the `controller.load` that restarts
@@ -1464,6 +1475,12 @@ open class WebExtensionManager: NSObject, WebExtensionManaging, WebExtensionInst
         extensionUpdateGenerations.removeAll()
         await updateInstaller?.cancelAndWait()
         guard !unloadedExtensionsCache.isEmpty else {
+            if isDataClearingReloadPending, !controller.extensionContexts.isEmpty {
+                // The unload kept every loaded extension (store extensions stay loaded), so there is nothing to restore.
+                isDataClearingReloadPending = false
+                dataClearingReloadIdentifiers.removeAll()
+                return
+            }
             await loadInstalledExtensions()
             return
         }

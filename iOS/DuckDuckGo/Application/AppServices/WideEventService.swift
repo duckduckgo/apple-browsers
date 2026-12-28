@@ -89,6 +89,7 @@ actor WideEventService {
         // Launch-only: only a cold launch proves a still-pending refresh is genuinely stalled.
         await processCompletion(AuthV2TokenRefreshWideEventData.self, trigger: trigger)
         await processCompletion(SyncSetupWideEventData.self, trigger: trigger, isEnabled: isSyncSetupWideEventEnabled())
+        await closeUnpaidStripeCheckouts(trigger: trigger)
         isProcessingLaunchOnlyEvents = false
     }
 
@@ -104,11 +105,19 @@ actor WideEventService {
     }
 
     private func processSubscriptionPurchaseCompletion(trigger: WideEventCompletionTrigger) async {
-        for data in wideEvent.getAllFlowData(SubscriptionPurchaseWideEventData.self) {
+        for data in wideEvent.getAllFlowData(SubscriptionPurchaseWideEventData.self) where !Self.isUnpaidStripeCheckout(data) {
             data.entitlementsChecker = { [weak self] in
                 await self?.checkForCurrentEntitlements() ?? false
             }
 
+            if case .complete(let status) = await data.completionDecision(for: trigger) {
+                _ = try? await wideEvent.completeFlow(data, status: status)
+            }
+        }
+    }
+
+    private func closeUnpaidStripeCheckouts(trigger: WideEventCompletionTrigger) async {
+        for data in wideEvent.getAllFlowData(SubscriptionPurchaseWideEventData.self) where Self.isUnpaidStripeCheckout(data) {
             if case .complete(let status) = await data.completionDecision(for: trigger) {
                 _ = try? await wideEvent.completeFlow(data, status: status)
             }
@@ -142,6 +151,10 @@ actor WideEventService {
                 _ = try? await wideEvent.completeFlow(data, status: status)
             }
         }
+    }
+
+    private static func isUnpaidStripeCheckout(_ data: SubscriptionPurchaseWideEventData) -> Bool {
+        data.purchasePlatform == .stripe && data.activateAccountDuration == nil
     }
 
     private func checkForCurrentEntitlements() async -> Bool {

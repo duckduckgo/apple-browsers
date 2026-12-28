@@ -19,7 +19,9 @@
 
 import UIKit
 import BackgroundTasks
-import Core
+import AppEnvironment
+import BrowserDataMigration
+import BrowserUtilities
 import Persistence
 import Bookmarks
 import DDGSync
@@ -140,6 +142,7 @@ class SyncDebugViewController: UITableViewController {
         cell.detailTextLabel?.font = .systemFont(ofSize: 12)
         cell.detailTextLabel?.textColor = .label
 
+        cell.accessibilityIdentifier = nil
         cell.textLabel?.text = nil
         cell.detailTextLabel?.text = nil
         cell.accessoryType = .none
@@ -159,6 +162,7 @@ class SyncDebugViewController: UITableViewController {
             case .resetFaviconsFetcherOnboardingDialog:
                 cell.textLabel?.text = "Reset Favicons Fetcher onboarding dialog"
             case .some(.getRecoveryCode):
+                cell.accessibilityIdentifier = "Debug.Sync.CopyRecoveryCode"
                 cell.textLabel?.text = "Paste and Copy Recovery Code"
             case .resetSyncAnotherDevicePrompt:
                 cell.textLabel?.text = "Reset Sync Another Device prompt"
@@ -659,6 +663,7 @@ class SyncDebugViewController: UITableViewController {
         let alertController = UIAlertController(title: "Paste and Copy Recovery Code", message: nil, preferredStyle: .alert)
 
         alertController.addTextField { textField in
+            textField.accessibilityIdentifier = "Debug.Sync.RecoveryCode"
             textField.placeholder = "Enter recovery code here"
         }
 
@@ -668,6 +673,7 @@ class SyncDebugViewController: UITableViewController {
                 UIPasteboard.general.string = text
             }
         }
+        copyAction.accessibilityIdentifier = "Debug.Sync.ConfirmCopy"
         alertController.addAction(copyAction)
 
         // Add a "Cancel" action

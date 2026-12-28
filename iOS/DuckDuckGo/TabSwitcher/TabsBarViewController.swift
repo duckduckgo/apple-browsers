@@ -17,9 +17,12 @@
 //  limitations under the License.
 //
 
+import AppExtensionTelemetry
 import UIKit
 import Combine
-import Core
+import AppEnvironment
+import AppTelemetry
+import BrowserDataMigration
 import FoundationExtensions
 import DesignResourcesKit
 import DesignResourcesKitIcons

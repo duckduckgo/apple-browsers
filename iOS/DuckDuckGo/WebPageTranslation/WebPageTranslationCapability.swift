@@ -16,7 +16,7 @@
 //  See the License for the specific language governing permissions and
 //  limitations under the License.
 //
-import Core
+import AppEnvironment
 import FeatureFlags_iOS
 import Foundation
 import PrivacyConfig

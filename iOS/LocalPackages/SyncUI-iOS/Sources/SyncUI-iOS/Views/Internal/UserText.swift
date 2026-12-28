@@ -37,17 +37,17 @@ public struct UserText {
     static let credentialsLimitExceededAction = NSLocalizedString("prefrences.sync.credentials-limit-exceeded-action", value: "Manage passwords…", comment: "Button title for sync credentials limits exceeded warning to go to manage passwords")
     static let creditCardsLimitExceededAction = NSLocalizedString("prefrences.sync.credit-cards-limit-exceeded-action", value: "Manage Credit Cards…", comment: "Button title for sync credit cards limits exceeded warning to go to manage credit cards")
     static func invalidBookmarksPresentDescription(_ invalidItemTitle: String, numberOfOtherInvalidItems: Int) -> String {
-        let message = NSLocalizedString("bookmarks.invalid.objects.present.description", bundle: Bundle.module, comment: "Do not translate - stringsdict entry")
+        let message = NSLocalizedString("bookmarks.invalid.objects.present.description", bundle: Bundle.module, comment: "Sync warning that some bookmarks are too long to sync. The first argument is the number of other sites affected; the second is the title of one bookmark.")
         return String(format: message, numberOfOtherInvalidItems, invalidItemTitle)
     }
 
     static func invalidCredentialsPresentDescription(_ invalidItemTitle: String, numberOfOtherInvalidItems: Int) -> String {
-        let message = NSLocalizedString("credentials.invalid.objects.present.description", bundle: Bundle.module, comment: "Do not translate - stringsdict entry")
+        let message = NSLocalizedString("credentials.invalid.objects.present.description", bundle: Bundle.module, comment: "Sync warning that some passwords are too long to sync. The first argument is the number of other sites affected; the second is the site of one password.")
         return String(format: message, numberOfOtherInvalidItems, invalidItemTitle)
     }
 
     static func invalidCreditCardsPresentDescription(_ invalidItemTitle: String, numberOfOtherInvalidItems: Int) -> String {
-        let message = NSLocalizedString("creditcards.invalid.objects.present.description", bundle: Bundle.module, comment: "Do not translate - stringsdict entry")
+        let message = NSLocalizedString("creditcards.invalid.objects.present.description", bundle: Bundle.module, comment: "Sync warning that some credit cards are too long to sync. The first argument is the number of other cards affected; the second is the name of one card.")
         return String(format: message, numberOfOtherInvalidItems, invalidItemTitle)
     }
 

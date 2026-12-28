@@ -17,9 +17,10 @@
 //  limitations under the License.
 //
 
+import Foundation
 import Testing
 import BrowserServicesKitTestsUtils
-import Core
+import AppTelemetry
 import PixelKit
 @testable import DuckDuckGo
 
@@ -577,40 +578,78 @@ final class AIChatContextualModePixelHandlerTests {
     }
 
     @available(iOS 16, macOS 13, *)
-    @Test("Address bar Recent Chats selection fires a daily and count PixelKit event", .timeLimit(.minutes(1)))
+    @Test("Address bar Recent Chats selection fires a daily and count PixelKit event with page type", .timeLimit(.minutes(1)))
     func address_bar_recent_chats_selection_fires_pixel() {
         var firedEventNames: [String] = []
         let sut = AIChatContextualModePixelHandler(
             firePixel: { _ in Issue.record("Must use PixelKit") },
             firePixelKitEvent: { event, frequency in
                 #expect(frequency == .dailyAndCount)
-                #expect(event.parameters == ["source": "tabs_bar_button"])
+                #expect(event.parameters == ["source": "tabs_bar_button", "page_type": "website"])
                 #expect(event.standardParameters == nil)
                 #expect(event.platformSuffixPolicy == .standard)
                 #expect(event.namePrefix == .platformDefault)
                 firedEventNames.append(event.name)
             })
 
-        sut.fireAddressBarMenuRecentChatsSelected(source: .tabsBarButton)
+        sut.fireAddressBarMenuRecentChatsSelected(context: DuckAIMenuContext(source: .tabsBarButton,
+                                                                             pageType: .website,
+                                                                             addressBarPosition: nil))
 
         #expect(firedEventNames == ["aichat_contextual_address_bar_menu_all_chats_selected"])
     }
 
     @available(iOS 16, macOS 13, *)
-    @Test("Address bar Ask About Search selection fires a daily and count PixelKit event", .timeLimit(.minutes(1)))
+    @Test("Address bar Ask About Search selection carries the address bar position but no page type", .timeLimit(.minutes(1)))
     func address_bar_ask_about_search_selection_fires_pixel() {
         var firedEventNames: [String] = []
         let sut = AIChatContextualModePixelHandler(
             firePixel: { _ in Issue.record("Must use PixelKit") },
             firePixelKitEvent: { event, frequency in
                 #expect(frequency == .dailyAndCount)
-                #expect(event.parameters == ["source": "address_bar"])
+                #expect(event.parameters == ["source": "address_bar", "address_bar_position": "bottom"])
                 firedEventNames.append(event.name)
             })
 
-        sut.fireAddressBarMenuAskAboutSearchSelected(source: .addressBar)
+        sut.fireAddressBarMenuAskAboutSearchSelected(context: DuckAIMenuContext(source: .addressBar,
+                                                                                pageType: .serp,
+                                                                                addressBarPosition: .bottom))
 
         #expect(firedEventNames == ["aichat_contextual_address_bar_menu_ask_about_search_selected"])
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Address bar menu shown, New Chat and Ask About Page pixels carry the menu context", .timeLimit(.minutes(1)))
+    func address_bar_menu_pixels_carry_context() {
+        var fired: [(name: String, parameters: [String: String])] = []
+        let sut = AIChatContextualModePixelHandler(
+            firePixel: { _ in Issue.record("Must send parameters") },
+            firePixelWithParameters: { event, parameters in fired.append((event.name, parameters)) })
+        let context = DuckAIMenuContext(source: .addressBar, pageType: .ntp, addressBarPosition: .top)
+        let withPageType = ["source": "address_bar", "address_bar_position": "top", "page_type": "ntp"]
+
+        sut.fireAddressBarMenuShown(context: context)
+        sut.fireAddressBarMenuNewChatSelected(context: context)
+        sut.fireAddressBarMenuAskAboutPageSelected(context: context)
+
+        #expect(fired.map(\.name) == [Pixel.Event.aiChatContextualAddressBarMenuShown.name,
+                                      Pixel.Event.aiChatContextualAddressBarMenuNewChatSelected.name,
+                                      Pixel.Event.aiChatContextualAddressBarMenuAskAboutPageSelected.name])
+        #expect(fired.map(\.parameters) == [withPageType,
+                                            withPageType,
+                                            ["source": "address_bar", "address_bar_position": "top"]])
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Menu page type resolves the home tab before the tab type", .timeLimit(.minutes(1)),
+          arguments: [(true, TabType?.some(.serp), DuckAIMenuPageType.ntp),
+                      (true, nil, .ntp),
+                      (false, .serp, .serp),
+                      (false, .web, .website),
+                      (false, .aiChat, .website),
+                      (false, nil, .website)])
+    func menu_page_type_resolution(isHomeTab: Bool, tabType: TabType?, expected: DuckAIMenuPageType) {
+        #expect(DuckAIMenuPageType.resolve(isHomeTab: isHomeTab, tabType: tabType) == expected)
     }
 
     @available(iOS 16, macOS 13, *)

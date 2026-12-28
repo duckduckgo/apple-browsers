@@ -17,6 +17,7 @@
 //  limitations under the License.
 //
 
+import ConcurrencyExtensions
 import Foundation
 import PrivacyConfig
 
@@ -55,6 +56,11 @@ struct WebPageTranslationSettings {
     /// (default 500 ms; 0 shows it at once).
     var bannerDelayMilliseconds: Int {
         int(forKey: Constants.bannerDelayKey, atLeast: 0) ?? Constants.defaultBannerDelay
+    }
+
+    static func waitForBannerDelay(milliseconds: Int) async {
+        guard milliseconds > 0 else { return }
+        try? await Task.sleep(interval: TimeInterval(milliseconds) / 1000)
     }
 
     /// How long the translation offer stays before it closes on its own (default 5000 ms).

@@ -17,8 +17,9 @@
 //  limitations under the License.
 //
 
+import DuckUI
 import UIKit
-import Core
+import BrowserUtilities
 import DesignResourcesKit
 import MetricBuilder
 
@@ -103,6 +104,8 @@ class ActionMessageView: UIView, ActionMessagePresenting {
         labelToLeading.constant = 16
         buttonToTrailing.constant = 16
         applySystemFonts()
+
+        accessibilityIdentifier = "Browser.ActionMessage"
     }
 
     private func applySystemFonts() {

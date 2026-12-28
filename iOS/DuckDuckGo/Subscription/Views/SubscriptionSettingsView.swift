@@ -21,7 +21,7 @@ import Foundation
 import SwiftUI
 import DesignResourcesKit
 import DesignResourcesKitIcons
-import Core
+import AppTelemetry
 import Networking
 import Subscription
 import VPN

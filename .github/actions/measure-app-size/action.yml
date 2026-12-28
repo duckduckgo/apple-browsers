@@ -1,10 +1,10 @@
 name: 'Measure iOS App Size'
-description: 'Extract download and installation sizes from iOS App Thinning Size Report and send pixel metrics'
+description: 'Measure download and installation sizes from a universal IPA or app thinning report and send pixel metrics'
 author: 'DuckDuckGo'
 
 inputs:
   report-file:
-    description: 'Path to the App Thinning Size Report.txt file'
+    description: 'Path to the universal IPA or App Thinning Size Report.txt'
     required: true
   download-size-pixel-name:
     description: 'Pixel name for download size metric'
@@ -25,12 +25,12 @@ inputs:
 runs:
   using: 'composite'
   steps:
-    - name: Parse App Thinning Size Report
+    - name: Measure universal app size
       id: parse
       shell: bash
-      run: |
-        echo "Parsing App Thinning Size Report..."
-        ${{ github.action_path }}/parse_app_size.sh "${{ inputs.report-file }}"
+      env:
+        SIZE_FILE: ${{ inputs.report-file }}
+      run: '"${{ github.action_path }}/parse_app_size.sh" "$SIZE_FILE"'
 
     - name: Build app version string
       id: app-version

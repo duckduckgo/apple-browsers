@@ -53,6 +53,7 @@ class CapturingOnboardingActionsManager: OnboardingActionsManaging {
     var homeButtonVisible: Bool?
     var sessionRestoreEnabled: Bool?
     var duckAiInAddressBarEnabled: Bool?
+    var themeVariants: [ThemeName] = []
     var reportedTelemetryEvent: OnboardingUserScript.TelemetryEvent?
     var submittedQuery: OnboardingUserScript.SubmitQuery?
     var addedFavorites: [OnboardingUserScript.FavoriteSite]?
@@ -96,6 +97,10 @@ class CapturingOnboardingActionsManager: OnboardingActionsManaging {
     func setHomeButtonPosition(enabled: Bool) {
         setHomeButtonPositionCalled = true
         homeButtonVisible = enabled
+    }
+
+    func setThemeVariant(_ themeVariant: ThemeName) {
+        themeVariants.append(themeVariant)
     }
 
     private(set) var personalizationChanges: [(setting: OnboardingPersonalizationSetting, enabled: Bool)] = []

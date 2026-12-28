@@ -31,6 +31,99 @@
         "suffixes": [],
         "parameters": ["appVersion", "pixelSource", "web_extension", "web_extension_version", "channel"]
     },
+    "web_extension_promo_shown_macos": {
+        "description": "Fires each time a password manager extensions promo is put on screen. The address bar suggestions row counts once per appearance, not per keystroke. The autofill dropdown fires it each time it opens on a login form with the promo row.",
+        "owners": ["jleandroperez"],
+        "triggers": ["impression"],
+        "suffixes": ["daily_count"],
+        "parameters": [
+            "appVersion",
+            "pixelSource",
+            "channel",
+            "web_extension",
+            {
+                "key": "source",
+                "type": "string",
+                "enum": [
+                    "settings",
+                    "import_summary",
+                    "passwords_empty_state",
+                    "address_bar_suggestions",
+                    "autofill_dropdown",
+                    "new_tab_page"
+                ],
+                "description": "The surface showing the promo: Passwords & Autofill settings (settings), the import summary (import_summary), the Passwords panel empty state (passwords_empty_state), the address bar suggestions (address_bar_suggestions), the autofill dropdown (autofill_dropdown), or the New Tab Page Next Steps card (new_tab_page)."
+            },
+            {
+                "key": "offer",
+                "type": "string",
+                "enum": ["install", "discover"],
+                "description": "What the promo offers: a password manager detected in another browser (install), or the password manager extensions in the catalog (discover). The extension parameter is sent only with install."
+            }
+        ]
+    },
+    "web_extension_promo_clicked_macos": {
+        "description": "Fires when the user follows a password manager extensions promo, opening the Extensions settings or the extension's store page.",
+        "owners": ["jleandroperez"],
+        "triggers": ["user_interaction"],
+        "suffixes": ["daily_count"],
+        "parameters": [
+            "appVersion",
+            "pixelSource",
+            "channel",
+            "web_extension",
+            {
+                "key": "source",
+                "type": "string",
+                "enum": [
+                    "settings",
+                    "import_summary",
+                    "passwords_empty_state",
+                    "address_bar_suggestions",
+                    "autofill_dropdown",
+                    "new_tab_page"
+                ],
+                "description": "The surface showing the promo: Passwords & Autofill settings (settings), the import summary (import_summary), the Passwords panel empty state (passwords_empty_state), the address bar suggestions (address_bar_suggestions), the autofill dropdown (autofill_dropdown), or the New Tab Page Next Steps card (new_tab_page)."
+            },
+            {
+                "key": "offer",
+                "type": "string",
+                "enum": ["install", "discover"],
+                "description": "What the promo offers: a password manager detected in another browser (install), or the password manager extensions in the catalog (discover). The extension parameter is sent only with install."
+            }
+        ]
+    },
+    "web_extension_promo_dismissed_macos": {
+        "description": "Fires when the user dismisses a password manager extensions promo.",
+        "owners": ["jleandroperez"],
+        "triggers": ["user_interaction"],
+        "suffixes": ["daily_count"],
+        "parameters": [
+            "appVersion",
+            "pixelSource",
+            "channel",
+            "web_extension",
+            {
+                "key": "source",
+                "type": "string",
+                "enum": [
+                    "settings",
+                    "import_summary",
+                    "passwords_empty_state",
+                    "address_bar_suggestions",
+                    "autofill_dropdown",
+                    "new_tab_page"
+                ],
+                "description": "The surface showing the promo: Passwords & Autofill settings (settings), the import summary (import_summary), the Passwords panel empty state (passwords_empty_state), the address bar suggestions (address_bar_suggestions), the autofill dropdown (autofill_dropdown), or the New Tab Page Next Steps card (new_tab_page)."
+            },
+            {
+                "key": "offer",
+                "type": "string",
+                "enum": ["install", "discover"],
+                "description": "What the promo offers: a password manager detected in another browser (install), or the password manager extensions in the catalog (discover). The extension parameter is sent only with install."
+            }
+        ]
+    },
     "web_extension_update_permissions_prompt_shown_macos": {
         "description": "Fires when the prompt asking to accept the permissions an update added, or to remove the extension the update turned off, is shown: unasked, once, after an update turned the extension off during launch; when the user clicks the extension's toolbar button; or again after Accept, because the access the extension needs changed since the prompt was shown.",
         "owners": ["jleandroperez"],

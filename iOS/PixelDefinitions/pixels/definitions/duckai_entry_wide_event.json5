@@ -2,7 +2,7 @@
     "m_ios_wide_duckai_entry": {
         "description": "Wide pixel sent at the end of one entry into Duck.ai on iOS: from the entry point until the user leaves Duck.ai, enters it again, backgrounds the app, or the process ends. Triggers are other because the event completes on several kinds of events: user actions, backgrounding, and recovery at the next launch.",
         "owners": ["SabrinaTardio"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction", "startup"],
         "suffixes": ["daily"],
         "parameters": [
             // Standard wide event parameters
@@ -75,6 +75,10 @@
                     "tabs_bar_existing_chat",
                     "tabs_bar_button",
                     "new_tab_long_press_menu",
+                    "image_long_press",
+                    "link_long_press",
+                    "tab_switcher_long_press",
+                    "tab_switcher_select_mode",
                     "chat_history_new_chat",
                     "chat_history_open_chat",
                     "chat_history_view_all",

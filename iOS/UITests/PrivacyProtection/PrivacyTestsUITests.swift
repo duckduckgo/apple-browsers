@@ -55,7 +55,7 @@ final class PrivacyTestsUITests: UITestCase {
         app.navigationBars.buttons["Debug"].tapWhenHittable(in: app)
         app.navigationBars["Debug"].buttons["Settings"].tapWhenHittable(in: app)
         XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: timeout))
-        app.navigationBars["Settings"].buttons["Done"].tapWhenHittable(in: app)
+        app.navigationBars["Settings"].buttons["Settings.Button.Done"].tapWhenHittable(in: app)
         XCTAssertTrue(app.searchEntry.waitForExistence(timeout: timeout))
         let bookmarkTitle = "DuckDuckGo - Protection. Privacy. Peace of mind."
         let bookmarklet = "javascript:(function(){const values = {'screen.availTop': 0,'screen.availLeft': 0,'screen.availWidth': screen.width,'screen.availHeight': screen.height,'screen.colorDepth': 24,'screen.pixelDepth': 24,'window.screenY': 0,'window.screenLeft': 0,'navigator.doNotTrack': undefined};var passed = true;var reason = null;for (const test of results.results) {if (values[test.id] !== undefined) {if (values[test.id] !== test.value) {console.log(test.id, values[test.id]);reason = test.id;passed = false;break;}}}var elem = document.createElement('p');elem.innerHTML = (passed) ? 'TEST PASSED' : 'TEST FAILED: ' + reason;document.body.insertBefore(elem, document.body.childNodes[0]);}());"
@@ -177,7 +177,7 @@ final class PrivacyTestsUITests: UITestCase {
 
         app.navigationBars.buttons["Debug"].tapWhenHittable(in: app)
         app.navigationBars.buttons["Settings"].tapWhenHittable(in: app)
-        app.navigationBars["Settings"].buttons["Done"].tapWhenHittable(in: app)
+        app.navigationBars["Settings"].buttons["Settings.Button.Done"].tapWhenHittable(in: app)
         XCTAssertTrue(app.searchEntry.waitForExistence(timeout: timeout))
     }
 

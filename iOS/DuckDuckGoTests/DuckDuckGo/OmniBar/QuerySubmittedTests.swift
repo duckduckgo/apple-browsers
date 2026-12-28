@@ -53,9 +53,10 @@ class QuerySubmittedTests: XCTestCase {
 
     func testValidAddressSubmissions() {
         let validQueries = [
-            ("www.test.com", "http://www.test.com"),
+            ("www.test.com", "http://www.test.com/"),
+            ("http://[::1]:80", "http://[::1]/"),
             ("http://example.com/path?query=123", "http://example.com/path?query=123"),
-            (" www.test.com ", "http://www.test.com")
+            (" www.test.com ", "http://www.test.com/")
         ]
 
         for (query, expected) in validQueries {
@@ -67,7 +68,6 @@ class QuerySubmittedTests: XCTestCase {
         let invalidQueries = [
             "16385-12228.75",
             "invalid-url",
-            "http://[::1]:80",
             "12345"
         ]
 
@@ -609,7 +609,10 @@ final class MockOmniBarDelegate: OmniBarDelegate {
         return nil
     }
 
-    func onPromptSubmitted(_ query: String, tools: [AIChatRAGTool]?, controlValues: IPadDuckAIControlValues, termsAccepted: Bool) {
+    @MainActor
+    func onPromptSubmitted(_ query: String, tools: [AIChatRAGTool]?, controlValues: IPadDuckAIControlValues, termsAccepted: Bool,
+                           tabAttachmentRequest: MultiTabAttachmentRequest?) {
+        tabAttachmentRequest?.cancel()
         wasOnPromptSubmittedCalled = true
         promptQuery = query
         promptControlValues = controlValues

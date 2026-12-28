@@ -28,7 +28,7 @@
     "m_ios_dbp_secure-vault_deferred-init-succeeded": {
         "description": "Fired daily and count when deferred secure vault initialization completes successfully.",
         "owners": ["quanganhdo"],
-        "triggers": ["other"],
+        "triggers": ["feature_lifecycle"],
         "suffixes": ["daily_count"],
         "parameters": [
             "appVersion",
@@ -44,14 +44,14 @@
     "m_ios_dbp_optout_stage_start": {
         "description": "Fired at the start stage of an opt-out attempt.",
         "owners": ["quanganhdo", "THISISDINOSAUR"],
-        "triggers": ["other"],
+        "triggers": ["feature_lifecycle"],
         "suffixes": [],
         "parameters": ["appVersion", "pixelSource", "dbpDataBroker", "dbpParentBroker", "dbpAttemptId"]
     },
     "m_ios_dbp_optout_stage_email-generate": {
         "description": "Fired at the email generation stage of an opt-out attempt.",
         "owners": ["quanganhdo", "THISISDINOSAUR"],
-        "triggers": ["other"],
+        "triggers": ["feature_lifecycle"],
         "suffixes": [],
         "parameters": [
             "appVersion",
@@ -68,7 +68,7 @@
     "m_ios_dbp_optout_stage_captcha-parse": {
         "description": "Fired at the captcha parse stage of an opt-out attempt.",
         "owners": ["quanganhdo", "THISISDINOSAUR"],
-        "triggers": ["other"],
+        "triggers": ["feature_lifecycle"],
         "suffixes": [],
         "parameters": [
             "appVersion",
@@ -85,7 +85,7 @@
     "m_ios_dbp_optout_stage_captcha-send": {
         "description": "Fired at the captcha send stage of an opt-out attempt.",
         "owners": ["quanganhdo", "THISISDINOSAUR"],
-        "triggers": ["other"],
+        "triggers": ["feature_lifecycle"],
         "suffixes": [],
         "parameters": [
             "appVersion",
@@ -102,7 +102,7 @@
     "m_ios_dbp_optout_stage_captcha-solve": {
         "description": "Fired at the captcha solve stage of an opt-out attempt.",
         "owners": ["quanganhdo", "THISISDINOSAUR"],
-        "triggers": ["other"],
+        "triggers": ["feature_lifecycle"],
         "suffixes": [],
         "parameters": [
             "appVersion",
@@ -119,7 +119,7 @@
     "m_ios_dbp_optout_stage_submit": {
         "description": "Fired at the submit stage of an opt-out attempt.",
         "owners": ["quanganhdo", "THISISDINOSAUR"],
-        "triggers": ["other"],
+        "triggers": ["feature_lifecycle"],
         "suffixes": [],
         "parameters": [
             "appVersion",
@@ -136,7 +136,7 @@
     "m_ios_dbp_optout_stage_condition-found": {
         "description": "Fired when DBP runs a condition action and its expectation is met",
         "owners": ["samsymons", "quanganhdo"],
-        "triggers": ["other"],
+        "triggers": ["feature_lifecycle"],
         "suffixes": [],
         "parameters": [
             "appVersion",
@@ -153,7 +153,7 @@
     "m_ios_dbp_optout_stage_email-receive": {
         "description": "Fired at the email receive stage of an opt-out attempt.",
         "owners": ["quanganhdo", "THISISDINOSAUR"],
-        "triggers": ["other"],
+        "triggers": ["feature_lifecycle"],
         "suffixes": [],
         "parameters": [
             "appVersion",
@@ -170,7 +170,7 @@
     "m_ios_dbp_optout_stage_email-confirm": {
         "description": "Fired at the email confirmation stage of an opt-out attempt.",
         "owners": ["quanganhdo", "THISISDINOSAUR"],
-        "triggers": ["other"],
+        "triggers": ["feature_lifecycle"],
         "suffixes": [],
         "parameters": [
             "appVersion",
@@ -187,7 +187,7 @@
     "m_ios_dbp_optout_stage_email-get-data": {
         "description": "Fired at the email get-data stage of an opt-out attempt.",
         "owners": ["quanganhdo", "THISISDINOSAUR"],
-        "triggers": ["other"],
+        "triggers": ["feature_lifecycle"],
         "suffixes": [],
         "parameters": [
             "appVersion",
@@ -204,7 +204,7 @@
     "m_ios_dbp_optout_stage_validate": {
         "description": "Fired at the validation stage of an opt-out attempt.",
         "owners": ["quanganhdo", "THISISDINOSAUR"],
-        "triggers": ["other"],
+        "triggers": ["feature_lifecycle"],
         "suffixes": [],
         "parameters": [
             "appVersion",
@@ -221,7 +221,7 @@
     "m_ios_dbp_optout_stage_fill-form": {
         "description": "Fired at the fill-form stage of an opt-out attempt.",
         "owners": ["quanganhdo", "THISISDINOSAUR"],
-        "triggers": ["other"],
+        "triggers": ["feature_lifecycle"],
         "suffixes": [],
         "parameters": [
             "appVersion",
@@ -238,7 +238,7 @@
     "m_ios_dbp_optout_stage_finish": {
         "description": "Fired at the finish stage of an opt-out attempt.",
         "owners": ["quanganhdo", "THISISDINOSAUR"],
-        "triggers": ["other"],
+        "triggers": ["feature_lifecycle"],
         "suffixes": [],
         "parameters": [
             "appVersion",
@@ -333,7 +333,7 @@
     "m_ios_dbp_optout_process_failure": {
         "description": "Fired when an opt-out attempt fails.",
         "owners": ["quanganhdo", "THISISDINOSAUR"],
-        "triggers": ["other"],
+        "triggers": ["exception"],
         "suffixes": [],
         "parameters": [
             "appVersion",
@@ -391,21 +391,21 @@
     "m_ios_dbp_optoutjob_at-42-days_confirmed": {
         "description": "Fired when a successfully submitted opt-out reaches 42 days since submission and has been confirmed (record removed).",
         "owners": ["quanganhdo"],
-        "triggers": ["other"],
+        "triggers": ["scheduled"],
         "suffixes": [],
         "parameters": ["appVersion", "pixelSource", "dbpDataBroker"]
     },
     "m_ios_dbp_optoutjob_at-42-days_unconfirmed": {
         "description": "Fired when a successfully submitted opt-out reaches 42 days since submission and remains unconfirmed (record not removed).",
         "owners": ["quanganhdo"],
-        "triggers": ["other"],
+        "triggers": ["scheduled"],
         "suffixes": [],
         "parameters": ["appVersion", "pixelSource", "dbpDataBroker"]
     },
     "m_ios_dbp_optout_stage_condition-not-found": {
         "description": "Fired when DBP runs a condition action and its expectation is not met",
         "owners": ["samsymons", "quanganhdo"],
-        "triggers": ["other"],
+        "triggers": ["feature_lifecycle"],
         "suffixes": [],
         "parameters": [
             "appVersion",
@@ -422,7 +422,7 @@
     "m_ios_dbp_event_weekly-report_stalled-scans": {
         "description": "Fired weekly with metrics about stalled scan operations",
         "owners": ["quanganhdo"],
-        "triggers": ["other"],
+        "triggers": ["scheduled"],
         "parameters": [
             "appVersion",
             "pixelSource",
@@ -462,7 +462,7 @@
     "m_ios_dbp_event_weekly-report_stalled-optouts": {
         "description": "Fired weekly with metrics about stalled opt-out operations",
         "owners": ["quanganhdo"],
-        "triggers": ["other"],
+        "triggers": ["scheduled"],
         "parameters": [
             "appVersion",
             "pixelSource",
@@ -502,7 +502,7 @@
     "m_ios_dbp_event_weekly-report_background-task_session": {
         "description": "Fired weekly with background task session metrics including started, orphaned, completed, terminated counts, and duration statistics",
         "owners": ["quanganhdo"],
-        "triggers": ["other"],
+        "triggers": ["scheduled"],
         "parameters": [
             "appVersion",
             "pixelSource",
@@ -575,37 +575,37 @@
     "m_ios_dbp_interaction_dau": {
         "description": "Fired daily when a user opens the PIR dashboard",
         "owners": ["quanganhdo"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "parameters": ["appVersion", "pixelSource", "dbpIsAuthenticated", "dbpIsFreeScan"]
     },
     "m_ios_dbp_interaction_wau": {
         "description": "Fired weekly when a user opens the PIR dashboard",
         "owners": ["quanganhdo"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "parameters": ["appVersion", "pixelSource", "dbpIsAuthenticated", "dbpIsFreeScan"]
     },
     "m_ios_dbp_interaction_mau": {
         "description": "Fired monthly when a user opens the PIR dashboard",
         "owners": ["quanganhdo"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "parameters": ["appVersion", "pixelSource", "dbpIsAuthenticated", "dbpIsFreeScan"]
     },
     "m_ios_dbp_dashboard_open": {
         "description": "Fired every time a user opens the PIR dashboard",
         "owners": ["quanganhdo"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "parameters": ["appVersion", "pixelSource", "dbpIsAuthenticated", "dbpIsFreeScan"]
     },
     "m_ios_dbp_first_scan_u": {
         "description": "Fired once when a user starts their first scan",
         "owners": ["quanganhdo"],
-        "triggers": ["other"],
+        "triggers": ["feature_lifecycle"],
         "parameters": ["appVersion", "pixelSource", "dbpIsAuthenticated", "dbpIsFreeScan"]
     },
     "m_ios_dbp_freemium_upsell_u": {
         "description": "Fired once when a freemium PIR user activates a paid subscription",
         "owners": ["quanganhdo", "jozsef-vesza"],
-        "triggers": ["other"],
+        "triggers": ["feature_lifecycle"],
         "parameters": ["appVersion", "pixelSource"]
     },
     "m_ios_dbp_weekly_child-broker_orphaned-optouts": {
@@ -632,7 +632,7 @@
     "m_ios_dbp_service_generate-email_http-error": {
         "description": "Fired when the backend email generation request returns a non-2xx status code",
         "owners": ["quanganhdo"],
-        "triggers": ["other"],
+        "triggers": ["exception"],
         "suffixes": [],
         "parameters": [
             "appVersion",
@@ -653,7 +653,7 @@
     "m_ios_dbp_service_empty-auth-token": {
         "description": "Fired when a backend DBP service call is attempted without an auth token",
         "owners": ["quanganhdo"],
-        "triggers": ["other"],
+        "triggers": ["exception"],
         "suffixes": ["legacy_daily_count"],
         "parameters": [
             "appVersion",
@@ -692,7 +692,7 @@
     "m_ios_dbp_service_email-confirmation-link_client-received": {
         "description": "Fired when the client persists a confirmation link provided by the backend",
         "owners": ["quanganhdo"],
-        "triggers": ["other"],
+        "triggers": ["feature_lifecycle"],
         "suffixes": [],
         "parameters": [
             "appVersion",
@@ -709,7 +709,7 @@
     "m_ios_dbp_service_email-confirmation-link_backend-status_error": {
         "description": "Fired when the backend returns an unknown/error status while polling email data",
         "owners": ["quanganhdo"],
-        "triggers": ["other"],
+        "triggers": ["exception"],
         "suffixes": [],
         "parameters": [
             "appVersion",
@@ -733,7 +733,7 @@
     "m_ios_dbp_optout_stage_submit-awaiting-email-confirmation": {
         "description": "Fired when the opt-out form is submitted and the operation is awaiting email confirmation",
         "owners": ["quanganhdo"],
-        "triggers": ["other"],
+        "triggers": ["feature_lifecycle"],
         "suffixes": [],
         "parameters": [
             "appVersion",
@@ -749,7 +749,7 @@
     "m_ios_dbp_service_email-confirmation_attempt-start": {
         "description": "Fired when an email confirmation attempt is starting",
         "owners": ["quanganhdo"],
-        "triggers": ["other"],
+        "triggers": ["feature_lifecycle"],
         "suffixes": [],
         "parameters": [
             "appVersion",
@@ -764,7 +764,7 @@
     "m_ios_dbp_service_email-confirmation_attempt-success": {
         "description": "Fired when an email confirmation attempt succeeds",
         "owners": ["quanganhdo"],
-        "triggers": ["other"],
+        "triggers": ["feature_lifecycle"],
         "suffixes": [],
         "parameters": [
             "appVersion",
@@ -780,7 +780,7 @@
     "m_ios_dbp_service_email-confirmation_attempt-failure": {
         "description": "Fired when an email confirmation attempt fails (non-final).",
         "owners": ["quanganhdo"],
-        "triggers": ["other"],
+        "triggers": ["exception"],
         "suffixes": [],
         "parameters": [
             "appVersion",
@@ -796,21 +796,21 @@
     "m_ios_dbp_service_email-confirmation_max-retries-exceeded": {
         "description": "Fired when the email confirmation job hits the maximum number of retries (final failure).",
         "owners": ["quanganhdo"],
-        "triggers": ["other"],
+        "triggers": ["exception"],
         "suffixes": [],
         "parameters": ["appVersion", "pixelSource", "dbpDataBroker", "dbpBrokerVersion", "dbpAttemptId", "dbpActionId"]
     },
     "m_ios_dbp_service_email-confirmation_job-success": {
         "description": "Fired when the email confirmation job finishes successfully (after any number of attempts).",
         "owners": ["quanganhdo"],
-        "triggers": ["other"],
+        "triggers": ["feature_lifecycle"],
         "suffixes": [],
         "parameters": ["appVersion", "pixelSource", "dbpDataBroker", "dbpBrokerVersion"]
     },
     "m_ios_wide_pir_opt_out_submission": {
         "description": "Wide pixel sent at the end of a Data Broker Protection opt-out submission flow",
         "owners": ["quanganhdo"],
-        "triggers": ["other"],
+        "triggers": ["feature_lifecycle"],
         "suffixes": ["daily"],
         "parameters": [
             "appVersion",
@@ -856,7 +856,7 @@
     "m_ios_wide_pir_scan_attempt": {
         "description": "Wide pixel representing a broker scan attempt",
         "owners": ["quanganhdo"],
-        "triggers": ["other"],
+        "triggers": ["feature_lifecycle"],
         "suffixes": ["daily_standard"],
         "parameters": [
             "appVersion",
@@ -918,7 +918,7 @@
     "m_ios_wide_pir_opt_out_confirmation": {
         "description": "Wide pixel sent when an opt-out confirmation flow completes",
         "owners": ["quanganhdo"],
-        "triggers": ["other"],
+        "triggers": ["feature_lifecycle"],
         "suffixes": ["daily"],
         "parameters": [
             "appVersion",
@@ -964,7 +964,7 @@
     "m_ios_dbp_search_stage_main_status_success": {
         "description": "Fired when a PIR scan completes successfully with matches.",
         "owners": ["quanganhdo"],
-        "triggers": ["other"],
+        "triggers": ["feature_lifecycle"],
         "suffixes": [],
         "parameters": [
             "appVersion",
@@ -1006,7 +1006,7 @@
     "m_ios_dbp_search_stage_main_status_no_results": {
         "description": "Fired when a PIR scan completes with no matches.",
         "owners": ["quanganhdo"],
-        "triggers": ["other"],
+        "triggers": ["feature_lifecycle"],
         "suffixes": [],
         "parameters": [
             "appVersion",
@@ -1046,7 +1046,7 @@
     "m_ios_dbp_search_stage_main_status_error": {
         "description": "Fired when a PIR scan encounters an error.",
         "owners": ["quanganhdo"],
-        "triggers": ["other"],
+        "triggers": ["exception"],
         "suffixes": [],
         "parameters": [
             "appVersion",
@@ -1100,7 +1100,7 @@
     "m_ios_dbp_data_broker_action-failed_error": {
         "description": "Fired when a scan or opt-out action fails while processing a data broker, including executeScript failures silenced by failSilently. A silenced failure does not stop the job, so this pixel does not necessarily indicate a failed scan or opt-out; filter on the isSilentFailure parameter to separate the two.",
         "owners": ["quanganhdo"],
-        "triggers": ["other"],
+        "triggers": ["exception"],
         "suffixes": ["daily_count"],
         "parameters": [
             "appVersion",
@@ -1177,42 +1177,42 @@
     "m_ios_dbp_notification_sent_first_scan_complete": {
         "description": "Fires when the initial scan completion notification is sent.",
         "owners": ["quanganhdo"],
-        "triggers": ["other"],
+        "triggers": ["feature_lifecycle"],
         "suffixes": [],
         "parameters": ["appVersion", "pixelSource"]
     },
     "m_ios_dbp_freemium_notification_sent_first_scan_complete": {
         "description": "Fires when the initial freemium scan completion notification is sent.",
         "owners": ["quanganhdo"],
-        "triggers": ["other"],
+        "triggers": ["feature_lifecycle"],
         "suffixes": [],
         "parameters": ["appVersion", "pixelSource"]
     },
     "m_ios_dbp_notification_sent_first_removal": {
         "description": "Fires when the first profile removal notification is sent.",
         "owners": ["quanganhdo"],
-        "triggers": ["other"],
+        "triggers": ["feature_lifecycle"],
         "suffixes": [],
         "parameters": ["appVersion", "pixelSource"]
     },
     "m_ios_dbp_notification_sent_all_records_removed": {
         "description": "Fires when the all record removal notification is sent.",
         "owners": ["quanganhdo"],
-        "triggers": ["other"],
+        "triggers": ["feature_lifecycle"],
         "suffixes": [],
         "parameters": ["appVersion", "pixelSource"]
     },
     "m_ios_dbp_notification_sent_go_to_market_first_scan": {
         "description": "Fires when the go-to-market first scan notification is sent.",
         "owners": ["quanganhdo"],
-        "triggers": ["other"],
+        "triggers": ["feature_lifecycle"],
         "suffixes": [],
         "parameters": ["appVersion", "pixelSource"]
     },
     "m_ios_dbp_notification_scheduled_1_week_check_in": {
         "description": "Fires when the one-week check-in notification is scheduled.",
         "owners": ["quanganhdo"],
-        "triggers": ["other"],
+        "triggers": ["feature_lifecycle"],
         "suffixes": [],
         "parameters": ["appVersion", "pixelSource"]
     },
@@ -1233,56 +1233,56 @@
     "m_dbp_notification_opened_first_scan_complete": {
         "description": "Fires when the user opens the initial scan completion notification.",
         "owners": ["quanganhdo"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["platform", "form_factor"],
         "parameters": ["appVersion", "pixelSource"]
     },
     "m_dbp_freemium_notification_opened_first_scan_complete": {
         "description": "Fires when the user opens the initial freemium scan completion notification.",
         "owners": ["quanganhdo"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["platform", "form_factor"],
         "parameters": ["appVersion", "pixelSource"]
     },
     "m_dbp_notification_opened_first_removal": {
         "description": "Fires when the user opens the first profile removal notification.",
         "owners": ["quanganhdo"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["platform", "form_factor"],
         "parameters": ["appVersion", "pixelSource"]
     },
     "m_dbp_notification_opened_all_records_removed": {
         "description": "Fires when the user opens the all record removal notification.",
         "owners": ["quanganhdo"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["platform", "form_factor"],
         "parameters": ["appVersion", "pixelSource"]
     },
     "m_dbp_notification_opened_1_week_check_in": {
         "description": "Fires when the user opens the one-week check-in notification.",
         "owners": ["quanganhdo"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["platform", "form_factor"],
         "parameters": ["appVersion", "pixelSource"]
     },
     "m_dbp_notification_opened_go_to_market_first_scan": {
         "description": "Fires when the user opens the go-to-market first scan notification.",
         "owners": ["quanganhdo"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["platform", "form_factor"],
         "parameters": ["appVersion", "pixelSource"]
     },
     "m_ios_dbp_event_scanning-events_new-match": {
         "description": "Fired when a new matching profile is found during a scan",
         "owners": ["quanganhdo"],
-        "triggers": ["other"],
+        "triggers": ["feature_lifecycle"],
         "suffixes": [],
         "parameters": ["appVersion", "pixelSource", "dbpDataBroker"]
     },
     "m_ios_dbp_event_scanning-events_re-appearance": {
         "description": "Fired when a previously removed profile re-appears on a data broker during a scan",
         "owners": ["quanganhdo"],
-        "triggers": ["other"],
+        "triggers": ["feature_lifecycle"],
         "suffixes": [],
         "parameters": ["appVersion", "pixelSource", "dbpDataBroker"]
     },
@@ -1413,7 +1413,7 @@
     "m_ios_dbp_bundle_verification_success": {
         "description": "Fired when a PIR broker update check passes bundle verification, including when the main config hasn't changed. Compare with m_ios_dbp_bundle_verification_failure to see whether verification is working.",
         "owners": ["noisysocks", "quanganhdo"],
-        "triggers": ["other"],
+        "triggers": ["feature_lifecycle"],
         "suffixes": ["daily"],
         "parameters": ["appVersion", "pixelSource"]
     }

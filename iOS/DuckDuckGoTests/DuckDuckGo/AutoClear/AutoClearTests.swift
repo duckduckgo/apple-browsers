@@ -20,6 +20,7 @@
 import XCTest
 @testable import DuckDuckGo
 import BrowserServicesKit
+import Persistence
 
 @MainActor
 class AutoClearTests: XCTestCase {
@@ -106,6 +107,27 @@ class AutoClearTests: XCTestCase {
             logic.startClearingTimer(Date().timeIntervalSince1970 - delay - 1)
             XCTAssertTrue(logic.isClearingDue)
         }
+    }
+
+    func testWhenDelayIsOverriddenThenInactivityTimingsClearAfterThoseSecondsAndAppExitOnlyIgnoresIt() {
+        let suiteName = "AutoClearTests-\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        let overrides: some KeyedStoring<AutoClearDebugOverridesKeys> = defaults.keyedStoring()
+        overrides.delaySecondsOverride = 10
+        let logic = AutoClear(worker: mockFireExecutor, appSettings: appSettings, debugOverrides: overrides)
+        appSettings.autoClearAction = .data
+
+        for timing in [AutoClearSettingsModel.Timing.delay5min, .delay15min, .delay30min, .delay60min] {
+            appSettings.autoClearTiming = timing
+            logic.startClearingTimer(Date().timeIntervalSince1970 - 9)
+            XCTAssertFalse(logic.isClearingDue)
+            logic.startClearingTimer(Date().timeIntervalSince1970 - 11)
+            XCTAssertTrue(logic.isClearingDue)
+        }
+
+        appSettings.autoClearTiming = .termination
+        XCTAssertFalse(logic.isClearingDue)
     }
 
     // MARK: - clearDataIfEnabled Tests

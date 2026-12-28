@@ -49,6 +49,7 @@ extension IOSLaunchSettings {
          onboardingForceRestorePromptEligible(appSettings),
          duckAICustomURL(aiChatDebugSettings),
          idleReturnThreshold(appDefaults.keyedStoring()),
+         autoClearDelay(appDefaults.keyedStoring()),
          syncEnvironment(appDefaults),
          daysSinceInstall(statistics),
          resetToolbarRevealTip(appDefaults),
@@ -135,6 +136,14 @@ extension IOSLaunchSettings {
                       validate: { (seconds: Int) in
             guard seconds > 0 else { throw LaunchSettingInvalidValue("use a number of seconds above 0.") }
         }, write: { storage.thresholdSecondsOverride = $0 })
+    }
+
+    static func autoClearDelay(_ storage: any KeyedStoring<AutoClearDebugOverridesKeys>) -> LaunchSetting {
+        LaunchSetting("debug.autoClearDelaySeconds",
+                      summary: "Seconds in the background after which Automatically Delete Data's inactivity timings clear, in place of their minutes.",
+                      validate: { (seconds: Int) in
+            guard seconds > 0 else { throw LaunchSettingInvalidValue("use a number of seconds above 0.") }
+        }, write: { storage.delaySecondsOverride = $0 })
     }
 
     static func daysSinceInstall(_ statistics: StatisticsUserDefaults) -> LaunchSetting {

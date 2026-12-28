@@ -199,12 +199,16 @@ final class DuckPlayerNativeUITests: UITestCase {
         try tapControl(watchOnYouTubeIdentifier)
         try assertNavigatedToYouTube()
         // The pinned flow forbids both entry pill identifiers but doesn't mention the welcome pill, so record that one.
-        // Waiting only for the forbidden pills means a visible welcome pill can't end the wait early.
-        let forbiddenPills = app.descendants(matching: .any).matching(NSPredicate(
-            format: "identifier IN %@", [entryPillIdentifier, legacyEntryPillIdentifier, resumePillIdentifier] as NSArray))
-        assertNoPillAppears(in: forbiddenPills, "A Duck Player pill appeared after choosing to watch on YouTube.")
-        if welcomePill.exists {
+        // It must not end the check early, so keep waiting for the forbidden pills until the same deadline.
+        let message = "A Duck Player pill appeared after choosing to watch on YouTube."
+        let deadline = ProcessInfo.processInfo.systemUptime + UITestTimeouts.elementExistence
+        if allPills.firstMatch.waitForExistence(timeout: UITestTimeouts.elementExistence) {
+            let visiblePills = try allPills.allElementsBoundByAccessibilityElement.map { try $0.snapshot().identifier }
+            XCTAssertEqual(Set(visiblePills), [welcomePillIdentifier], "\(message) Identifier: \(visiblePills.joined(separator: ", "))")
             recordObservation("OBSERVED: Duck Player welcome pill after Watch on YouTube")
+            let forbiddenPills = app.descendants(matching: .any).matching(NSPredicate(
+                format: "identifier IN %@", [entryPillIdentifier, legacyEntryPillIdentifier, resumePillIdentifier] as NSArray))
+            assertNoPillAppears(in: forbiddenPills, timeout: max(0, deadline - ProcessInfo.processInfo.systemUptime), message)
         }
         try assertAddressBarShowsVideoURL()
     }
@@ -395,7 +399,9 @@ final class DuckPlayerNativeUITests: UITestCase {
     private func openSerpWatchResult() {
         let deadline = ProcessInfo.processInfo.systemUptime + timeout
         var remainingTime: TimeInterval { max(0, deadline - ProcessInfo.processInfo.systemUptime) }
-        let isResultURL = NSPredicate(format: "label CONTAINS %@", "watch?v=\(videoID)")
+        // Like the pinned pattern, the label must end with the video ID. Other page text can mention the same URL.
+        let isResultURL = NSPredicate(
+            format: "elementType == %d AND label ENDSWITH %@", XCUIElement.ElementType.link.rawValue, "watch?v=\(videoID)")
         let isNoResultsMessage = NSPredicate(format: "label == %@", "No results found for \"\(videoTitle)\" site:youtube.com")
         let webContent = app.webViews.descendants(matching: .any)
         let resultURL = webContent.matching(isResultURL).firstMatch
@@ -444,13 +450,14 @@ final class DuckPlayerNativeUITests: UITestCase {
     }
 
     private func assertNoPillAppears(in pills: XCUIElementQuery,
+                                     timeout: TimeInterval = UITestTimeouts.elementExistence,
                                      _ message: String,
                                      file: StaticString = #filePath,
                                      line: UInt = #line) {
         let pill = pills.firstMatch
         // The app waits a second before it shows a pill, so give an unwanted one time to appear.
         XCTAssertFalse(
-            pill.waitForExistence(timeout: UITestTimeouts.elementExistence),
+            pill.waitForExistence(timeout: timeout),
             "\(message) Identifier: \((try? pill.snapshot().identifier) ?? "unreadable")",
             file: file, line: line)
     }

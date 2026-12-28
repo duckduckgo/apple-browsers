@@ -753,6 +753,27 @@ final class IPadOmnibarAttachmentButtonPresentationTests: XCTestCase {
         XCTAssertNil(footer.layer.animation(forKey: "opacity"))
     }
 
+    func testAttachMenuFadesOnlyWhenThePickMovesTheButtonRow() {
+        let sut = DefaultOmniBarView.create(isFloatingUIEnabled: false)
+        let first = makeFile()
+        let second = makeFile()
+        func fades(after pick: () -> Void) -> Bool {
+            sut.attachButton.menuWillOpen()
+            pick()
+            return sut.attachButton.fadesMenuOnDismissal()
+        }
+
+        XCTAssertFalse(fades {}, "No pick, or a pick that opens a picker")
+        XCTAssertTrue(fades { sut.attachmentsStripView.addAttachment(first) }, "The first chip adds the strip")
+        XCTAssertFalse(fades { sut.attachmentsStripView.addAttachment(second) }, "The strip is already there")
+        XCTAssertFalse(fades { sut.attachmentsStripView.removeAttachment(id: second.id) }, "One chip is left")
+        XCTAssertTrue(fades { sut.attachmentsStripView.removeAttachment(id: first.id) }, "The strip goes away")
+    }
+
+    private func makeFile() -> UnifiedToggleInputAttachment {
+        .file(AIChatFileAttachment(data: Data([1]), fileName: "file.pdf", mimeType: "application/pdf"))
+    }
+
     func testAttachmentLandingDuringExpansionAnimationStaysVisibleWhenItFinishes() throws {
         let (sut, window) = makeCollapsedOmnibarInWindow()
         defer { window.isHidden = true }

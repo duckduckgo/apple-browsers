@@ -636,10 +636,8 @@ final class DefaultOmniBarView: UIView, OmniBarView, ExpandableOmniBarView {
         onSelectedToolClearTapped?()
     }
 
-    let attachButton: UIButton = {
+    let attachButton: FadingMenuButton = {
         let button = FadingMenuButton(type: .system)
-        // Attaching a tab from the menu moves this row. A morph would hold the button at its old position.
-        button.fadesMenuOnDismissal = { true }
         button.translatesAutoresizingMaskIntoConstraints = false
         button.accessibilityIdentifier = "AIChat.Omnibar.iPad.Attach"
         button.accessibilityLabel = UserText.aiChatToolbarAttachButtonAccessibilityLabel
@@ -1406,6 +1404,7 @@ final class DefaultOmniBarView: UIView, OmniBarView, ExpandableOmniBarView {
     }
 
     private func setUpCallbacks() {
+        setUpAttachMenuDismissal()
         searchAreaView.dismissButtonView.addTarget(self, action: #selector(dismissButtonTap), for: .touchUpInside)
         searchAreaView.voiceSearchButton.addTarget(self, action: #selector(voiceSearchButtonTap), for: .touchUpInside)
         searchAreaView.reloadButton.addTarget(self, action: #selector(reloadButtonTap), for: .touchUpInside)
@@ -1505,6 +1504,20 @@ final class DefaultOmniBarView: UIView, OmniBarView, ExpandableOmniBarView {
             searchAreaShadowView.applyActiveShadow()
         } else {
             searchAreaShadowView.applyDefaultShadow()
+        }
+    }
+
+    /// Attaching the first tab from the menu, or removing the last one, moves the button's row while the menu closes.
+    /// A morph would hold the button at its old position, so the menu fades then. Otherwise it morphs back as usual,
+    /// because a fade keeps the button hidden until it ends.
+    private func setUpAttachMenuDismissal() {
+        var hadAttachments = false
+        attachButton.menuWillOpen = { [weak self] in
+            hadAttachments = self?.attachmentsStripView.attachments.isEmpty == false
+        }
+        attachButton.fadesMenuOnDismissal = { [weak self] in
+            guard let self else { return false }
+            return attachmentsStripView.attachments.isEmpty == hadAttachments
         }
     }
 

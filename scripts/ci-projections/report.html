@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{title}}</title>
+<style>
+  body { max-width: 1160px; margin: 32px auto; padding: 0 20px; font: 15px/1.5 system-ui, sans-serif; color: #1f2328; background: #fff; overflow-wrap: anywhere }
+  h1, h2, h3 { margin: 0; line-height: 1.25; letter-spacing: -.025em }
+  h2 { margin-top: 32px; font-size: 23px }
+  h3 { font-size: 19px }
+  code, label, p { color: #59636e; font-size: 14px }
+  code { font: 13px ui-monospace, monospace }
+  section { border: 1px solid #d1d9e0; border-radius: 10px; margin-top: 20px; padding: 20px }
+  header { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; justify-content: space-between }
+  b, li { border-radius: 6px; background: #f1f5f9; padding: 3px 9px; font-size: 13px }
+  div { margin-top: 15px }
+  ul { display: flex; flex-wrap: wrap; gap: 6px; padding: 0; list-style: none }
+  .added { color: #116329; background: #dafbe1 }
+  .removed { color: #82071e; background: #ffebe9 }
+  .modified { color: #7d4e00; background: #fff1c2 }
+  div p { color: inherit; margin: 6px 0 }
+  label, img { cursor: zoom-in }
+  span { display: block; overflow: auto; max-height: 80vh; margin-top: 8px }
+  img { display: block; max-width: 100% }
+  input:checked + span img { max-width: none; cursor: zoom-out }
+  @media (prefers-color-scheme: dark) {
+    body { background: #0d1117; color: #f0f6fc }
+    code, label, p { color: #b1bac4 }
+    section { border-color: #3d444d }
+    b, li { background: #212830 }
+    .added { color: #aff5b4; background: #12341d }
+    .removed { color: #ffa198; background: #490202 }
+    .modified { color: #f8e3a1; background: #493a0a }
+  }
+</style>
+<h1>{{title}}</h1>
+<p>{{subtitle}}</p>
+<p>These diagrams show declared triggers, jobs and dependencies. Check the YAML for script changes,
+concurrency and other details that the graphs can omit. Conditions and runtime behavior are not evaluated.</p>
+{{sections}}
+</html>

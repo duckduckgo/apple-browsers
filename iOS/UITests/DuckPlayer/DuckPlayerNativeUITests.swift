@@ -434,8 +434,8 @@ final class DuckPlayerNativeUITests: UITestCase {
                 retryLink.tap()
                 didRetry = true
             }
-            // If the page changed and now shows neither, keep waiting for both until the same deadline.
-        } while !didRetry && remainingTime > 0 && !resultURL.exists
+            // Like the retry, the video needs both the wait and a second look. Otherwise keep waiting until the same deadline.
+        } while !didRetry && remainingTime > 0 && !(waitFoundVideo && resultURL.exists)
         XCTAssertTrue(
             resultURL.waitForExistence(timeout: remainingTime),
             "Search did not list watch?v=\(videoID) within \(timeout)s. Retried without quotes: \(didRetry). "

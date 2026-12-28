@@ -34,22 +34,29 @@ Delete Data, and a Delete Tabs and Data button. Fire Mode (Fire Tabs) is not par
 | Keyboard | None. | ⌃⌥⌫ (Help > More Keyboard Shortcuts lists it as Clear Tabs and Data). Not driven: see Not driven. |
 | Return to card | The card's Delete Tab: see [Return after inactivity](return-after-inactivity.md). | The same. |
 
-What the sheet offers (`fire-sheet`), the same on both devices:
+The sheet's buttons all have ids. Use them, not the button text, which copy changes can rename:
 
-| Opened from | Title | Buttons |
+| Button | Id | Text today |
 | --- | --- | --- |
-| A web or New Tab Page tab, with one tab open | "Delete tab and site data?" | Delete All, Data Clearing Settings, Close |
-| A tab with history, with more than one tab open | "Delete tabs and site data?" | Delete This Tab (`id=Fire.Confirmation.Button.ThisTab`), Delete All, Data Clearing Settings, Close |
-| The tab switcher | "Delete tabs and site data?" | Delete All, Data Clearing Settings, Close |
-| The browsing menu | as the toolbar | as the toolbar |
-| Settings > Data Clearing | "Delete tabs and site data?" | Delete All, Close (no Data Clearing Settings) |
-| A Duck.ai tab | "Delete this chat?" | Delete This Chat (`id=Fire.Confirmation.Button.ThisTab`), Data Clearing Settings, Close |
+| Delete This Tab, or Delete This Chat on a Duck.ai tab | `id=Fire.Confirmation.Button.ThisTab` | "Delete This Tab", "Delete This Chat" |
+| Delete All | `id=alert.forget-data.confirm` | "Delete All", or "Slide To Delete All" as a slider (`fire-slide-to-delete`) |
+| Data Clearing Settings (the gear) | `id=Fire.Confirmation.Button.Settings` | none shown; label "Data Clearing Settings" |
+| Close (the ×) | `id=Fire.Confirmation.Button.Close` | none shown |
 
-Delete All is `id=alert.forget-data.confirm` in every row, a button or the "Slide To Delete All" slider
-(`fire-slide-to-delete`). Close is `id=Fire.Confirmation.Button.Close`; Data Clearing Settings is
-`id=Fire.Confirmation.Button.Settings`. With more than one tab open and "Delete All Includes Duck.ai Chats" on, the
-title is "Delete tabs, site data, and chats?"; with one tab it stays "Delete tab and site data?". A tab restored from
-an old install has no tab history and offers no Delete This Tab.
+Which buttons the sheet offers (`fire-sheet`), the same on both devices:
+
+| Opened from | `ThisTab` | `alert.forget-data.confirm` | `Settings` | `Close` | Title |
+| --- | --- | --- | --- | --- | --- |
+| A web or New Tab Page tab, with one tab open | no | yes | yes | yes | "Delete tab and site data?" |
+| A tab with history, with more than one tab open | yes | yes | yes | yes | "Delete tabs and site data?" |
+| The tab switcher | no | yes | yes | yes | "Delete tabs and site data?" |
+| The browsing menu | as the toolbar | as the toolbar | as the toolbar | as the toolbar | as the toolbar |
+| Settings > Data Clearing | no | yes | no | yes | "Delete tabs and site data?" |
+| A Duck.ai tab | yes, as Delete This Chat | no | yes | yes | "Delete this chat?" |
+
+The title has no id: read it as static text (type 48) with `ios.find('contains="Delete t"')`. With more than one tab
+open and "Delete All Includes Duck.ai Chats" on, it is "Delete tabs, site data, and chats?"; with one tab it stays
+"Delete tab and site data?". A tab restored from an old install has no tab history and offers no `ThisTab`.
 
 Data Clearing (`id=Settings.Main.DataClearing`), top to bottom:
 
@@ -69,6 +76,15 @@ alert's `role=button label="Fireproof"`; the toast reads "<domain> is now Firepr
 is Remove Fireproofing (`id=Browser.Menu.RemoveFireproofing`). duckduckgo.com and duck.ai are always fireproofed;
 duckduckgo.com and Fire Tabs don't offer the item. "Ask to Fireproof sites on sign-in" adds a "Fireproof <domain> to
 stay signed in?" prompt after a sign-in.
+
+Controls with no id, where a proof has to use the text (check it with `ios.find` when copy may have changed):
+
+- The iPhone tab switcher's Fire, `label="Close all tabs and clear data"`, and the iPhone Duck.ai tab's Fire,
+  `label="Clear Tabs and Data"`.
+- The browsing menu's "Delete Tabs and Data" item, and the fireproof alert's "Fireproof" button.
+- In Data Clearing: the Fire Button Animation picker and its values, the "Delete All Includes Duck.ai Chats" switch,
+  and the Fireproofed Sites row. In Automatically Delete Data: the Tabs, Cookies and Site Data and Duck.ai Chats
+  switches, and every timing row except `id=Settings.AutoClear.Timing.FiveMinutes`.
 
 Fire Mode, its Fire Tabs and the burn when the last one closes are not part of this map. The Fire button in the
 [Toolbar](toolbar.md) map covers where the button sits; this map covers what it does.

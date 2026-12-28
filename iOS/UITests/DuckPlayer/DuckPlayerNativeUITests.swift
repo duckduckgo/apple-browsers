@@ -84,6 +84,8 @@ final class DuckPlayerNativeUITests: UITestCase {
             "featureFlags.slideToDelete": false,
             "featureFlags.adBlockingExtensionEnabledByDefault": false,
             "featureFlags.duckPlayerNativeUI": true,
+            // This feature's "Hide the toolbars" tip is a popover. While it's open, the app can't present the player sheet.
+            "featureFlags.hideToolbarsMenuItem": false,
             "privacyConfig.features": ["duckPlayer": "enabled"],
         ]) { _, featureValue in featureValue }
     }

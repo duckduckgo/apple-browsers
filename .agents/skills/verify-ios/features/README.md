@@ -82,6 +82,8 @@ before a proof uses a step, and update it when you change one.
 
 - [Address bar](./address-bar.md) covers focus, editing, navigation, suggestions, page controls, and placement
   on iPhone and iPad (example t17).
+- [Fire button and data clearing](./fire.md): the Fire sheet from every entry point, Delete This Tab and Delete All,
+  the deep link, Data Clearing settings, fireproofing and Automatically Delete Data (examples t7, t27, t28, t29).
 - Duck.ai
   - [Full-tab chat](./duck-ai-tab.md): open Duck.ai, send a prompt, read the answer, chat history, attachments,
     deleting a chat; native input on iPhone, web input on iPad (examples t8, t12).
@@ -112,3 +114,6 @@ t17 shows how to focus the address bar, cancel an edit, and load a local URL ([a
 t18 drives Back and Forward from the iPhone toolbar and iPad address bar ([toolbar](toolbar.md)).
 t25 allows the camera in DuckDuckGo's sheet and the iOS alert, then checks the saved choice
 ([site permissions](site-permissions.md)).
+t27 deletes one tab of three and checks that a tab on the same domain is signed out and one on another domain keeps
+its data, t28 fireproofs a live site and checks it keeps its data through Delete All, and t29 waits out Automatically
+Delete Data's delay with a launch profile key ([Fire button and data clearing](fire.md)).

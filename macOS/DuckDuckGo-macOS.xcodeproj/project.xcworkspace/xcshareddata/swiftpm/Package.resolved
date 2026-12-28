@@ -1,5 +1,5 @@
 {
-  "originHash" : "4d5faecdd234724cdbb0021a42562dea535219067527ffbe8f0ac5ecc8e2bb30",
+  "originHash" : "2037d6fbabef5962b9a6241c7f7213d63e1a06618897a228ce76bc552e4c554e",
   "pins" : [
     {
       "identity" : "apple-toolbox",
@@ -150,8 +150,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/pointfreeco/swift-clocks.git",
       "state" : {
-        "revision" : "82440fa0a8b1c381a6d1e8e0fc7bbba53ec63204",
-        "version" : "1.1.1"
+        "revision" : "73807e1965e3c35519a993eaeb01cee0c4c5dfa8",
+        "version" : "1.1.2"
       }
     },
     {

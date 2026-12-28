@@ -332,7 +332,27 @@ class MainMenuTests: XCTestCase {
         XCTAssertTrue(duckDuckGoMenu.items[3].isHidden)
     }
 
-    @MainActor private func makeMainMenu(dockCustomizer: DockCustomization, featureFlagger: MockFeatureFlagger = MockFeatureFlagger()) -> MainMenu {
+    @MainActor
+    func testPictureInPictureMenuFollowsRemoteChangesOnlyInAppStoreBuilds() async {
+        let flagger = MockFeatureFlagger()
+        let appStore = makeMainMenu(dockCustomizer: DockCustomizerMock(), featureFlagger: flagger, isSandboxed: true)
+        let directDownload = makeMainMenu(dockCustomizer: DockCustomizerMock(), featureFlagger: flagger, isSandboxed: false)
+        XCTAssertTrue(appStore.togglePictureInPictureMenuItem.isHidden)
+        XCTAssertFalse(directDownload.togglePictureInPictureMenuItem.isHidden)
+
+        for enabled in [true, false] {
+            flagger.featuresStub[FeatureFlag.appStorePictureInPicture.rawValue] = enabled
+            flagger.triggerUpdate()
+            await withCheckedContinuation { continuation in
+                DispatchQueue.main.async { continuation.resume() }
+            }
+            XCTAssertEqual(appStore.togglePictureInPictureMenuItem.isHidden, !enabled)
+            XCTAssertFalse(directDownload.togglePictureInPictureMenuItem.isHidden)
+        }
+    }
+
+    @MainActor private func makeMainMenu(dockCustomizer: DockCustomization, featureFlagger: MockFeatureFlagger = MockFeatureFlagger(),
+                                         isSandboxed: Bool? = nil) -> MainMenu {
         MainMenu(
             featureFlagger: featureFlagger,
             bookmarkManager: MockBookmarkManager(),
@@ -353,7 +373,8 @@ class MainMenuTests: XCTestCase {
             contentScopePreferences: ContentScopePreferences(windowControllersManager: WindowControllersManagerMock()),
             quitSurveyPersistor: MockQuitSurveyPersistor(),
             pinningManager: MockPinningManager(),
-            subscriptionManager: SubscriptionManagerMock()
+            subscriptionManager: SubscriptionManagerMock(),
+            isSandboxed: isSandboxed
         )
     }
 

@@ -133,6 +133,8 @@ public enum MacOSBrowserConfigSubfeature: String, PrivacySubfeature {
     /// App rebranding feature flag
     case appRebranding
 
+    case appStorePictureInPicture
+
     /// New Tab Page rebranding feature flag
     case newTabPageRebranding
 

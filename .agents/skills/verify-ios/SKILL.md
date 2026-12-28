@@ -137,7 +137,8 @@ What `ios` gives you (`lib/verify_ios/harness.py`):
   `ios.form_factor` stays `"phone"` or `"tablet"` for pixel names.
 - **Act:** `tap` (`at=(x, y)`: a point in the element, 0–1 from top left), `long_press`,
   `type(locator | "-", text, submit=)`, `clear`, `key("cmd+t")`, `swipe`, `scroll_to`,
-  `alert("accept", button=)` (an alert with more than two buttons needs `button=`).
+  `alert("accept", button=)` (an alert with more than two buttons needs `button=`), `home`, `activate`, `open_link`
+  (`leave_and_return` in shared steps).
 - **Read:** `get(locator)`, `find`, `exists(locator, timeout)` (False only when absent; refusals raise), `wait`,
   `snapshot()`, `focused()`, `url()` (fails when the tab shows no web page), `page_url()` (None then), `eval(js)`,
   `handles()`.
@@ -153,7 +154,7 @@ What `ios` gives you (`lib/verify_ios/harness.py`):
   full battery and signal). Each is undone after the proof and recorded per device in the manifest and report.
   The app always launches in en-US (`-AppleLanguages (en) -AppleLocale en_US`), because locators match English
   text; a proof that tests localization sets `LANGUAGE`, and the language and locale are recorded with the other
-  conditions. They are launch arguments for the app; the simulator's own system language is left as it is.
+  conditions. The simulator's system language stays as it is.
   `fresh_start` always begins from light mode, default text size, portrait and a live status bar, even if an earlier
   run was killed before its undo ran. Text size reaches web pages on their next load. Use these so screenshots compare
   (visual-parity needs the same conditions on both sides).

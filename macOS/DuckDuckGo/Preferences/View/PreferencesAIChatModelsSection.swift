@@ -24,9 +24,20 @@ import SwiftUIExtensions
 
 struct AIChatModelsSection: View {
     @ObservedObject var model: AIChatPreferences
+    @ObservedObject var settings: DuckAiSettingsModel
+    @ObservedObject var cloudModel: DuckAiDefaultCloudModel
 
     var body: some View {
         PreferencePaneSection(UserText.aiChatModelsSectionTitle) {
+            if settings.isAvailable {
+                ApproximateLocationRow(isOn: Binding(get: { settings.isApproximateLocationOn },
+                                                     set: settings.setApproximateLocationOn),
+                                       learnMore: model.openApproximateLocationLearnMore)
+                if let menu = cloudModel.menu, let selectedModelId = cloudModel.selectedModelId {
+                    DefaultCloudModelRow(menu: menu,
+                                         selection: Binding(get: { selectedModelId }, set: cloudModel.select))
+                }
+            }
             if model.shouldShowLocalModelAccess {
                 if let installState = model.downloadableModelState {
                     DownloadableLocalModelRow(model: model, state: installState)
@@ -38,6 +49,76 @@ struct AIChatModelsSection: View {
                 }
             }
         }
+        .task {
+            await cloudModel.refresh()
+        }
+    }
+}
+
+private struct DefaultCloudModelRow: View {
+
+    let menu: DuckAiCloudModelMenu
+    let selection: Binding<String>
+
+    var body: some View {
+        HStack(alignment: .top) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(UserText.aiChatDefaultCloudModel)
+                    .fontWeight(.semibold)
+                TextMenuItemCaption(UserText.aiChatDefaultCloudModelCaption)
+            }
+            Spacer()
+            // SwiftUI's menu Picker ignores disabled items on macOS; NSPopUpButton honors them.
+            NSPopUpButtonView(selection: selection) {
+                let button = NSPopUpButton()
+                button.autoenablesItems = false
+                for (index, group) in menu.groups.enumerated() {
+                    if index > 0 {
+                        button.menu?.addItem(.separator())
+                    }
+                    for item in group {
+                        let menuItem = NSMenuItem(title: item.name, action: nil, keyEquivalent: "")
+                        menuItem.representedObject = item.id
+                        menuItem.isEnabled = item.isEnabled
+                        button.menu?.addItem(menuItem)
+                    }
+                }
+                return button
+            }
+            .id(menu)
+            .fixedSize()
+            .accessibilityIdentifier("Preferences.AIChat.defaultCloudModelPicker")
+        }
+    }
+}
+
+private struct ApproximateLocationRow: View {
+
+    @ObservedObject private var themeManager: ThemeManager = NSApp.delegateTyped.themeManager
+    let isOn: Binding<Bool>
+    let learnMore: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            ToggleMenuItem(UserText.aiChatApproximateLocation, isOn: isOn)
+                .accessibilityIdentifier("Preferences.AIChat.approximateLocationToggle")
+            caption
+                .padding(.leading, 20)
+        }
+    }
+
+    private var caption: some View {
+        var link = AttributedString(UserText.learnMore)
+        link.link = URL.aiChatApproximateLocationLearnMore
+        return Text(AttributedString(UserText.aiChatApproximateLocationCaption + " ") + link)
+            .foregroundColor(Color(.greyText))
+            .tint(Color.rebrandableLink(palette: themeManager.designColorPalette))
+            .fixedSize(horizontal: false, vertical: true)
+            .environment(\.openURL, OpenURLAction { _ in
+                learnMore()
+                return .handled
+            })
+            .accessibilityIdentifier("Preferences.AIChat.approximateLocationLearnMore")
     }
 }
 

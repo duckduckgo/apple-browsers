@@ -173,18 +173,6 @@ final class UTIFooterControllerTests: XCTestCase {
         XCTAssertFalse(privacyDisplayStore.hasShown)
     }
 
-    func testLongPressImageFailureRemainsVisibleWhileEditingAndCanBeDismissed() {
-        sut.setEditing(true)
-        sut.showLongPressAttachmentFailure(UserText.imageMenuAttachFailed)
-
-        XCTAssertEqual(sut.currentMessage?.title, UserText.imageMenuAttachFailed)
-        sut.footerVisibilityChanged(visible: [.longPressAttachmentFailure])
-        sut.dismiss(.longPressAttachmentFailure)
-        sut.refresh()
-
-        XCTAssertNil(sut.currentMessage)
-    }
-
     func testEndingVisibleMessageImmediatelyFillsItsSlot() {
         limitsProvider.limits = weeklyUsage(75)
         selectedModel = (id: "claude-opus-4-8", shortName: "Opus 4.8")
@@ -2371,5 +2359,189 @@ final class UTIFooterControllerVoiceUnavailableTests: XCTestCase {
         sut.syncVoiceUnavailable(nil)
 
         XCTAssertEqual(shownIDs, [.sharedFilesNotAttached])
+    }
+}
+
+@MainActor
+final class UTIFooterControllerLongPressAttachmentFailureTests: XCTestCase {
+
+    private var scheduledHides: [(delay: TimeInterval, work: DispatchWorkItem)] = []
+    private var termsUserDefaults: UserDefaults!
+    private var termsSuiteName: String { String(describing: self) + ".terms" }
+    private var sut: UTIFooterController!
+
+    override func setUp() {
+        super.setUp()
+        scheduledHides = []
+        termsUserDefaults = UserDefaults(suiteName: termsSuiteName)
+        termsUserDefaults.removePersistentDomain(forName: termsSuiteName)
+        sut = makeSUT(termsOfServiceStore: nil)
+    }
+
+    override func tearDown() {
+        termsUserDefaults.removePersistentDomain(forName: termsSuiteName)
+        termsUserDefaults = nil
+        sut = nil
+        scheduledHides = []
+        super.tearDown()
+    }
+
+    private func makeSUT(termsOfServiceStore: DuckAiTermsOfServiceStore?,
+                         attachmentPrivacyNotice: UTIFooterAttachmentPrivacyNoticeSource? = nil) -> UTIFooterController {
+        UTIFooterController(viewModel: nil,
+                            termsOfServiceStore: termsOfServiceStore,
+                            attachmentPrivacyNotice: attachmentPrivacyNotice,
+                            createImagePixelFiring: MockCreateImagePixelFiring(),
+                            animator: { $0() },
+                            scheduleVoiceUnavailableHide: { [unowned self] in scheduledHides.append(($0, $1)) })
+    }
+
+    private var shownIDs: [UTIFooterItem.ID] { sut.currentMessages.map(\.id) }
+
+    /// Raises the failure and reports what the view then puts on screen, as the input view does.
+    private func showFailure(_ message: String = UserText.imageMenuAttachFailed) {
+        sut.showLongPressAttachmentFailure(message)
+        sut.footerVisibilityChanged(visible: shownIDs)
+    }
+
+    func testFailureIsATemporaryErrorWithoutCloseButton() {
+        showFailure()
+
+        XCTAssertEqual(shownIDs, [.longPressAttachmentFailure])
+        XCTAssertEqual(sut.currentMessages.first?.type, .error(.temporary))
+        XCTAssertEqual(sut.currentMessage?.title, UserText.imageMenuAttachFailed)
+        XCTAssertEqual(sut.currentMessage?.isDismissible, false)
+    }
+
+    func testFailureHidesOnItsOwnAfterSixSeconds() {
+        showFailure()
+
+        XCTAssertEqual(scheduledHides.map(\.delay), [6])
+
+        scheduledHides.last?.work.perform()
+
+        XCTAssertTrue(shownIDs.isEmpty)
+    }
+
+    func testCloseRequestDoesNotEndTheFailure() {
+        showFailure()
+
+        sut.dismiss(.longPressAttachmentFailure)
+
+        XCTAssertEqual(shownIDs, [.longPressAttachmentFailure])
+    }
+
+    func testNewestFailureReplacesTheShownOneAndRestartsTheTime() {
+        showFailure(UserText.imageMenuAttachFailed)
+        showFailure(UserText.linkMenuAttachmentFailed)
+
+        XCTAssertEqual(sut.currentMessage?.title, UserText.linkMenuAttachmentFailed)
+        XCTAssertEqual(scheduledHides.count, 2)
+        XCTAssertTrue(scheduledHides[0].work.isCancelled, "The first hide no longer applies")
+
+        scheduledHides[1].work.perform()
+
+        XCTAssertTrue(shownIDs.isEmpty)
+    }
+
+    func testFailureStacksUnderTermsOfServiceWithoutReplacingIt() {
+        sut = makeSUT(termsOfServiceStore: DuckAiTermsOfServiceStore(keyValueStore: termsUserDefaults))
+        sut.refresh()
+        sut.footerVisibilityChanged(visible: shownIDs)
+
+        showFailure()
+
+        XCTAssertEqual(shownIDs, [.termsConsent, .longPressAttachmentFailure])
+        XCTAssertEqual(sut.currentMessages.last?.message.isDismissible, false)
+        XCTAssertEqual(scheduledHides.map(\.delay), [6], "The time starts once the error is on screen")
+
+        scheduledHides[0].work.perform()
+
+        XCTAssertEqual(shownIDs, [.termsConsent])
+    }
+
+    func testFailureDoesNotShowWhenTermsAndPrivacyFillTheFooter() {
+        var privacyKind: UTIAttachmentPrivacyKind? = .image
+        let privacyDisplayStore = PrivacyDisplayStore()
+        sut = makeSUT(termsOfServiceStore: DuckAiTermsOfServiceStore(keyValueStore: termsUserDefaults),
+                      attachmentPrivacyNotice: UTIFooterAttachmentPrivacyNoticeSource(attachmentKind: { privacyKind },
+                                                                                      isEnabled: { true },
+                                                                                      displayStore: privacyDisplayStore))
+        sut.refresh()
+        sut.footerVisibilityChanged(visible: shownIDs)
+        XCTAssertEqual(shownIDs, [.termsConsent, .attachmentPrivacy])
+
+        showFailure()
+
+        XCTAssertEqual(shownIDs, [.termsConsent, .attachmentPrivacy], "Required notices keep both rows")
+        XCTAssertTrue(scheduledHides.isEmpty)
+
+        privacyKind = nil
+        sut.refresh()
+
+        XCTAssertEqual(shownIDs, [.termsConsent], "The failure must not wait and show up later")
+    }
+
+    func testPrivacyNoticeThatArrivesUnderAShownFailureIsNotPushedOut() {
+        var privacyKind: UTIAttachmentPrivacyKind?
+        let privacyDisplayStore = PrivacyDisplayStore()
+        sut = makeSUT(termsOfServiceStore: DuckAiTermsOfServiceStore(keyValueStore: termsUserDefaults),
+                      attachmentPrivacyNotice: UTIFooterAttachmentPrivacyNoticeSource(attachmentKind: { privacyKind },
+                                                                                      isEnabled: { true },
+                                                                                      displayStore: privacyDisplayStore))
+        sut.refresh()
+        sut.footerVisibilityChanged(visible: shownIDs)
+        showFailure()
+        XCTAssertEqual(shownIDs, [.termsConsent, .longPressAttachmentFailure])
+
+        privacyKind = .file
+        sut.refresh()
+        sut.footerVisibilityChanged(visible: shownIDs)
+
+        XCTAssertEqual(shownIDs, [.termsConsent, .attachmentPrivacy])
+        XCTAssertTrue(privacyDisplayStore.hasShown)
+
+        scheduledHides[0].work.perform()
+
+        XCTAssertEqual(shownIDs, [.termsConsent, .attachmentPrivacy], "The privacy notice shows only once, so it must stay")
+    }
+
+    func testTimeStartsOnlyOnceTheErrorIsOnScreen() {
+        sut.showLongPressAttachmentFailure(UserText.imageMenuAttachFailed)
+
+        XCTAssertEqual(shownIDs, [.longPressAttachmentFailure])
+        XCTAssertTrue(scheduledHides.isEmpty, "A collapsed input draws no footer, so the time must not run yet")
+
+        sut.footerVisibilityChanged(visible: [.longPressAttachmentFailure])
+
+        XCTAssertEqual(scheduledHides.map(\.delay), [6])
+    }
+
+    func testFailureRaisedWhileEditingAPromptWaitsUntilEditingEnds() {
+        sut.setEditing(true)
+
+        showFailure()
+
+        XCTAssertTrue(shownIDs.isEmpty)
+        XCTAssertTrue(scheduledHides.isEmpty, "A hidden error must not run out unseen")
+
+        sut.setEditing(false)
+        sut.footerVisibilityChanged(visible: shownIDs)
+
+        XCTAssertEqual(shownIDs, [.longPressAttachmentFailure])
+        XCTAssertEqual(scheduledHides.map(\.delay), [6])
+
+        scheduledHides[0].work.perform()
+
+        XCTAssertTrue(shownIDs.isEmpty)
+    }
+
+    func testClearingTheFailureCancelsItsHide() {
+        showFailure()
+
+        sut.clearLongPressAttachmentFailure()
+
+        XCTAssertTrue(shownIDs.isEmpty)
+        XCTAssertTrue(scheduledHides[0].work.isCancelled)
     }
 }

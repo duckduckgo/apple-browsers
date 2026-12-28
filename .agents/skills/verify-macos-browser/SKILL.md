@@ -63,9 +63,9 @@ launches it, noted in the report, and deleted at cleanup. On this Mac that is th
 had set for the key is gone after the run.
 
 `prove` reserves the VM, pins `FLAGS`, builds (incremental; uncommitted edits included), launches as an internal user
-(en-US by default), skips onboarding in a VM, runs `doctor`, runs the proof, takes `final.png`, writes the logs and
-`report.md`, and always cleans up: on pass, fail and Ctrl-C. A proof is throwaway: it stays with its evidence,
-never in the repo (only `examples/` are kept).
+(en-US by default), skips onboarding (`ONBOARDING = True` keeps it), runs `doctor`, runs the proof, takes
+`final.png`, writes the logs and `report.md`, and always cleans up: on pass, fail and Ctrl-C. A proof is
+throwaway: it stays with its evidence, never in the repo.
 
 What `mac` gives you (`scripts/harness.py`):
 - **Act:** `press(target)` (AX press), `click(target, button=, mods=)`, `hover(target)`, `drag(target, to=|by=)`

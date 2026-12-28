@@ -21,6 +21,7 @@ import class UIKit.UIApplication
 import AIChat
 import class UIKit.UIDevice
 import Common
+import FeatureFlags_iOS
 import FoundationExtensions
 import AppEnvironment
 import AppStatistics
@@ -113,6 +114,7 @@ final class OnboardingIntroViewModel: ObservableObject {
     private let defaultBrowserManager: DefaultBrowserManaging
     private let contextualDaxDialogs: ContextualDaxDialogDisabling
     private let pixelReporter: LinearOnboardingPixelReporting
+    private let quickSetupExperimentMetrics: OnboardingQuickSetupExperimentMetrics
     private let onboardingManager: OnboardingManaging
     private let systemSettingsPiPTutorialManager: SystemSettingsPiPTutorialManaging
     private let onboardingSearchExperienceProvider: OnboardingSearchExperienceProvider
@@ -219,6 +221,7 @@ final class OnboardingIntroViewModel: ObservableObject {
         tryVPNFollowUpProvider: OnboardingTryVPNFollowUpProviding,
         nextStepsItems: NextStepsItemsVisibility,
         onboardingResumeStepStore: (any KeyedStoring<OnboardingStoringKeys>)? = nil,
+        quickSetupExperimentMetrics: OnboardingQuickSetupExperimentMetrics = .live,
         isIphone: Bool = UIDevice.current.userInterfaceIdiom == .phone
     ) {
         self.defaultBrowserManager = defaultBrowserManager
@@ -238,6 +241,7 @@ final class OnboardingIntroViewModel: ObservableObject {
         self.tryVPNFollowUpProvider = tryVPNFollowUpProvider
         self.isIphone = isIphone
         self.nextStepsItems = nextStepsItems
+        self.quickSetupExperimentMetrics = quickSetupExperimentMetrics
         self.onboardingResumeStepStore = if let onboardingResumeStepStore { onboardingResumeStepStore } else { UserDefaults.app.keyedStoring() }
 
         introSteps = onboardingManager.onboardingSteps
@@ -279,9 +283,9 @@ final class OnboardingIntroViewModel: ObservableObject {
         onCompletingOnboardingIntro?()
     }
 
-    /// Determines where a returning user is routed from the intro dialog.
+    /// Determines where a returning user is routed from the intro dialog. Call only on the tap: it enrolls the device in the experiment.
     func returningUserIntroRouting() -> ReturningUserIntroRouting {
-        featureFlagger.isFeatureOn(.onboardingReinstallerQuickSetup) ? .quickSetup : .legacy
+        ReturningUserIntroRouting(cohort: featureFlagger.resolveCohort(for: FeatureFlag.onboardingReinstallerQuickSetup))
     }
 
     /// Replaces the default tutorial steps with the Quick Setup step.
@@ -303,7 +307,9 @@ final class OnboardingIntroViewModel: ObservableObject {
     }
 
     func confirmQuickSetupAction() {
-        pixelReporter.measureQuickSetupStartBrowsing(quickSetupViewModel.startBrowsingSelection)
+        let selection = quickSetupViewModel.startBrowsingSelection
+        pixelReporter.measureQuickSetupStartBrowsing(selection)
+        quickSetupExperimentMetrics.recordStartBrowsing(isDefaultBrowser: selection.setAsDefault == .on)
         onboardingSearchExperienceProvider.storeAIChatSearchInputDuringOnboardingChoice(enable: quickSetupViewModel.enablesAIChatSearchInput)
         tutorialSettings.hasSkippedOnboarding = true
         OnboardingResumeCheckpointStore.clearAll(in: onboardingResumeStepStore)
@@ -814,7 +820,7 @@ private extension OnboardingIntroViewModel {
             break // handled separately by restorePendingDuckAIAnswerStepIfNeeded in MainViewController
         case .interludeDuckAI where introSteps.contains(.interlude(.duckAI)):
             currentIntroStep = .interlude(.duckAI)
-        case .quickSetup where returningUserIntroRouting() == .quickSetup:
+        case .quickSetup where ReturningUserIntroRouting(cohort: featureFlagger.assignedCohort(for: FeatureFlag.onboardingReinstallerQuickSetup)) == .quickSetup:
             introSteps = Array(introSteps.prefix(1)) + [.quickSetup]
             currentIntroStep = .quickSetup
 

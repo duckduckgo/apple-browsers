@@ -142,6 +142,10 @@ struct AIChatEntryPointSourceTests {
         #expect(AIChatEntryPointSource.browsingMenuDuckAI.rawValue == "browsing_menu_duckai")
         #expect(AIChatEntryPointSource.duckAINewChat.rawValue == "duck_ai_new_chat")
         #expect(AIChatEntryPointSource.swipeUpNewChat.rawValue == "swipe_up_new_chat")
+        #expect(AIChatEntryPointSource.imageLongPress.rawValue == "image_long_press")
+        #expect(AIChatEntryPointSource.linkLongPress.rawValue == "link_long_press")
+        #expect(AIChatEntryPointSource.tabSwitcherLongPress.rawValue == "tab_switcher_long_press")
+        #expect(AIChatEntryPointSource.tabSwitcherSelectMode.rawValue == "tab_switcher_select_mode")
     }
 
     // MARK: - In-page navigations

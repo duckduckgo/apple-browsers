@@ -118,21 +118,21 @@ final class SwitchToTabBrowserToolTests: XCTestCase {
                         BrowserToolCallContext(ownerTabID: owner.uid, isBurner: false)]
         for invalid in contexts {
             let result = await tool.execute(arguments: ["tabId": "target"], context: invalid)
-            XCTAssertEqual(result, .failure(.unavailable))
+            XCTAssertEqual(result, .failure(invalid.isBurner ? .unavailable : .unavailableBecause(.noWindow)))
         }
         available = false
         let unavailable = await tool.execute(arguments: ["tabId": "target"], context: context(scope))
-        XCTAssertEqual(unavailable, .failure(.unavailable))
+        XCTAssertEqual(unavailable, .failure(.unavailableBecause(.noWindow)))
         available = true
         for current in [[target], [tab("owner"), target]] {
             tabs = current
             let result = await tool.execute(arguments: ["tabId": "target"], context: context(scope))
-            XCTAssertEqual(result, .failure(.unavailable))
+            XCTAssertEqual(result, .failure(.unavailableBecause(.noWindow)))
         }
         tabs = [owner, target]
         scope.revoke()
         let revoked = await tool.execute(arguments: ["tabId": "target"], context: context(scope))
-        XCTAssertEqual(revoked, .failure(.unavailable))
+        XCTAssertEqual(revoked, .failure(.unavailableBecause(.noWindow)))
         XCTAssertEqual(selections, 0)
     }
 
@@ -148,7 +148,7 @@ final class SwitchToTabBrowserToolTests: XCTestCase {
                                              selectTab: { _ in selections += 1; return true })
                 let tool = SwitchToTabBrowserTool(scopeProvider: { _ in scope })
                 let result = await tool.execute(arguments: ["tabId": "target"], context: context(scope))
-                XCTAssertEqual(result, .failure(.unavailable))
+                XCTAssertEqual(result, .failure(.unavailableBecause(.noWindow)))
                 XCTAssertEqual(selections, 0)
             }
         }

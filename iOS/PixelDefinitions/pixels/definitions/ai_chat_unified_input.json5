@@ -528,6 +528,10 @@
                     "tab_switcher",
                     "tabs_bar_button",
                     "new_tab_long_press_menu",
+                    "image_long_press",
+                    "link_long_press",
+                    "tab_switcher_long_press",
+                    "tab_switcher_select_mode",
                     "chat_history_new_chat",
                     "chat_history_open_chat",
                     "chat_history_view_all",
@@ -709,7 +713,7 @@
                 "key": "entry_point",
                 "description": "Where the user turned Create Image on.",
                 "type": "string",
-                "enum": ["tools_menu", "chat_header_new_image", "new_chat_hint", "sidebar_new_image"]
+                "enum": ["tools_menu", "chat_header_new_image", "new_chat_hint", "sidebar_new_image", "contextual_suggestion"]
             }
         ]
     },

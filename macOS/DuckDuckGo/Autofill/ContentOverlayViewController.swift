@@ -173,14 +173,19 @@ public final class ContentOverlayViewController: NSViewController, EmailManagerR
         return scriptSourceProviding.buildAutofillSource()
     }
 
+    static func makeWebViewConfiguration(debugScriptEnabled: Bool) -> WKWebViewConfiguration {
+        let configuration = WKWebViewConfiguration()
+        configuration.setURLSchemeHandler(ExtensionIconSchemeHandler(), forURLScheme: URL.NavigationalScheme.duck.rawValue)
+        configuration.preferences.setValue(debugScriptEnabled, forKey: "developerExtrasEnabled")
+        return configuration
+    }
+
     private func initWebView() {
         let scriptSourceProvider = buildAutofillSource()
         self.topAutofillUserScript = OverlayAutofillUserScript(scriptSourceProvider: scriptSourceProvider, overlay: self)
         guard let topAutofillUserScript = topAutofillUserScript else { return }
-        let configuration = WKWebViewConfiguration()
         let debugScriptEnabled = AutofillPreferences().debugScriptEnabled
-        configuration.preferences.setValue(debugScriptEnabled, forKey: "developerExtrasEnabled")
-
+        let configuration = Self.makeWebViewConfiguration(debugScriptEnabled: debugScriptEnabled)
         let webView = WKWebView(frame: .zero, configuration: configuration)
         webView.allowsLinkPreview = false
         webView.window?.acceptsMouseMovedEvents = true

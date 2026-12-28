@@ -252,6 +252,7 @@ extension SyncSettingsViewController: SyncManagementViewModelDelegate {
                 message: type.description,
                 preferredStyle: .alert)
             let okAction = UIAlertAction(title: type.buttonTitle, style: .default, handler: nil)
+            okAction.accessibilityIdentifier = "Sync.Error.Acknowledge"
             alertController.addAction(okAction)
 
             if isPresentingConnectingSheet {

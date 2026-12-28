@@ -132,8 +132,8 @@ Per sub-feature:
   daily-and-count: it fires as `…_count` every time and `…_daily` once a day, so expect `…_count`. Autoplay has no
   prompt, and changing its pop-up in the permission center fires nothing (`setAutoplayDecision`); removing it fires
   `m_mac_permission_center_reset_autoplay-policy`. Changing Autoplay's default in Settings also fires
-  `m_mac_autoplay_setting_<allow-all|block-audio|block-all>`, and the promo fires `autoplay-promo_shown`, `_engaged`,
-  `_auto-dismissed` and `_settings-click`. `t19` checks the `cancel`, `never` and `detail` ones.
+  `m_mac_autoplay_setting_<allow-all|block-audio|block-all>`, and the promo fires `m_mac_autoplay-promo_shown`,
+  `_engaged`, `_auto-dismissed` and `_settings-click`. `t19` checks the `cancel`, `never` and `detail` ones.
 
 ## Gotchas
 

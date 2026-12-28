@@ -20,22 +20,36 @@
 import Foundation
 
 struct ContextualSuggestedPrompt: Equatable, Codable {
-    let id: String
-    let label: String
-    let prompt: String
-    let icon: String?
-    let imageAttachmentID: UUID?
-
-    init(id: String, label: String, prompt: String, icon: String?, imageAttachmentID: UUID? = nil) {
-        self.id = id
-        self.label = label
-        self.prompt = prompt
-        self.icon = icon
-        self.imageAttachmentID = imageAttachmentID
+    enum Action: Equatable, Codable {
+        case submit(prompt: String, imageAttachmentID: UUID? = nil)
+        case editImage(attachmentID: UUID)
     }
 
-    static func imageSuggestions(for attachmentID: UUID) -> [Self] {
-        [
+    let id: String
+    let label: String
+    let action: Action
+    let icon: String?
+
+    var imageAttachmentID: UUID? {
+        switch action {
+        case .submit(_, let imageAttachmentID): return imageAttachmentID
+        case .editImage(let attachmentID): return attachmentID
+        }
+    }
+
+    init(id: String, label: String, prompt: String, icon: String?, imageAttachmentID: UUID? = nil) {
+        self.init(id: id, label: label, action: .submit(prompt: prompt, imageAttachmentID: imageAttachmentID), icon: icon)
+    }
+
+    private init(id: String, label: String, action: Action, icon: String?) {
+        self.id = id
+        self.label = label
+        self.action = action
+        self.icon = icon
+    }
+
+    static func imageSuggestions(for attachmentID: UUID, canEdit: Bool) -> [Self] {
+        var suggestions = [
             Self(id: "describe-image",
                  label: UserText.aiChatSuggestionDescribeImageLabel,
                  prompt: UserText.aiChatSuggestionDescribeImagePrompt,
@@ -47,5 +61,12 @@ struct ContextualSuggestedPrompt: Equatable, Codable {
                  icon: nil,
                  imageAttachmentID: attachmentID)
         ]
+        if canEdit {
+            suggestions.append(Self(id: "edit-image",
+                                    label: UserText.aiChatSuggestionEditImageLabel,
+                                    action: .editImage(attachmentID: attachmentID),
+                                    icon: nil))
+        }
+        return suggestions
     }
 }

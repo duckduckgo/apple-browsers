@@ -18,9 +18,11 @@
 //
 
 import Combine
+import FeatureFlags_iOS
 import Foundation
 import Onboarding
 import Persistence
+import PrivacyConfig
 import SetDefaultBrowserCore
 import class UIKit.UIApplication
 
@@ -30,6 +32,11 @@ enum ReturningUserIntroRouting: Equatable {
     case legacy
     /// All three open Quick Setup; "Restore My Stuff" starts the restore first.
     case quickSetup
+
+    /// Only the experiment's treatment cohort gets Quick Setup; control and unenrolled devices keep the legacy screens.
+    init(cohort: (any FeatureFlagCohortDescribing)?) {
+        self = (cohort as? FeatureFlag.OnboardingReinstallerQuickSetupCohort) == .treatment ? .quickSetup : .legacy
+    }
 }
 
 enum QuickSetupItem: CaseIterable {

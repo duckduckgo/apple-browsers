@@ -451,17 +451,27 @@ extension AIChatMenu.Actions {
                 windowControllersManager.showTab(with: .settings(pane: .aiChat))
             },
             deleteAllChats: {
-                if case .failure(let error) = await historyCleaner.cleanAIChatHistory() {
-                    Logger.aiChat.error("Failed to delete all Duck.ai chats: \(error.localizedDescription)")
-                    return
-                }
-                await aiChatSyncCleaner()?.recordLocalClear(date: Date())
-                for windowController in windowControllersManager.mainWindowControllers {
-                    for tab in windowController.mainViewController.tabCollectionViewModel.tabs where tab.url?.isDuckAIURL == true {
-                        tab.reload()
-                    }
-                }
+                await AIChatMenu.Actions.deleteAllChats(historyCleaner: historyCleaner,
+                                                        windowControllersManager: windowControllersManager,
+                                                        aiChatSyncCleaner: aiChatSyncCleaner())
             }
         )
+    }
+
+    /// Deletes every Duck.ai chat, from sync too, and reloads open Duck.ai tabs so they stop showing them.
+    @MainActor
+    static func deleteAllChats(historyCleaner: AIChatHistoryCleaning,
+                               windowControllersManager: WindowControllersManagerProtocol,
+                               aiChatSyncCleaner: AIChatSyncCleaning?) async {
+        if case .failure(let error) = await historyCleaner.cleanAIChatHistory() {
+            Logger.aiChat.error("Failed to delete all Duck.ai chats: \(error.localizedDescription)")
+            return
+        }
+        await aiChatSyncCleaner?.recordLocalClear(date: Date())
+        for windowController in windowControllersManager.mainWindowControllers {
+            for tab in windowController.mainViewController.tabCollectionViewModel.tabs where tab.url?.isDuckAIURL == true {
+                tab.reload()
+            }
+        }
     }
 }

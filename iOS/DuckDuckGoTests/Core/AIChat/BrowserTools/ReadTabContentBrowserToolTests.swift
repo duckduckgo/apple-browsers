@@ -155,7 +155,7 @@ final class ReadTabContentBrowserToolTests: XCTestCase {
         let result = await tool.execute(arguments: nil, context: context)
         guard case .success(let pagePayload) = result else { return XCTFail("expected success, got \(result)") }
 
-        XCTAssertEqual(tool.clientToolResult(from: pagePayload), .failure(.unavailable))
+        XCTAssertEqual(tool.clientToolResult(from: pagePayload), .failure(.unavailableBecause(.excludedPage)))
     }
 
     func testWhenTabIdNamesAnotherTabInTheWindowThenThatTabIsRead() async {
@@ -185,13 +185,42 @@ final class ReadTabContentBrowserToolTests: XCTestCase {
         XCTAssertEqual(badTabID, .failure(.invalidArguments))
     }
 
-    func testWhenNoPageContextCanBeReadThenCallIsUnavailable() async {
+    func testWhenNoPageContextCanBeReadThenCallIsUnavailableWithTheReadersReason() async {
         let (tool, context, _) = make()
         reader.pageContext = nil
+        reader.failure = .unavailableBecause(.scriptError)
 
         let result = await tool.execute(arguments: [:], context: context)
 
-        XCTAssertEqual(result, .failure(.unavailable))
+        XCTAssertEqual(result, .failure(.unavailableBecause(.scriptError)))
+    }
+
+    func testWhenTheTargetIsDuckAIOrNotAWebPageThenTheReasonSaysSoWithoutReading() async {
+        let cases: [(String, BrowserToolUnavailableReason)] = [
+            ("https://duck.ai/chat", .duckAITab), ("https://duckduckgo.com/", .excludedPage), ("about:blank", .nonWebTab)
+        ]
+        for (url, reason) in cases {
+            let owner = Tab(uid: "owner", link: Link(title: "Owner", url: URL(string: url)!), fireTab: false)
+            let source = MultiTabAttachmentSource(currentTabID: owner.uid, mode: .normal, tabsProvider: { [owner] })
+            let scope = BrowserToolScope(owner: owner, source: source, selectedTabID: { owner.uid })
+            let reader = StubPageContentReader()
+            let tool = ReadTabContentBrowserTool(scopeProvider: { _ in scope }, reader: reader)
+            let context = BrowserToolCallContext(ownerTabID: owner.uid, ownerWindowToken: scope.token, isBurner: false)
+
+            let result = await tool.execute(arguments: nil, context: context)
+
+            XCTAssertEqual(result, .failure(.unavailableBecause(reason)), url)
+            XCTAssertNil(reader.requestedTabID, url)
+        }
+    }
+
+    func testWhenTheChatHasNoScopeThenTheReasonIsNoWindow() async {
+        let (_, context, _) = make()
+        let tool = ReadTabContentBrowserTool(scopeProvider: { _ in nil }, reader: reader)
+
+        let result = await tool.execute(arguments: nil, context: context)
+
+        XCTAssertEqual(result, .failure(.unavailableBecause(.noWindow)))
     }
 
     func testWhenCalledInAFireWindowThenCallIsUnavailable() async {
@@ -270,12 +299,13 @@ final class ReadTabContentBrowserToolTests: XCTestCase {
 
 private final class StubPageContentReader: BrowserToolPageContentReading {
     var pageContext: AIChatPageContextData?
+    var failure = BrowserToolFailure.unavailableBecause(.pageUnreadable)
     var beforeReturn: (() -> Void)?
     private(set) var requestedTabID: String?
 
-    func pageContext(for tab: Tab, in scope: BrowserToolScope) async -> AIChatPageContextData? {
+    func pageContext(for tab: Tab, in scope: BrowserToolScope) async -> Result<AIChatPageContextData, BrowserToolFailure> {
         requestedTabID = tab.uid
         beforeReturn?()
-        return pageContext
+        return pageContext.map { .success($0) } ?? .failure(failure)
     }
 }

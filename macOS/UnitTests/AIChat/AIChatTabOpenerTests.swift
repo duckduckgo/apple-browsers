@@ -18,6 +18,7 @@
 
 import AIChat
 @_spi(Testing) import PixelKit
+import Testing
 import XCTest
 
 @testable import DuckDuckGo_Privacy_Browser
@@ -172,5 +173,25 @@ final class AIChatTabOpenerTests: XCTestCase {
         makeOpener(WindowControllersManagerMock()).openAIChatTab(with: .newChat, behavior: .newTab(selected: true))
 
         XCTAssertEqual(pixelFiring.actualFireCalls, [])
+    }
+}
+
+@Suite("AI Chat tab opener shared links")
+struct AIChatTabOpenerSharedLinksTests {
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Shared links trigger shows Duck.ai Settings at the shared links manager in a regular window", .timeLimit(.minutes(1)))
+    @MainActor
+    func sharedLinksTriggerShowsSettingsAtSharedLinks() {
+        let mockManager = WindowControllersManagerMock()
+        let reporter = AIChatEntryPointReporter(sourceHandler: AIChatConversationSourceHandler(), pixelFiring: PixelKitMock())
+        let opener = AIChatTabOpener(promptHandler: AIChatPromptHandler.shared,
+                                     aiChatTabManaging: mockManager,
+                                     entryPointReporter: reporter)
+
+        opener.openAIChatTab(with: .sharedLinksSettings, behavior: .newTab(selected: true))
+
+        #expect(mockManager.showAIChatSettingsInRegularWindowCalls == [.sharedLinks])
+        #expect(mockManager.insertAIChatTabRequestingOpenSettingsCalls.isEmpty)
     }
 }

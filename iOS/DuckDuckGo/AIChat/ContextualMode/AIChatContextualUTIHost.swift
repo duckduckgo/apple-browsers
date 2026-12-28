@@ -253,6 +253,15 @@ final class AIChatContextualUTIHost: UnifiedToggleInputDelegate, AIChatContextua
         coordinator.singleImageAttachmentID
     }
 
+    var canEditAttachedImage: Bool {
+        coordinator.canEditAttachedImage
+    }
+
+    var onModelsUpdated: (() -> Void)? {
+        get { coordinator.onModelsUpdated }
+        set { coordinator.onModelsUpdated = newValue }
+    }
+
     var hasAttachedTabs: Bool {
         coordinator.hasAttachedTabs
     }
@@ -630,6 +639,10 @@ final class AIChatContextualUTIHost: UnifiedToggleInputDelegate, AIChatContextua
 
     func submitQuickActionPrompt(_ prompt: String) {
         coordinator.submitProgrammatic(text: prompt)
+    }
+
+    func prepareImageEdit(attachmentID: UUID) {
+        coordinator.prepareImageEdit(attachmentID: attachmentID)
     }
 
     func submitSuggestedPrompt(_ prompt: String) {

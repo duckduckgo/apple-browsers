@@ -64,7 +64,7 @@ public final class ListOpenTabsBrowserTool: BrowserTool {
         }
         guard (1...Self.maxLimit).contains(limit) else { return .failure(.invalidArguments) }
 
-        guard let (tabs, selectedTabID) = openTabs(context) else { return .failure(.unavailable) }
+        guard let (tabs, selectedTabID) = openTabs(context) else { return .failure(.unavailableBecause(.noWindow)) }
         let webTabs = tabs.filter { ["http", "https"].contains($0.url.scheme?.lowercased() ?? "") }
         let pages: [JSONValue] = webTabs.prefix(limit).map { tab in
             [
@@ -79,7 +79,7 @@ public final class ListOpenTabsBrowserTool: BrowserTool {
     }
 
     public func clientToolResult(from value: JSONValue) -> BrowserToolResult {
-        guard let tabs = value["tabs"]?.arrayValue else { return .failure(.unavailable) }
+        guard let tabs = value["tabs"]?.arrayValue else { return .failure(.unavailableBecause(.invalidOutput)) }
         return .success(["tabs": .array(tabs.map { tab in
             var fields = tab.objectValue ?? [:]
             fields["title"] = BrowserToolOutputLimits.clip(fields["title"], to: BrowserToolOutputLimits.title)

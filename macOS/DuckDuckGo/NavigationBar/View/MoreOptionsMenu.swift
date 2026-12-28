@@ -93,6 +93,7 @@ final class MoreOptionsMenu: NSMenu, NSMenuDelegate {
     private let appearancePreferences: AppearancePreferences
     private let dockCustomizer: DockCustomization
     private let addToDockMenuAction: AddToDockMenuAction
+    private let pixelFiring: PixelKitFiring?
     private let defaultBrowserPreferences: DefaultBrowserPreferences
     private let featureFlagger: FeatureFlagger
     private let freeTrialBadgePersistor: FreeTrialBadgePersisting
@@ -150,9 +151,11 @@ final class MoreOptionsMenu: NSMenu, NSMenuDelegate {
          freeTrialBadgePersistor: FreeTrialBadgePersisting = FreeTrialBadgePersistor(keyValueStore: UserDefaults.standard),
          winBackOfferVisibilityManager: WinBackOfferVisibilityManaging = NSApp.delegateTyped.winBackOfferVisibilityManager,
          webExtensionAvailability: WebExtensionAvailabilityProviding = NSApp.delegateTyped.webExtensionAvailability,
+         pixelFiring: PixelKitFiring? = PixelKit.shared,
          addToDockMenuAction: AddToDockMenuAction) {
 
         self.addToDockMenuAction = addToDockMenuAction
+        self.pixelFiring = pixelFiring
 
         self.tabCollectionViewModel = tabCollectionViewModel
         self.bookmarkManager = bookmarkManager
@@ -429,6 +432,7 @@ final class MoreOptionsMenu: NSMenu, NSMenuDelegate {
     }
 
     @objc func openExtensionsPreferences(_ sender: NSMenuItem) {
+        pixelFiring?.fire(MoreOptionsMenuPixel.extensionsActionClicked, frequency: .daily)
         actionDelegate?.optionsButtonMenuRequestedExtensionsPreferences(self)
     }
 

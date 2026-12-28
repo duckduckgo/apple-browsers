@@ -1638,8 +1638,11 @@ extension AddressBarTextField: SuggestionViewControllerDelegate {
     private func openPasswordManagerPromo(_ listing: ChromeWebStoreListing) {
         // Hides the suggestions and puts the page's address back.
         clearValue()
+
+        suggestionContainerViewModel?.reportPasswordManagerPromoClicked()
         tabCollectionViewModel?.selectedTabViewModel?.lastAddressBarTextFieldValue = nil
         updateValue(selectedTabViewModel: nil, addressBarString: nil)
+
         Application.appDelegate.windowControllersManager.show(url: listing.storeURL, source: .ui, newTab: true, selected: true)
     }
 

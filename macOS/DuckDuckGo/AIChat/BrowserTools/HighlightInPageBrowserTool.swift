@@ -76,15 +76,16 @@ final class HighlightInPageBrowserTool: BrowserTool {
         switch BrowserToolTargetTab.resolve(tabIDArgument: arguments?["tabId"], context: context, in: windowControllersManager) {
         case .failure(let failure): return .failure(failure)
         case .resolved(let resolvedID, let collection):
+            // `resolve` already ruled out Duck.ai and non-web tabs, so what's left is a page the tab picker excludes.
             guard let resolvedTab = BrowserToolTargetTab.attachableTab(withID: resolvedID, in: collection) else {
-                return .failure(.unavailable)
+                return .failure(.unavailableBecause(.excludedPage))
             }
             tab = resolvedTab
             tabID = resolvedID
         }
 
         // The overlay is shared with Cmd+F; a search the user is in the middle of is not ours to take.
-        guard !highlighter.isFindBarVisible(in: tab) else { return .failure(.unavailable) }
+        guard !highlighter.isFindBarVisible(in: tab) else { return .failure(.unavailableBecause(.findBarOpen)) }
 
         // WebKit finds one string, so the first quote with a hit is painted; the rest are reported
         // through `truncated`.
@@ -139,7 +140,7 @@ final class HighlightInPageBrowserTool: BrowserTool {
     }
 
     func clientToolResult(from value: JSONValue) -> BrowserToolResult {
-        guard var fields = value.objectValue else { return .failure(.unavailable) }
+        guard var fields = value.objectValue else { return .failure(.unavailableBecause(.invalidOutput)) }
         fields["title"] = nil
         fields["url"] = nil
         return .success(.object(fields))

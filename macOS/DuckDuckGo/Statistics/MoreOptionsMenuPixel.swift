@@ -89,6 +89,9 @@ enum MoreOptionsMenuPixel: PixelKit.Event {
     /// Event Trigger: Settings action is clicked
     case settingsActionClicked
 
+    /// Event Trigger: Extensions action is clicked
+    case extensionsActionClicked
+
     // MARK: -
 
     var name: String {
@@ -129,6 +132,8 @@ enum MoreOptionsMenuPixel: PixelKit.Event {
             return "browser_menu_update"
         case .settingsActionClicked:
             return "browser_menu_settings"
+        case .extensionsActionClicked:
+            return "browser_menu_extensions"
         }
     }
 
@@ -160,7 +165,8 @@ enum MoreOptionsMenuPixel: PixelKit.Event {
                 .printActionClicked,
                 .helpActionClicked,
                 .updateActionClicked,
-                .settingsActionClicked:
+                .settingsActionClicked,
+                .extensionsActionClicked:
             return [.pixelSource]
         }
     }

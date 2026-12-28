@@ -27,13 +27,15 @@ extension BookmarkTabBrowserTool {
     convenience init(bookmarksDatabase: CoreDataDatabase, didChange: @escaping @MainActor () -> Void,
                      scopeProvider: @escaping BrowserToolScopeProvider) {
         self.init { tabIDArgument, context in
-            guard let scope = scopeProvider(context) else { return .failure(.unavailable) }
+            guard let scope = scopeProvider(context) else { return .failure(.unavailableBecause(.noWindow)) }
             switch BrowserToolTargetTab.resolve(tabIDArgument: tabIDArgument, context: context, scope: scope) {
             case .failure(let failure): return .failure(failure)
             case .resolved(let tab):
-                guard !tab.isAITab, let link = tab.link,
-                      ["http", "https"].contains(link.url.scheme?.lowercased() ?? ""),
-                      link.url.host?.isEmpty == false else { return .failure(.unavailable) }
+                guard !tab.isAITab else { return .failure(.unavailableBecause(.duckAITab)) }
+                guard let link = tab.link, ["http", "https"].contains(link.url.scheme?.lowercased() ?? "") else {
+                    return .failure(.unavailableBecause(.nonWebTab))
+                }
+                guard link.url.host?.isEmpty == false else { return .failure(.unavailable) }
                 return .success(TabSnapshot(id: tab.uid, url: link.url) { [weak scope, weak tab] in
                     guard let scope, let tab, scopeProvider(context) === scope, scope.accepts(context),
                           scope.contains(tab), !tab.isAITab, let link = tab.link else { return nil }
@@ -60,7 +62,7 @@ extension BookmarkTabBrowserTool {
 private enum BrowserToolBookmarkStore {
     static func stageBookmark(_ url: URL, title: String, folderPath: [String],
                               in context: NSManagedObjectContext) throws -> BookmarkTabBrowserTool.SaveResult {
-        guard let root = BookmarkUtils.fetchRootFolder(context) else { throw BrowserToolFailure.unavailable }
+        guard let root = BookmarkUtils.fetchRootFolder(context) else { throw BrowserToolFailure.unavailableBecause(.storeUnavailable) }
 
         let existing = try existingBookmark(for: url, in: context)
         var folder = root

@@ -1109,8 +1109,19 @@ final class NewTabPageNextStepsSingleCardProviderTests: XCTestCase {
         XCTAssertTrue(testProvider.cards.contains(.passwordManagerInstall))
         XCTAssertFalse(testProvider.cards.contains(.passwordManagerDiscover))
         XCTAssertEqual(testProvider.replacements(for: .passwordManagerInstall), ["extensionName": "1Password"])
-        XCTAssertEqual(testProvider.iconUri(for: .passwordManagerInstall), "https://example.com/1password-80.png")
+        XCTAssertEqual(testProvider.iconUri(for: .passwordManagerInstall), "duck://extension-icon/1password.png")
+        XCTAssertNil(testProvider.iconUri(for: .passwordManagerDiscover))
         XCTAssertNil(testProvider.replacements(for: .passwordManagerDiscover))
+    }
+
+    @MainActor
+    func testWhenTheCatalogOmitsTheIconThenTheInstallCardStillUsesTheBundledIcon() throws {
+        passwordManagerPromoOfferDecider.offer = .install(try onePasswordListing(iconUri: nil), detectedIn: .chrome)
+        persistor.orderedCardIDs = [.passwordManagerInstall]
+        let testProvider = createProvider()
+        triggerNewTabPageView(on: testProvider)
+
+        XCTAssertEqual(testProvider.iconUri(for: .passwordManagerInstall), "duck://extension-icon/1password.png")
     }
 
     @MainActor
@@ -1148,11 +1159,11 @@ final class NewTabPageNextStepsSingleCardProviderTests: XCTestCase {
     // MARK: - Helper Functions
 
     @MainActor
-    private func onePasswordListing() throws -> ChromeWebStoreListing {
-        let settings = ["id": "id",
+    private func onePasswordListing(iconUri: String? = "https://example.com/1password-80.png") throws -> ChromeWebStoreListing {
+        var settings = ["id": "id",
                         "name": "1Password",
-                        "cwsUri": "https://chromewebstore.google.com/detail/1password",
-                        "iconUri": "https://example.com/1password-80.png"]
+                        "cwsUri": "https://chromewebstore.google.com/detail/1password"]
+        settings["iconUri"] = iconUri
         let configuration = MockPrivacyConfiguration()
         configuration.subfeatureSettings = String(data: try JSONEncoder().encode(settings), encoding: .utf8)
         let catalog = ChromeWebStoreCatalog(configurationManager: MockPrivacyConfigurationManager(privacyConfig: configuration),

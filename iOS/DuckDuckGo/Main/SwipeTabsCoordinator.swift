@@ -905,7 +905,7 @@ extension SwipeTabsCoordinator: UICollectionViewDelegate {
         inputController.didMove(toParent: coordinator.parentController)
         let placeholderState = placeholderStateProvider(tab)
         inputController.handler.hasSubmittedPrompt = placeholderState.hasSubmittedPrompt
-        inputController.handler.isImageGenerationSelected = placeholderState.isImageGenerationSelected
+        inputController.handler.imagePromptMode = placeholderState.imageMode
         inputController.apply(
             UTIViewConfig(
                 cardLayout: .flanked(.all),

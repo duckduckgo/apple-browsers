@@ -536,15 +536,12 @@ class AIChatTests: UITestCase {
     // Manually verified on macOS 14 hardware — the feature works correctly.
     func test_closeTabWithDetachedSidebar_showsWarningPopover() throws {
         guard #available(macOS 15, *) else { throw XCTSkip("Floating sidebar UI tests require macOS 15+") }
-        if ProcessInfo.processInfo.isOperatingSystemAtLeast(OperatingSystemVersion(majorVersion: 27, minorVersion: 3, patchVersion: 0)) {
-            throw XCTSkip("Test disabled on macOS 27.3+: XCUITest hover no longer reaches the warning balloon, so its Close Tab button can't be clicked")
-        }
-        addressBarTextField.typeURL(URL(string: "duck://settings/general")!)
+        addressBarTextField.pasteURL(URL(string: "duck://settings/general")!)
         XCTAssertTrue(sidebarButton.waitForExistence(timeout: UITests.Timeouts.elementExistence))
 
         // Open a second tab so closing tab A doesn't close the window
         app.openNewTab()
-        addressBarTextField.typeURL(URL(string: "duck://settings/aichat")!)
+        addressBarTextField.pasteURL(URL(string: "duck://settings/aichat")!)
 
         // Switch back to tab A and detach sidebar
         let tabA = app.tabGroups.matching(identifier: "Tabs").radioButtons.element(boundBy: 0)

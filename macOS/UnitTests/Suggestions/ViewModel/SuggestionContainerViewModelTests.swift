@@ -17,6 +17,7 @@
 //
 
 import Combine
+@_spi(Testing) import PixelKit
 import PrivacyConfig
 import SharedTestUtilities
 import Suggestions
@@ -618,9 +619,31 @@ extension SuggestionContainerViewModelTests {
         XCTAssertEqual(suggestionContainerViewModel.rowContent(at: 0), .suggestion(index: 0))
     }
 
+    func testWhenTheDetectedManagerChanges_ThenOnlyMatchingSuggestionsReportInstall() async throws {
+        let decider = MockPasswordManagerPromoOfferDecider()
+        let pixelKit = PixelKitMock()
+        let promo = ExtensionsPromoDelegate(decider: decider, offerChanges: Empty().eraseToAnyPublisher(),
+                                            source: .addressBarSuggestions, pixelFiring: pixelKit)
+        let onePassword = try makeViewModel(extensionsPromo: promo)
+        decider.offer = .install(onePassword, detectedIn: .chrome)
+        promo.refreshOffer()
+        await show(promo)
+        loadSuggestions()
+
+        let bitwarden = try MockPasswordManagerCatalog().add(.bitwarden, name: "Bitwarden")
+        decider.offer = .install(bitwarden, detectedIn: .chrome)
+        promo.refreshOffer()
+        suggestionContainerViewModel.reportPasswordManagerPromoClicked()
+        suggestionContainerViewModel.dismissPasswordManagerPromo()
+
+        let install = ["source": "address_bar_suggestions", "offer": "install", "extension": "onePassword"]
+        let discover = ["source": "address_bar_suggestions", "offer": "discover"]
+        XCTAssertEqual(pixelKit.actualFireCalls.map(\.pixel.parameters), [install, discover, discover])
+    }
+
     func testWhenTheDetectedBrowserChanges_ThenTheSamePasswordManagerStaysSelected() async throws {
         let decider = MockPasswordManagerPromoOfferDecider()
-        let extensionsPromo = ExtensionsPromoDelegate(decider: decider, offerChanges: Empty().eraseToAnyPublisher())
+        let extensionsPromo = ExtensionsPromoDelegate(decider: decider, offerChanges: Empty().eraseToAnyPublisher(), source: .addressBarSuggestions)
         let onePassword = try makeViewModel(extensionsPromo: extensionsPromo)
         decider.offer = .install(onePassword, detectedIn: .chrome)
         extensionsPromo.refreshOffer()
@@ -668,7 +691,7 @@ extension SuggestionContainerViewModelTests {
 
     @discardableResult
     private func setUpPromo() throws -> (ExtensionsPromoDelegate, SuggestionRowContent) {
-        let promo = ExtensionsPromoDelegate(decider: MockPasswordManagerPromoOfferDecider(offer: .discover), offerChanges: Empty().eraseToAnyPublisher())
+        let promo = ExtensionsPromoDelegate(decider: MockPasswordManagerPromoOfferDecider(offer: .discover), offerChanges: Empty().eraseToAnyPublisher(), source: .addressBarSuggestions)
         let listing = try makeViewModel(extensionsPromo: promo)
         return (promo, .passwordManagerPromo(listing))
     }

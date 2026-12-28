@@ -196,6 +196,46 @@ public protocol AIChatModelsProviding {
     func fetchModels() async throws -> AIChatModelsResponse
 }
 
+// MARK: - Duck.ai API Requests
+
+/// Builds requests to the Duck.ai API that carry the user's Duck.ai cookies and, on the production host only, their subscription token.
+struct AIChatAPIRequestBuilder {
+    let baseURL: URL
+    let cookieProvider: AIChatCookieProviding
+    let accessTokenProvider: (any SubscriptionTokenProvider)?
+
+    @MainActor
+    func request(path: String) async -> URLRequest {
+        let cookies = await cookieProvider.cookies(for: baseURL)
+        var request = URLRequest(url: baseURL.appendingPathComponent(path), cachePolicy: .reloadIgnoringLocalCacheData)
+        HTTPCookie.requestHeaderFields(with: cookies).forEach {
+            request.addValue($1, forHTTPHeaderField: $0)
+        }
+        if let authorizationHeader = await authorizationHeader() {
+            request.setValue(authorizationHeader, forHTTPHeaderField: "Authorization")
+        }
+        return request
+    }
+
+    private func authorizationHeader() async -> String? {
+        guard baseURL.scheme == "https",
+              baseURL.host == URL.duckAIHost,
+              let accessTokenProvider else {
+            return nil
+        }
+
+        do {
+            let accessToken = try await accessTokenProvider.getAccessToken()
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !accessToken.isEmpty else { return nil }
+            return "Bearer \(accessToken)"
+        } catch {
+            // Signed-out users and unavailable credentials should still receive the anonymous response.
+            return nil
+        }
+    }
+}
+
 // MARK: - Service Implementation
 
 @MainActor
@@ -226,10 +266,8 @@ public final class AIChatModelsService: AIChatModelsProviding {
         return components.url ?? defaultBaseURL
     }
 
-    private let baseURL: URL
     private let session: URLSession
-    private let cookieProvider: AIChatCookieProviding
-    private let accessTokenProvider: (any SubscriptionTokenProvider)?
+    private let requestBuilder: AIChatAPIRequestBuilder
 
     public nonisolated init(
         baseURL: URL = AIChatModelsService.defaultBaseURL,
@@ -237,23 +275,14 @@ public final class AIChatModelsService: AIChatModelsProviding {
         cookieProvider: AIChatCookieProviding = WKHTTPCookieStoreProvider(),
         accessTokenProvider: (any SubscriptionTokenProvider)? = nil
     ) {
-        self.baseURL = baseURL
         self.session = session
-        self.cookieProvider = cookieProvider
-        self.accessTokenProvider = accessTokenProvider
+        self.requestBuilder = AIChatAPIRequestBuilder(baseURL: baseURL,
+                                                      cookieProvider: cookieProvider,
+                                                      accessTokenProvider: accessTokenProvider)
     }
 
     public func fetchModels() async throws -> AIChatModelsResponse {
-        let url = baseURL.appendingPathComponent("duckchat/v1/models")
-
-        let cookies = await cookieProvider.cookies(for: baseURL)
-        var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData)
-        HTTPCookie.requestHeaderFields(with: cookies).forEach {
-            request.addValue($1, forHTTPHeaderField: $0)
-        }
-        if let authorizationHeader = await authorizationHeader() {
-            request.setValue(authorizationHeader, forHTTPHeaderField: "Authorization")
-        }
+        let request = await requestBuilder.request(path: "duckchat/v1/models")
 
         let (data, response) = try await session.data(for: request)
 
@@ -265,24 +294,6 @@ public final class AIChatModelsService: AIChatModelsProviding {
         }
 
         return try JSONDecoder().decode(AIChatModelsResponse.self, from: data)
-    }
-
-    private func authorizationHeader() async -> String? {
-        guard baseURL.scheme == "https",
-              baseURL.host == URL.duckAIHost,
-              let accessTokenProvider else {
-            return nil
-        }
-
-        do {
-            let accessToken = try await accessTokenProvider.getAccessToken()
-                .trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !accessToken.isEmpty else { return nil }
-            return "Bearer \(accessToken)"
-        } catch {
-            // Signed-out users and unavailable credentials should still receive the anonymous models response.
-            return nil
-        }
     }
 
 }

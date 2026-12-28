@@ -108,6 +108,23 @@ final class BookmarkTabBrowserToolTests: XCTestCase {
         XCTAssertEqual(changeCount, 0)
     }
 
+    func testUnbookmarkableTargetsReportWhyTheyAreUnavailable() async throws {
+        let homepage = Tab(uid: "home", fireTab: false)
+        let (tool, context) = makeTool(for: homepage)
+        let home = await tool.execute(arguments: ["tabId": "home"], context: context)
+        XCTAssertEqual(home, .failure(.unavailableBecause(.nonWebTab)))
+
+        let file = Tab(uid: "file", link: Link(title: "File", url: URL(fileURLWithPath: "/tmp/a.html")), fireTab: false)
+        let (fileTool, fileContext) = makeTool(for: file)
+        let fileResult = await fileTool.execute(arguments: ["tabId": "file"], context: fileContext)
+        XCTAssertEqual(fileResult, .failure(.unavailableBecause(.nonWebTab)))
+
+        let noScope = BookmarkTabBrowserTool(bookmarksDatabase: database, didChange: {}) { _ in nil }
+        let missing = await noScope.execute(arguments: ["tabId": "file"], context: fileContext)
+        XCTAssertEqual(missing, .failure(.unavailableBecause(.noWindow)))
+        XCTAssertEqual(changeCount, 0)
+    }
+
     private func makeTool(for target: Tab) -> (BookmarkTabBrowserTool, BrowserToolCallContext) {
         let owner = Tab(uid: "chat", fireTab: false)
         let source = MultiTabAttachmentSource(currentTabID: owner.uid, mode: .normal, tabsProvider: { [owner, target] })

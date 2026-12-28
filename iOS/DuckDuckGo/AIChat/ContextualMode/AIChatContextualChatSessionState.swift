@@ -537,7 +537,9 @@ final class AIChatContextualChatSessionState {
     /// Begin a manual attach operation (user tapped "Attach Page")
     func beginManualAttach(fromFrontend: Bool = false) {
         Logger.aiChat.debug("[SessionState] Manual attach requested (frontend: \(fromFrontend))")
-        pendingSignalsOnlyCollection = false
+        if isAutoAttachSuppressedForImageDraft {
+            pendingSignalsOnlyCollection = false
+        }
         pixelHandler.beginManualAttach()
         isManualAttachInProgress = true
         isManualAttachFromFrontend = fromFrontend
@@ -783,7 +785,9 @@ final class AIChatContextualChatSessionState {
 
     /// Ends in-flight attach work when a sheet session ends.
     func handleSheetDismissed() {
-        pendingSignalsOnlyCollection = false
+        if isAutoAttachSuppressedForImageDraft {
+            pendingSignalsOnlyCollection = false
+        }
         isAutomaticAttachInProgress = false
         if isManualAttachInProgress {
             isManualAttachInProgress = false

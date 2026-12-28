@@ -125,7 +125,7 @@ final class AIChatContextualSheetCoordinator {
     let pageContextHandler: AIChatPageContextHandling
     private let tabURLPublishers: AIChatTabURLPublishers
     private var contextUpdateCancellable: AnyCancellable?
-    private var isClearingStaleContext = false
+    private var isClearingStaleImageDraftContext = false
     private var userReadFailureCancellable: AnyCancellable?
     /// A user-requested page attach whose result hasn't arrived yet; automatic collection never sets it.
     private var pendingUserPageRead: (isAwaiting: Bool, failure: PageContextExtractionOutcome?) = (false, nil)
@@ -411,7 +411,7 @@ final class AIChatContextualSheetCoordinator {
         await discardActiveChatIfDeleted()
         guard canPresent(), canDraftLongPressImage else { return false }
 
-        presentPreparedSheet(from: presentingViewController, skippingAutoAttach: true, promotingFloatingInput: true)
+        presentPreparedSheet(from: presentingViewController, skippingAutoAttach: true, openingImageDraft: true)
         guard isSheetPresented, let persistentUTIHost else { return false }
         let removedAutomaticAttachment = sessionState.beginLongPressImageDraft(sourceURL: currentPageURL)
         let removedStaleAttachment = clearStaleManualContextIfNeeded()
@@ -433,10 +433,10 @@ final class AIChatContextualSheetCoordinator {
                                       skippingAutoAttach: Bool,
                                       attachingPage: Bool = false,
                                       opensOntoSubmittedChat: Bool = false,
-                                      promotingFloatingInput: Bool = false) {
+                                      openingImageDraft: Bool = false) {
         sessionState.refreshAutoAttachSetting()
         sessionState.updateUnifiedToggleInputActive(isWebUTIEnabled, isImmediateContextual: isImmediateContextualUTIEnabled)
-        clearStaleManualContextIfNeeded()
+        clearStaleManualContextIfNeeded(openingImageDraft: openingImageDraft)
         // Before collecting: the offer needs `hasActiveChat`, which a restore is what establishes.
         if let restoreURL {
             sessionState.restoreChat(with: restoreURL)
@@ -450,12 +450,13 @@ final class AIChatContextualSheetCoordinator {
             isCollectingPageContext = true
         } else {
             isCollectingPageContext = collectContextForNewSession(skippingAutoAttach: skippingAutoAttach,
-                                                                  isColdRestore: restoreURL != nil)
+                                                                  isColdRestore: restoreURL != nil,
+                                                                  openingImageDraft: openingImageDraft)
         }
 
         stopSessionTimer()
 
-        if promotingFloatingInput, isFloatingInputPresented {
+        if openingImageDraft, isFloatingInputPresented {
             promoteFloatingInputToSheet(opensOntoSubmittedChat: opensOntoSubmittedChat)
         } else if let sheetViewController {
             presentExistingSheet(sheetViewController, from: presentingViewController,
@@ -732,16 +733,20 @@ final class AIChatContextualSheetCoordinator {
 
     /// Returns whether an extraction that can put a chip on the input is now under way.
     @discardableResult
-    private func collectContextForNewSession(skippingAutoAttach: Bool = false, isColdRestore: Bool = false) -> Bool {
+    private func collectContextForNewSession(skippingAutoAttach: Bool = false,
+                                             isColdRestore: Bool = false,
+                                             openingImageDraft: Bool = false) -> Bool {
         if !skippingAutoAttach {
             sessionState.allowAutoAttachForRegularEntry()
         }
 
-        if skippingAutoAttach || sessionState.isAutoAttachSuppressedForImageDraft {
+        let isImageDraft = openingImageDraft || sessionState.isAutoAttachSuppressedForImageDraft
+        if skippingAutoAttach || isImageDraft {
             sessionState.suppressAutoAttachForEntry()
             // An already-attached page keeps its own signals, and pushing the stripped signals-only
             // payload over it would clear the attached context on the frontend.
-            if currentPageURL != nil, sessionState.intendedAttachedContext == nil, !sessionState.isManualAttachInProgress {
+            let isAttachingPageToImageDraft = isImageDraft && sessionState.isManualAttachInProgress
+            if currentPageURL != nil, sessionState.intendedAttachedContext == nil, !isAttachingPageToImageDraft {
                 sessionState.markPendingSignalsOnlyCollection()
                 return pageContextHandler.triggerContextCollection(trigger: .tabContent)
             }
@@ -1106,7 +1111,7 @@ final class AIChatContextualSheetCoordinator {
     private func shouldCollectSignalsOnly(forColdRestore: Bool = false) -> Bool {
         (forColdRestore || !sessionState.hasActiveChat)
             && !sessionState.canAutomaticallyAttachPage
-            && !sessionState.isManualAttachInProgress
+            && !(sessionState.isAutoAttachSuppressedForImageDraft && sessionState.isManualAttachInProgress)
             && !sessionState.shouldSuspendSuggestionsRefresh
     }
 
@@ -1358,7 +1363,7 @@ private extension AIChatContextualSheetCoordinator {
         contextUpdateCancellable = pageContextHandler.contextPublisher
             .dropFirst()
             // Clearing a stale attachment emits nil synchronously, without completing a page read.
-            .filter { [weak self] context in context != nil || self?.isClearingStaleContext != true }
+            .filter { [weak self] context in context != nil || self?.isClearingStaleImageDraftContext != true }
             .receive(on: DispatchQueue.main)
             .sink { [weak self] contextData in
                 self?.handleContextDataUpdate(contextData)
@@ -1420,12 +1425,12 @@ private extension AIChatContextualSheetCoordinator {
     }
 
     @discardableResult
-    func clearStaleManualContextIfNeeded() -> Bool {
+    func clearStaleManualContextIfNeeded(openingImageDraft: Bool = false) -> Bool {
         guard sessionState.clearManualContextIfStale(for: currentPageURL) else { return false }
 
-        isClearingStaleContext = true
+        isClearingStaleImageDraftContext = openingImageDraft || sessionState.isAutoAttachSuppressedForImageDraft
         pageContextHandler.clearAttachedContext()
-        isClearingStaleContext = false
+        isClearingStaleImageDraftContext = false
         persistentUTIHost?.clearAttachedContext()
         return true
     }

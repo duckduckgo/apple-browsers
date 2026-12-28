@@ -323,8 +323,7 @@ final class IPadOmnibarAttachmentController {
             tabActionHandler: { [weak self] candidate, isAttached, origin in
                 guard isTabSelectionAvailable(), let self else { return .rejected }
                 return self.setTabAttachment(candidate, isAttached: isAttached, origin: origin)
-            },
-            showsRecentTabs: false
+            }
         )
     }
 

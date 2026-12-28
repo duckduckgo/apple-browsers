@@ -18,6 +18,7 @@
 //
 
 import AIChat
+import AppStatistics
 import Combine
 import DesignResourcesKit
 import FeatureFlags_iOS
@@ -34,6 +35,7 @@ final class IPadOmnibarAttachmentControllerTests: XCTestCase {
     private var store: UTIModelStore!
     private var strip: UnifiedToggleInputAttachmentsStripView!
     private var preferences: StubAttachmentPreferences!
+    private var tabDraft: IPadOmnibarDraft!
 
     override func setUp() {
         super.setUp()
@@ -58,6 +60,7 @@ final class IPadOmnibarAttachmentControllerTests: XCTestCase {
         store = nil
         strip = nil
         preferences = nil
+        tabDraft = nil
         super.tearDown()
     }
 
@@ -378,7 +381,96 @@ final class IPadOmnibarAttachmentControllerTests: XCTestCase {
         }
     }
 
+    // MARK: - Recent Tabs
+
+    func testMenuListsRecentTabsFirstAndKeepsAddTabs() throws {
+        let sut = makeTabController(tabs: [makeTab(id: "one"), makeTab(id: "two")])
+
+        let menu = try XCTUnwrap(sut.makeMenu())
+
+        XCTAssertEqual((menu.children.first as? UIMenu)?.title, UserText.aiChatAttachmentRecentTabsSectionTitle)
+        XCTAssertEqual(try recentTabActions(in: sut).map(\.title), ["one", "two"])
+        XCTAssertTrue(menu.children.contains { ($0 as? UIAction)?.title == UserText.aiChatAttachmentOptionAddTabs })
+    }
+
+    func testChoosingARecentTabAddsItsChipHonorsTheLimitAndRemovesItAgain() throws {
+        guard #available(iOS 16, *) else { throw XCTSkip("UIAction.performWithSender requires iOS 16") }
+        let sut = makeTabController(tabs: [makeTab(id: "one"), makeTab(id: "two")], limit: 1)
+
+        try recentTabActions(in: sut)[0].performWithSender(nil, target: nil)
+
+        XCTAssertEqual(strip.attachments.compactMap(\.tabAttachment?.tabId), ["one"])
+        var actions = try recentTabActions(in: sut)
+        XCTAssertEqual(actions.map(\.state), [.on, .off])
+        XCTAssertFalse(actions[0].attributes.contains(.disabled))
+        XCTAssertTrue(actions[1].attributes.contains(.disabled))
+
+        actions[0].performWithSender(nil, target: nil)
+
+        XCTAssertTrue(strip.attachments.isEmpty)
+        actions = try recentTabActions(in: sut)
+        XCTAssertEqual(actions.map(\.state), [.off, .off])
+        XCTAssertFalse(actions[1].attributes.contains(.disabled))
+    }
+
+    func testSendingIncludesATabChosenFromRecentTabs() throws {
+        guard #available(iOS 16, *) else { throw XCTSkip("UIAction.performWithSender requires iOS 16") }
+        let sut = makeTabController(tabs: [makeTab(id: "one")])
+        XCTAssertNil(sut.takeTabAttachmentRequest())
+
+        try recentTabActions(in: sut)[0].performWithSender(nil, target: nil)
+
+        XCTAssertNotNil(sut.takeTabAttachmentRequest())
+    }
+
+    func testRecentTabsStayInTheBrowsingModeOfTheNewTab() throws {
+        let tabs = [makeTab(id: "normal"), makeTab(id: "fire", fire: true)]
+
+        XCTAssertEqual(try recentTabActions(in: makeTabController(tabs: tabs, mode: .normal)).map(\.title), ["normal"])
+        XCTAssertEqual(try recentTabActions(in: makeTabController(tabs: tabs, mode: .fire)).map(\.title), ["fire"])
+    }
+
+    func testMenuHasNoTabActionsWhenTabAttachmentsAreUnavailable() throws {
+        store.models = [makeModel(id: "gpt-5.2", supportsImageUpload: true)]
+        let sut = makeTabController(tabs: [makeTab(id: "one")], limit: nil)
+
+        let menu = try XCTUnwrap(sut.makeMenu())
+
+        XCTAssertFalse(menu.children.contains { $0 is UIMenu })
+        XCTAssertFalse(menu.children.contains { ($0 as? UIAction)?.title == UserText.aiChatAttachmentOptionAddTabs })
+    }
+
+    func testMenuHasNoTabActionsWhenTabSelectionIsNotAllowed() throws {
+        store.models = [makeModel(id: "gpt-5.2", supportsImageUpload: true)]
+        let sut = makeTabController(tabs: [makeTab(id: "one")])
+        sut.isTabSelectionAllowed = { false }
+
+        let menu = try XCTUnwrap(sut.makeMenu())
+
+        XCTAssertFalse(menu.children.contains { $0 is UIMenu })
+        XCTAssertFalse(menu.children.contains { ($0 as? UIAction)?.title == UserText.aiChatAttachmentOptionAddTabs })
+    }
+
     // MARK: - Helpers
+
+    private func makeTabController(tabs: [Tab], mode: BrowsingMode = .normal, limit: Int? = 3) -> IPadOmnibarAttachmentController {
+        let controller = IPadOmnibarAttachmentController(store: store, pixelFiring: nil, tabAttachmentFeature: StubTabAttachmentFeature(limit: limit))
+        controller.attachmentsStripView = strip
+        controller.isTabSelectionAllowed = { true }
+        tabDraft = IPadOmnibarDraft()
+        controller.bindDraft(tabDraft, tabAttachmentSource: .init(currentTabID: "new-tab", mode: mode, tabsProvider: { tabs }))
+        sut = controller
+        return controller
+    }
+
+    private func makeTab(id: TabUID, fire: Bool = false) -> Tab {
+        Tab(uid: id, link: Link(title: id, url: URL(string: "https://example.com/\(id)")!), fireTab: fire)
+    }
+
+    private func recentTabActions(in controller: IPadOmnibarAttachmentController) throws -> [UIAction] {
+        let section = try XCTUnwrap(controller.makeMenu()?.children.first as? UIMenu)
+        return section.children.compactMap { $0 as? UIAction }
+    }
 
     private func makeFooterErrorsController() -> IPadOmnibarAttachmentController {
         let controller = IPadOmnibarAttachmentController(store: store, attachmentErrors: UTIAttachmentErrorSlot(schedule: { _, _ in }),
@@ -1437,6 +1529,15 @@ final class IPadOmnibarAttachmentControllerPastedTextTests: XCTestCase {
 
 private struct DraftIPadIdiomProvider: UserInterfaceIdiomProviding {
     let userInterfaceIdiom: UIUserInterfaceIdiom = .pad
+}
+
+private struct StubTabAttachmentFeature: AIChatContextualAttachMoreTabsFeatureProviding {
+    let limit: Int?
+    var state: AIChatContextualAttachMoreTabsState { limit.map { .available(maximumTabAttachmentCount: $0) } ?? .unavailable }
+    func isDrawerPromoAvailable(isCurrentDisplay: Bool) -> Bool { false }
+    func recordDrawerPromoDisplay() {}
+    func dismissDrawerPromo() {}
+    func recordTabAttachment() {}
 }
 
 private final class StubAttachmentPreferences: AIChatPreferencesPersisting {

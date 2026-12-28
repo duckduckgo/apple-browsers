@@ -110,8 +110,7 @@ final class UnifiedToggleInputAttachmentPresenter: NSObject {
         isTabSelectionAvailable: @escaping () -> Bool = { false },
         tabActionHandler: ((MultiTabAttachmentCandidate, Bool, TabAttachmentOrigin) -> TabAttachmentSelectionResult)? = nil,
         isSimplified: Bool = false,
-        tools: UTIAttachMenuTools? = nil,
-        showsRecentTabs: Bool = true
+        tools: UTIAttachMenuTools? = nil
     ) -> UIMenu? {
         let canAttachPhoto = photoSelectionLimit > 0
         let canTakePhoto = canAttachPhoto && UIImagePickerController.isSourceTypeAvailable(.camera)
@@ -175,7 +174,7 @@ final class UnifiedToggleInputAttachmentPresenter: NSObject {
                           attachableTabs: attachableTabs,
                           attachedTabIds: attachedTabIds,
                           attachmentLimit: tabAttachmentLimit,
-                          showsRecentTabs: showsRecentTabs && !isSimplified,
+                          showsRecentTabs: !isSimplified,
                           isAvailable: isTabSelectionAvailable,
                           onItemSelected: onItemSelected,
                           tabActionHandler: tabActionHandler)

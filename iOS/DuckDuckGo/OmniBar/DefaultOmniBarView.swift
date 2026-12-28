@@ -637,7 +637,9 @@ final class DefaultOmniBarView: UIView, OmniBarView, ExpandableOmniBarView {
     }
 
     let attachButton: UIButton = {
-        let button = UIButton(type: .system)
+        let button = FadingMenuButton(type: .system)
+        // Attaching a tab from the menu moves this row. A morph would hold the button at its old position.
+        button.fadesMenuOnDismissal = { true }
         button.translatesAutoresizingMaskIntoConstraints = false
         button.accessibilityIdentifier = "AIChat.Omnibar.iPad.Attach"
         button.accessibilityLabel = UserText.aiChatToolbarAttachButtonAccessibilityLabel

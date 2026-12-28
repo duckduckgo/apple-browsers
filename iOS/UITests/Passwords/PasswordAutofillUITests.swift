@@ -22,6 +22,10 @@ import UITestingSupport
 
 final class PasswordAutofillUITests: UITestCase {
 
+    override var additionalLaunchProfile: [String: Any] {
+        ["debug.disableAnimations": true]
+    }
+
     private let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
     private let username = "test@example.com"
     // UserSession's default foreground authentication timeout.

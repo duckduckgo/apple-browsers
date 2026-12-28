@@ -546,8 +546,12 @@ final class AIChatContextualUTIHost: UnifiedToggleInputDelegate, AIChatContextua
         coordinator.beginContextualInputPresentation()
     }
 
-    func endPresentation() {
-        coordinator.endContextualInputPresentation()
+    func endPresentation(preservingPendingImageDraft: Bool = false) {
+        coordinator.endContextualInputPresentation(preservingPendingImageDraft: preservingPendingImageDraft)
+    }
+
+    func cancelLongPressImagePreparation() {
+        coordinator.cancelContextualLongPressImagePreparation()
     }
 
     /// Without the floating input, the sheet's input never collapses to the pill.

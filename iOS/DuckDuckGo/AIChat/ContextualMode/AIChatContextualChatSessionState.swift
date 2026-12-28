@@ -931,7 +931,7 @@ private extension AIChatContextualChatSessionState {
                     Logger.aiChat.debug("[SessionState] Ignoring stale auto-attach echo for already-delivered context")
                 } else {
                     chipState = .attached(context)
-                    if previousContext.contextData.url != context.contextData.url {
+                    if !isSamePageDocument(previousContext.contextData.url, context.contextData.url) {
                         isAttachedContextAutomatic = true
                     }
                     didUpdateAttachment = true
@@ -945,6 +945,12 @@ private extension AIChatContextualChatSessionState {
         if didUpdateAttachment || shouldDeliverToFrontendBridge(context.contextData) {
             emitDeliveryIfNeeded(context.contextData)
         }
+    }
+
+    private func isSamePageDocument(_ first: String, _ second: String) -> Bool {
+        guard first != second else { return true }
+        guard let firstURL = URL(string: first), let secondURL = URL(string: second) else { return false }
+        return firstURL.equals(secondURL, by: .sameDocument)
     }
 
     /// Whether `context` is a passive same-page re-collection already submitted with no navigation since.

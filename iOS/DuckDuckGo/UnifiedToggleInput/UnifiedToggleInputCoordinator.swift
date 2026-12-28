@@ -329,7 +329,8 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
 
     private var currentLongPressImageInput: LongPressImageInput? {
         if host == .contextualChat {
-            return isContextualInputPresented ? .contextualChat : nil
+            // This input belongs to one chat, including while its sidebar is offscreen.
+            return .contextualChat
         }
         return currentTabUID.map(LongPressImageInput.tab)
     }
@@ -2875,13 +2876,20 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
         syncInputOutcomeMeasurement()
     }
 
-    func endContextualInputPresentation() {
+    func endContextualInputPresentation(preservingPendingImageDraft: Bool = false) {
         multiTabPromotionSource?.endPresentation()
         footerController?.refreshMultiTabPromotion()
         isContextualInputPresented = false
-        longPressImagePreparations.removeValue(forKey: .contextualChat)
+        if !preservingPendingImageDraft {
+            longPressImagePreparations.removeValue(forKey: .contextualChat)
+        }
         updateInitialPromptPreparationState()
         syncInputOutcomeMeasurement()
+    }
+
+    func cancelContextualLongPressImagePreparation() {
+        guard longPressImagePreparations.removeValue(forKey: .contextualChat) != nil else { return }
+        updateInitialPromptPreparationState()
     }
 
     func configureTabAttachments(source: MultiTabAttachmentSource?,
@@ -3136,6 +3144,7 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
     }
 
     func prepareLongPressImage(load: @escaping @MainActor (AIChatAttachmentFileLimits?) async -> UIImage?) {
+        guard isContextualInputPresented else { return }
         prepareLongPressImage(in: .contextualChat, load: load)
     }
 

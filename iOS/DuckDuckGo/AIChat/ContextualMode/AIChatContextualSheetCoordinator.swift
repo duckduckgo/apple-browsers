@@ -882,7 +882,7 @@ final class AIChatContextualSheetCoordinator {
         }
         park(sheetViewController, leavingSidebarOf: sidebarHost, animated: false)
         isAwayWithTab = true
-        persistentUTIHost?.endPresentation()
+        persistentUTIHost?.endPresentation(preservingPendingImageDraft: true)
         // Leaving the tab still ends the visit to Duck.ai, as it did when leaving closed the chat.
         delegate?.aiChatContextualSheetCoordinatorDidCloseSurface(self, chatDeleted: false)
     }
@@ -1044,6 +1044,7 @@ final class AIChatContextualSheetCoordinator {
         let sheetInSidebar = isSheetInSidebar ? sheetViewController : nil
         let parkedSheet = parkedSheetViewController
         parkedSheetViewController = nil
+        persistentUTIHost?.cancelLongPressImagePreparation()
         persistentUTIHost?.discardTabAttachments()
         selectionJourneyInstrumentation.selectionsCleared(reason: reason)
         sheetViewController?.notifySheetDismissed()

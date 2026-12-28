@@ -605,6 +605,20 @@ final class AIChatContextualChatSessionStateTests: XCTestCase {
         XCTAssertFalse(sessionState.shouldTriggerAutoCollect(for: destinationURL))
     }
 
+    func testImageDraftKeepsManualAttachmentAfterAutomaticSameDocumentRefresh() {
+        mockSettings.isAutomaticContextAttachmentEnabled = true
+        let sourceURL = URL(string: "https://example.com/image")!
+        let anchorURL = URL(string: "https://example.com/image#details")!
+        sessionState.attachContextFromSuggestionTap(makeTestContext(url: sourceURL.absoluteString))
+        sessionState.updateContext(makeTestContext(url: anchorURL.absoluteString))
+        XCTAssertEqual(sessionState.intendedAttachedContext?.contextData.url, anchorURL.absoluteString)
+
+        let removedAutomaticAttachment = sessionState.beginLongPressImageDraft(sourceURL: anchorURL)
+
+        XCTAssertFalse(removedAutomaticAttachment)
+        XCTAssertEqual(sessionState.intendedAttachedContext?.contextData.url, anchorURL.absoluteString)
+    }
+
     func testManualAttachWithAutoAttachOffStaysStickyAcrossNavigationWhileSheetIsOpen() {
         mockSettings.isAutomaticContextAttachmentEnabled = false
         sessionState.beginManualAttach()

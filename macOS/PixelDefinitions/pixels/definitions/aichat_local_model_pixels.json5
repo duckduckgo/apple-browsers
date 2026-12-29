@@ -98,6 +98,34 @@
             }
         ]
     },
+    "aichat_local_model_promo_not_shown_macos": {
+        "description": "Duck.ai asked for the pop-up that offers on-device page summaries, but the app couldn't show it, so the page was told No Thanks. Tells apart someone who was never asked from someone whose pop-up never appeared.",
+        "owners": ["tomasstrba"],
+        "triggers": ["exception"],
+        "suffixes": ["daily_count"],
+        "parameters": [
+            "appVersion",
+            "channel",
+            {
+                "key": "surface",
+                "description": "Which offer: duckai is the pop-up Duck.ai asks the app to show.",
+                "type": "string",
+                "enum": ["duckai"]
+            },
+            {
+                "key": "engine",
+                "description": "The engine the pop-up would have offered: system is Apple Intelligence, downloaded is the model the app downloads.",
+                "type": "string",
+                "enum": ["system", "downloaded"]
+            },
+            {
+                "key": "reason",
+                "description": "Why: no_window is a page with no window, hidden_window is a hidden or minimized window, refused is AppKit not showing the pop-up.",
+                "type": "string",
+                "enum": ["no_window", "hidden_window", "refused"]
+            }
+        ]
+    },
     "aichat_local_model_selected_macos": {
         "description": "The user, or the app's one-time automatic opt-in (source auto), changed who writes page summaries: turned Apple Intelligence on, installed the downloaded model, or went back to the cloud by turning it off, stopping the download or uninstalling. When Apple Intelligence was turned on before and writes summaries again, stopping the download or uninstalling sends engine system instead. Try Again after a failed download is not a change.",
         "owners": ["tomasstrba"],

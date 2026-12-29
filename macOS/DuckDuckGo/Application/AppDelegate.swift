@@ -1202,7 +1202,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             : nil
         localModelService = AIChatLocalModelService(featureFlagger: featureFlagger,
                                                      downloadableModel: downloadableModel,
-                                                     autoOptInDefaults: .standard)
+                                                     autoOptInDefaults: .standard,
+                                                     isAIFeaturesOn: { [aiChatMenuConfiguration] in aiChatMenuConfiguration.shouldDisplayAnyAIChatFeature },
+                                                     aiFeaturesUpdates: aiChatMenuConfiguration.valuesChangedPublisher.eraseToAnyPublisher())
 
         contentScopePreferences = ContentScopePreferences(windowControllersManager: windowControllersManager)
         webTrackingProtectionPreferences = WebTrackingProtectionPreferences(persistor: WebTrackingProtectionPreferencesUserDefaultsPersistor(), windowControllersManager: windowControllersManager)

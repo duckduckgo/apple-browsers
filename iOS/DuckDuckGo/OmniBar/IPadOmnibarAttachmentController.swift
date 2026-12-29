@@ -366,6 +366,8 @@ final class IPadOmnibarAttachmentController {
             addAttachment(.tab(attachment), to: draft)
             prepareTabAttachment(attachment, in: draft)
             guard tabAttachmentPreparations[attachment.id] != nil else { return .rejected }
+            pixelFiring?.fire(MultiTabAttachmentPixel(action: .attached, source: origin,
+                                                      attribution: .init(surface: .addressBar, pageType: .unknown)), frequency: .dailyAndCount)
         } else {
             return .unchanged
         }

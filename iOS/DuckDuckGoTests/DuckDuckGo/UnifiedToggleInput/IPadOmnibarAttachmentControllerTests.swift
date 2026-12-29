@@ -423,6 +423,23 @@ final class IPadOmnibarAttachmentControllerTests: XCTestCase {
         XCTAssertNotNil(sut.takeTabAttachmentRequest())
     }
 
+    func testRecentTabsReportsOnlySuccessfulAttachmentsFromTheAddressBar() throws {
+        guard #available(iOS 16, *) else { throw XCTSkip("UIAction.performWithSender requires iOS 16") }
+        let pixels = PixelKitMock()
+        let sut = makeTabController(tabs: [makeTab(id: "one"), makeTab(id: "two")], limit: 1, pixelFiring: pixels)
+        let actions = try recentTabActions(in: sut)
+        let first = try XCTUnwrap(actions.first { $0.title == "one" })
+        let second = try XCTUnwrap(actions.first { $0.title == "two" })
+
+        first.performWithSender(nil, target: nil)
+        first.performWithSender(nil, target: nil)
+        second.performWithSender(nil, target: nil)
+
+        let attachedCalls = pixels.actualFireCalls.filter { $0.pixel.name == "aichat_unified_input_tab_attached" }
+        XCTAssertEqual(attachedCalls.map(\.pixel.parameters), [["surface": "address_bar", "page_type": "unknown", "source": "recent_tabs"]])
+        XCTAssertEqual(attachedCalls.map(\.frequency), [.dailyAndCount])
+    }
+
     func testRecentTabsPrioritizeTheCurrentPageAndSendItWithOtherSelectedTabs() async throws {
         guard #available(iOS 16, *) else { throw XCTSkip("UIAction.performWithSender requires iOS 16") }
         let current = makeTab(id: "current", lastViewed: Date(timeIntervalSince1970: 1))
@@ -485,8 +502,9 @@ final class IPadOmnibarAttachmentControllerTests: XCTestCase {
     // MARK: - Helpers
 
     private func makeTabController(tabs: [Tab], mode: BrowsingMode = .normal, limit: Int? = 3, currentTabID: TabUID = "new-tab",
+                                   pixelFiring: PixelFiring? = nil,
                                    pageProvider: @escaping (Tab) -> MultiTabAttachmentPage? = { _ in nil }) -> IPadOmnibarAttachmentController {
-        let controller = IPadOmnibarAttachmentController(store: store, pixelFiring: nil, tabAttachmentFeature: StubTabAttachmentFeature(limit: limit))
+        let controller = IPadOmnibarAttachmentController(store: store, pixelFiring: pixelFiring, tabAttachmentFeature: StubTabAttachmentFeature(limit: limit))
         controller.attachmentsStripView = strip
         controller.isTabSelectionAllowed = { true }
         tabDraft = IPadOmnibarDraft()

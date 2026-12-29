@@ -380,7 +380,7 @@ public final class AIChatLocalModelService: AIChatLocalModelServing {
     }
 
     /// Back to a device that never set up local summaries: no downloaded model, no saved choice, and the
-    /// automatic opt-in not yet run, so it runs again at the next launch or return to the app. Sends no pixels, for the debug menus.
+    /// automatic opt-in not yet run, so it runs again by the next launch or return to the app. Sends no pixels, for the debug menus.
     public func resetLocalSummaries() {
         uninstallDownloadableModel()
         storage.removeSavedPageSummariesModel()

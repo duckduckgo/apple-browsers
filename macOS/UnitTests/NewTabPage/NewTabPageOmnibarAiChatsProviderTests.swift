@@ -400,6 +400,7 @@ private final class MockAiChatsConfigProvider: NewTabPageOmnibarConfigProviding 
     var suggestedPromptsPublisher: AnyPublisher<Void, Never> { Empty<Void, Never>().eraseToAnyPublisher() }
     var promptSuggestions: NewTabPageDataModel.OmnibarPromptSuggestions?
     var promptSuggestionsPublisher: AnyPublisher<Void, Never> { Empty<Void, Never>().eraseToAnyPublisher() }
+    var isPdfInspectionEnabled: Bool = false
     var isPastedTextEnabled: Bool = false
     var pastedTextLimits: NewTabPageDataModel.OmnibarPastedTextLimits?
     var pastedTextConfigPublisher: AnyPublisher<Void, Never> { Empty<Void, Never>().eraseToAnyPublisher() }

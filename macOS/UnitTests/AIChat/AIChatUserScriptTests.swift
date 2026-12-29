@@ -1389,7 +1389,7 @@ private final class ClientToolsDocumentWebView: WKWebView {
     override var url: URL? { documentURL }
     override var isLoading: Bool { documentIsLoading }
 
-    override func evaluateJavaScript(_ javaScriptString: String, completionHandler: ((Any?, (any Error)?) -> Void)? = nil) {
+    override func evaluateJavaScript(_ javaScriptString: String, completionHandler: (@MainActor @Sendable (Any?, (any Error)?) -> Void)? = nil) {
         evaluatedScripts.append(javaScriptString)
         completionHandler?(nil, nil)
     }

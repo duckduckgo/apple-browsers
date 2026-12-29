@@ -93,7 +93,7 @@ final class NativeMessagingHandler: WebExtensionNativeMessagingHandling {
     }
 
     /// One reply is enough for `sendNativeMessage`, so the wait has a bound.
-    static let defaultSingleMessageTimeout: TimeInterval = 10
+    nonisolated static let defaultSingleMessageTimeout: TimeInterval = 10
 
     private let singleMessageTimeout: TimeInterval
 

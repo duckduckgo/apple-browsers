@@ -19,7 +19,6 @@
 
 import UIKit
 import WebKit
-import Core
 
 class CookieDebugViewController: UITableViewController {
 

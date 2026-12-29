@@ -27,6 +27,8 @@ APP_ID = com.duckduckgo.mobile.ios.alpha
 
 // A prefix for group ids. Must start with "group.".
 GROUP_ID_PREFIX = group.com.duckduckgo.alpha
+DDG_BUILD_CHANNEL = alpha
+DDG_BUILD_CHANNEL[config=Alpha Debug] = alpha-debug
 STATISTICS_APP_GROUP = $(GROUP_ID_PREFIX).statistics
 
 // The keychain access group for subscriptions
@@ -42,5 +44,7 @@ VPN_APP_GROUP = $(GROUP_ID_PREFIX).netp
 OTHER_SWIFT_FLAGS[config=Alpha][arch=*][sdk=*] = $(inherited) -assert-config Release
 
 COMPILATION_CACHE_ENABLE_CACHING = YES
+
+SWIFT_EMIT_LOC_STRINGS = YES
 
 #include? "../LocalOverrides.xcconfig"

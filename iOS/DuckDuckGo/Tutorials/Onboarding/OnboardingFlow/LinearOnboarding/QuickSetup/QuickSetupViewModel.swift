@@ -18,8 +18,11 @@
 //
 
 import Combine
+import FeatureFlags_iOS
 import Foundation
+import Onboarding
 import Persistence
+import PrivacyConfig
 import SetDefaultBrowserCore
 import class UIKit.UIApplication
 
@@ -29,6 +32,11 @@ enum ReturningUserIntroRouting: Equatable {
     case legacy
     /// All three open Quick Setup; "Restore My Stuff" starts the restore first.
     case quickSetup
+
+    /// Only the experiment's treatment cohort gets Quick Setup; control and unenrolled devices keep the legacy screens.
+    init(cohort: (any FeatureFlagCohortDescribing)?) {
+        self = (cohort as? FeatureFlag.OnboardingReinstallerQuickSetupCohort) == .treatment ? .quickSetup : .legacy
+    }
 }
 
 enum QuickSetupItem: CaseIterable {
@@ -194,6 +202,16 @@ final class QuickSetupViewModel: ObservableObject {
         visibleItems.contains(.addressBarMode) ? searchExperienceProvider.didEnableAIChatSearchInputDuringOnboarding : true
     }
 
+    /// What "Start Browsing" reports. Default browser is `on` or `off` only when a check after a tap answered.
+    var startBrowsingSelection: OnboardingSharedPixelEvent.QuickSetupEvent.Selection {
+        .init(
+            setAsDefault: defaultBrowserStatus.pixelValue,
+            addToDock: tutorialSettings.hasOpenedAddToDockFromQuickSetup ? .tapped : .notTapped,
+            addressBar: addressBarPositionStore.currentAddressBarPosition.pixelValue,
+            inputType: enablesAIChatSearchInput ? .searchAndDuckAI : .search
+        )
+    }
+
     /// iOS rate-limits the default browser check, so check once per tap on the row.
     private func checkDefaultBrowserIfPending() {
         guard store.quickSetupDefaultBrowserStatus == .checkPending else { return }
@@ -255,6 +273,13 @@ private extension AddressBarPosition {
         }
     }
 
+    var pixelValue: OnboardingSharedPixelEvent.AddressBarPositionEvent.Value {
+        switch self {
+        case .top: .top
+        case .bottom: .bottom
+        }
+    }
+
 }
 
 private extension DefaultBrowserStatus {
@@ -272,6 +297,14 @@ private extension DefaultBrowserStatus {
         case .assumedOff, .checkPending, .off: .off
         case .on: .on
         case .unknown: nil
+        }
+    }
+
+    var pixelValue: OnboardingSharedPixelEvent.QuickSetupEvent.Selection.SetAsDefault {
+        switch self {
+        case .on: .on
+        case .off: .off
+        case .assumedOff, .checkPending, .unknown: .unknown
         }
     }
 

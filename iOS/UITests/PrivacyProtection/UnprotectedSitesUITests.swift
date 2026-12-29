@@ -105,7 +105,9 @@ final class UnprotectedSitesUITests: UITestCase {
     private func closeSettings() {
         app.navigationBars["Unprotected Sites"].buttons.firstMatch.tap()
         app.navigationBars["Web Tracking Protection"].buttons.firstMatch.tapWhenHittable(in: app)
-        app.navigationBars["Settings"].buttons["Done"].tapWhenHittable(in: app)
+        // iOS 26+ shows the system Close button; earlier versions show Done
+        let dismiss = NSPredicate(format: "label IN %@", ["Close", "Done"])
+        app.navigationBars["Settings"].buttons.matching(dismiss).firstMatch.tapWhenHittable(in: app)
         XCTAssertTrue(app.navigationBars["Settings"].waitForNonExistence(timeout: timeout))
     }
 

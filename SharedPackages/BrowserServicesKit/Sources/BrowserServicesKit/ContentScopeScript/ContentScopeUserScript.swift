@@ -182,7 +182,7 @@ public struct ContentScopeFeature: Encodable {
     }
 }
 
-public struct ContentScopeFeatureToggles: Encodable {
+public struct ContentScopeFeatureToggles: Encodable, Sendable {
 
     public let emailProtection: Bool
     public let emailProtectionIncontextSignup: Bool

@@ -17,6 +17,7 @@
 //  limitations under the License.
 //
 
+import DuckUI
 import UIKit
 
 extension ActionMessageView: NibLoading {}

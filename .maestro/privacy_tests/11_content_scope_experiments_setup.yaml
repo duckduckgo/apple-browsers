@@ -30,7 +30,8 @@ name: 11_content_scope_experiments_setup
 - tapOn: "Override"
 - tapOn: "Debug"
 - tapOn: "Settings"
-- tapOn: "Done"
+- tapOn:
+    id: "Settings.Button.Done"
 
 #Visit Test site
 - tapOn:

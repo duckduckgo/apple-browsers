@@ -30,7 +30,7 @@ let package = Package(
         .library(name: "Common", targets: ["Common"]),
     ],
     dependencies: [
-        .package(url: "https://github.com/gumob/PunycodeSwift.git", exact: "4.0.4"),
+        .package(url: "https://github.com/gumob/PunycodeSwift.git", exact: "5.0.0"),
         .package(path: "../URLPredictor"),
         .package(path: "../Infrastructure/SystemFrameworksExtensions"),
     ],
@@ -58,6 +58,7 @@ let package = Package(
                 .product(name: "ConcurrencyExtensions", package: "SystemFrameworksExtensions"),
             ],
             swiftSettings: [
+                .enableExperimentalFeature("StrictConcurrency"),
                 .define("_ORIGINAL_DATA_AS_STRING_ENABLED", .when(platforms: [.macOS])),
             ]
         ),

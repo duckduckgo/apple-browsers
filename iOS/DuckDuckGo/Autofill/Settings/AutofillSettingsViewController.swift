@@ -17,8 +17,10 @@
 //  limitations under the License.
 //
 
+import AppExtensionTelemetry
 import UIKit
-import Core
+import AppStatistics
+import AppTelemetry
 import BrowserServicesKit
 import Common
 import FoundationExtensions
@@ -55,6 +57,7 @@ enum AutofillSettingsDestination: String {
     case extensionManagement
 }
 
+@MainActor
 protocol AutofillSettingsViewControllerDelegate: AnyObject {
     func autofillSettingsViewControllerDidFinish(_ controller: AutofillSettingsViewController)
 }

@@ -20,7 +20,8 @@
 import PrivacyConfig
 import Foundation
 import WebKit
-@testable import Core
+@testable import BrowserPrivacy
+@testable import EmbeddedPrivacyConfiguration
 
 class MockUserAgentManager: UserAgentManaging {
 

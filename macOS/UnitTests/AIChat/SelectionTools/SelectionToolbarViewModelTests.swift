@@ -32,7 +32,7 @@ final class SelectionToolbarViewModelTests {
         skill("define-selection", label: "Define", prompt: "Define the selected word."),
         skill("translate-selection", label: "Translate", prompt: "Translate the selected text into {language}."),
     ]
-    private static let reported = ["explain-selection", "summarize-selection", "define-selection", "translate-selection"]
+    private nonisolated static let reported = ["explain-selection", "summarize-selection", "define-selection", "translate-selection"]
         .map { SelectionAction(id: $0, options: nil) }
 
     private let config = MockAIChatConfig()

@@ -2507,11 +2507,44 @@ final class FireDialogViewModelTests: XCTestCase {
         XCTAssertEqual(viewModel.clearingOption, .currentTab, "The dialog should keep the user choice")
     }
 
-    @MainActor func testWhenCurrentTabWasAlreadyBurned_ThenTheScopeIsDisabledAndAllDataIsUsed() {
+    @MainActor func testWhenCurrentTabHasNoVisits_ThenSiteDataCanBeDeletedWithoutClosingTheTab() {
+        let settings = MockFireDialogViewSettings(lastSelectedClearingOption: .currentTab)
+        tabCollectionVM.append(tab: makeTab(url: "http://www.example.com".url!, historyMock: HistoryTabExtensionMock()))
+        tabCollectionVM.select(at: .unpinned(1))
+
+        let viewModel = makeViewModel(tabCollectionViewModel: tabCollectionVM, settings: settings)
+        viewModel.includeTabsAndWindows = false
+
+        XCTAssertEqual(viewModel.clearingOption, .currentTab)
+        XCTAssertTrue(viewModel.historyVisits.isEmpty)
+        XCTAssertEqual(viewModel.selectedCookieDomainsForScope, ["example.com"])
+        XCTAssertTrue(viewModel.isDeleteEnabled)
+
+        viewModel.includeCookiesAndSiteData = false
+        XCTAssertFalse(viewModel.isDeleteEnabled)
+    }
+
+    @MainActor func testWhenCurrentTabIsFireproofedAndHasNoVisits_ThenDeleteRequiresClosingTheTab() {
+        makeFireproofDomains(["example.com"])
+        let settings = MockFireDialogViewSettings(lastSelectedClearingOption: .currentTab, lastIncludeTabsAndWindowsState: false)
+        tabCollectionVM.append(tab: makeTab(url: "https://www.example.com".url!, historyMock: HistoryTabExtensionMock()))
+        tabCollectionVM.select(at: .unpinned(1))
+
+        let viewModel = makeViewModel(tabCollectionViewModel: tabCollectionVM, settings: settings)
+
+        XCTAssertEqual(viewModel.clearingOption, .currentTab)
+        XCTAssertEqual(viewModel.fireproofed.map(\.domain), ["example.com"])
+        XCTAssertTrue(viewModel.selectedCookieDomainsForScope.isEmpty)
+        XCTAssertFalse(viewModel.isDeleteEnabled)
+
+        viewModel.includeTabsAndWindows = true
+        XCTAssertTrue(viewModel.isDeleteEnabled)
+    }
+
+    @MainActor func testWhenCurrentTabWasAlreadyBurned_ThenTheScopeStaysEnabled() {
         // Scenario: The fire button is used again on a tab that was burned, and that stayed open.
-        // The visits of such a tab are no longer in history, so the scope has no history item to
-        // show, and deleting it would delete nothing.
-        // Expectation: The scope is disabled, the dialog uses All data, and the stored choice stays.
+        // The visits of such a tab are no longer in history.
+        // Expectation: The dialog keeps the scope, and never switches to All data.
 
         let mockSettings = MockFireDialogViewSettings(lastSelectedClearingOption: .currentTab)
         let historyMock = HistoryTabExtensionMock()
@@ -2521,9 +2554,14 @@ final class FireDialogViewModelTests: XCTestCase {
 
         let viewModel = makeViewModel(tabCollectionViewModel: tabCollectionVM, settings: mockSettings)
 
-        XCTAssertFalse(viewModel.isCurrentTabOptionEnabled, "The burned tab holds no history item to delete")
-        XCTAssertEqual(viewModel.clearingOption, .allData, "The dialog should use All data")
+        XCTAssertTrue(viewModel.isCurrentTabOptionEnabled, "The current tab scope should be available")
+        XCTAssertEqual(viewModel.clearingOption, .currentTab, "The dialog should keep the user choice")
         XCTAssertEqual(mockSettings.lastSelectedClearingOption, .currentTab, "The user choice should stay stored")
+
+        viewModel.includeTabsAndWindows = false
+        XCTAssertTrue(viewModel.historyVisits.isEmpty)
+        XCTAssertEqual(viewModel.selectedCookieDomainsForScope, ["example.com"])
+        XCTAssertTrue(viewModel.isDeleteEnabled)
     }
 
     @MainActor func testWhenCurrentTabHasVisitsWithoutHistoryItems_ThenOnlyTheOtherVisitsAreCounted() {

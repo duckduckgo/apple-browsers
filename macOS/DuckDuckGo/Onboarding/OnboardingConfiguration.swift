@@ -54,6 +54,18 @@ struct OnboardingResume: Codable, Equatable {
 struct StepDefinitions: Codable, Equatable {
     var systemSettings: SystemSettings
     var getStarted: GetStarted
+    var themeVariantCustomization: Customize?
+
+    private enum CodingKeys: String, CodingKey {
+        case systemSettings
+        case getStarted
+        case themeVariantCustomization = "customize"
+    }
+}
+
+struct Customize: Codable, Equatable {
+    var rows: [String]
+    var themeVariant: String?
 }
 
 struct GetStarted: Codable, Equatable {

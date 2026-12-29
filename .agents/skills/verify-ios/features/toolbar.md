@@ -44,8 +44,7 @@ Preconditions:
   driving the iPhone toolbar.
 - Use `steps.open_fixture(ios, ios.token("toolbar"))` for a loaded page. Load distinct URLs for navigation and
   use distinct page titles for history menu selection.
-- Pin `fireMode` for the new-tab menu and `fireButtonRefinements` for data clearing scope choices. Pin
-  `customizeNTPIcons` for customizing the blank-tab toolbar and `hideToolbarsMenuItem` for Hide Toolbars. Pin
+- Pin `customizeNTPIcons` for customizing the blank-tab toolbar and `hideToolbarsMenuItem` for Hide Toolbars. Pin
   `slideToDelete: False` when a proof needs the tappable Delete All confirmation. For floating chrome, pin `floatingUIiOS26` or `floatingUIiOS27` for the target runtime.
 
 ### Steps

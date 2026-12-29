@@ -103,6 +103,8 @@ extension Tab: NavigationResponder {
 
             .weak(nullable: self.networkProtection),
 
+            .weak(nullable: self.subscriptionProtocol),
+
             // Tab Suspension
             .weak(nullable: self.tabSuspension),
 

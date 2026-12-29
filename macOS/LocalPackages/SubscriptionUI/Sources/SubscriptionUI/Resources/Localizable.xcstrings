@@ -8,7 +8,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Spare %d % im ersten Jahr"
+            "value" : "Spare %1$d %% im ersten Jahr"
           }
         },
         "en" : {
@@ -26,7 +26,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Économisez %d % sur la première année"
+            "value" : "Économisez %1$d %% sur la première année"
           }
         },
         "it" : {

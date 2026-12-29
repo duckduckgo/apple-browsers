@@ -422,7 +422,7 @@ final class ActiveRemoteMessageModelTests: XCTestCase {
         await model.handleAction(.survey(value: surveyURL), andDismissUsing: .action)
 
         XCTAssertEqual(capturedURLToRefresh, surveyURL)
-        XCTAssertEqual(openedURL?.absoluteString, refreshedSurveyURL)
+        XCTAssertEqual(openedURL?.absoluteString, "https://survey.example.com/?last_duck_ai_usage=day")
     }
 
     func testWhenURLActionHasMacAppStoreLinkThenItOpensInAppStoreWithoutTab() async {

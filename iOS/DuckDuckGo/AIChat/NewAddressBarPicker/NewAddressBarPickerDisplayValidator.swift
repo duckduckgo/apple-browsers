@@ -21,7 +21,9 @@ import Foundation
 import FoundationExtensions
 import os.log
 import BrowserServicesKit
-import Core
+import AppEnvironment
+import AppStatistics
+import InstallStatistics
 import Persistence
 import PrivacyConfig
 import AIChat

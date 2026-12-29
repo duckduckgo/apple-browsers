@@ -25,7 +25,7 @@ import WebExtensions
 struct PasswordManagerSuggestionMatcher {
 
     private let webExtensionManager: () -> WebExtensionManaging?
-    private let minimumQueryLength = 5
+    private let minimumQueryLength = 4
     /// How many of the first suggestions may name the password manager.
     private let matchedSuggestionsCount = 3
 

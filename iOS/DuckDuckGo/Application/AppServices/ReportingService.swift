@@ -17,8 +17,13 @@
 //  limitations under the License.
 //
 
+import UIKit
+import UserNotifications
 import Foundation
-import Core
+import AppStatistics
+import AppTelemetry
+import EmbeddedPrivacyConfiguration
+import InstallStatistics
 import WidgetKit
 import BrowserServicesKit
 import AttributedMetric

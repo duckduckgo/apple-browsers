@@ -20,7 +20,10 @@
 import AVFoundation
 import Bookmarks
 import BrowserServicesKitTestsUtils
-import Core
+import AppStatistics
+import AppTelemetry
+import BrowserDataMigration
+import Combine
 import CoreLocation
 @_spi(Testing) import Persistence
 @_spi(Testing) import PixelKit
@@ -545,7 +548,7 @@ final class BrowsingMenuBuilderTests: XCTestCase {
         for urlString in ["https://example.com", "https://duckduckgo.com/?q=catfood", "https://duck.ai"] {
             let url = URL(string: urlString)!
             let sut = TabViewController.fake(
-                customWebView: { SitePermissionsMenuURLWebView(url: url, configuration: $0) },
+                customWebView: { MenuTestWebView(url: url, configuration: $0) },
                 link: Link(title: nil, url: url)
             )
             sut.error.isHidden = false
@@ -656,6 +659,67 @@ final class BrowsingMenuBuilderTests: XCTestCase {
         XCTAssertEqual(pixelKit.actualFireCalls.filter { $0.pixel.name == pixelName }, hideCalls)
         XCTAssertFalse(legacyEntries().contains { $0.name == "Hide Toolbars" })
         XCTAssertFalse(sheetEntries().contains { $0.name == "Hide Toolbars" })
+    }
+
+    @MainActor
+    func testHideToolbarDotClearsAfterMenuClosesOrDocumentNavigation() throws {
+        let originalIdiom = MockUIDevice.mockUserInterfaceIdiom
+        UIDevice.swizzleCurrent()
+        defer {
+            MockUIDevice.mockUserInterfaceIdiom = originalIdiom
+            UIDevice.unswizzleCurrent()
+        }
+        MockUIDevice.mockUserInterfaceIdiom = .phone
+        let url = URL(string: "https://example.com")!
+        let tab = TabViewController.fake(
+            customWebView: { MenuTestWebView(url: url, configuration: $0) },
+            featureFlagger: MockFeatureFlagger(enabledFeatureFlags: [.hideToolbarsMenuItem]),
+            link: Link(title: nil, url: url)
+        )
+        let webView = try XCTUnwrap(tab.webView as? MenuTestWebView)
+        tab.webView(webView, didCommit: nil)
+
+        assertHideToolbarDot(false, on: tab)
+
+        tab.toolbarMenuTipDidPresent()
+        assertHideToolbarDot(true, on: tab)
+        tab.didLaunchBrowsingMenu()
+        assertHideToolbarDot(true, on: tab)
+        tab.browsingMenuDidClose()
+        XCTAssertFalse(tab.showsHideToolbarMenuDot)
+        tab.didLaunchBrowsingMenu()
+        assertHideToolbarDot(false, on: tab)
+
+        tab.toolbarMenuTipDidPresent()
+        assertHideToolbarDot(true, on: tab)
+        let fragmentURL = URL(string: "https://example.com/#section")!
+        let didNavigate = expectation(description: "Tab shows the new fragment")
+        let observation = tab.urlPublisher.filter { $0 == fragmentURL }.first().sink { _ in didNavigate.fulfill() }
+        webView.currentURL = fragmentURL
+        wait(for: [didNavigate], timeout: 2)
+        observation.cancel()
+        assertHideToolbarDot(true, on: tab)
+
+        tab.webView(webView, didStartProvisionalNavigation: nil)
+        tab.webView(webView, didCommit: nil)
+        assertHideToolbarDot(false, on: tab)
+    }
+
+    @MainActor
+    private func assertHideToolbarDot(_ expected: Bool, on tab: TabViewController,
+                                      file: StaticString = #filePath, line: UInt = #line) {
+        let bookmarks = MockMenuBookmarksInteractor()
+        let legacyEntry = tab.buildBrowsingMenu(with: bookmarks, clearTabsAndData: {})
+            .first { $0.name == UserText.actionHideToolbar }
+        let sheet = tab.buildSheetBrowsingMenu(
+            context: .website,
+            with: bookmarks,
+            browsingMenuSheetCapability: BrowsingMenuSheetDefaultCapability(),
+            clearTabsAndData: {}
+        )
+        let sheetEntry = sheet?.sections.flatMap(\.items).first { $0.name == UserText.actionHideToolbar }
+        XCTAssertEqual(BrowsingMenuModel.Entry(legacyEntry)?.showNotificationDot, expected, "Popup menu", file: file, line: line)
+        XCTAssertEqual(sheetEntry?.showNotificationDot, expected, "Sheet menu", file: file, line: line)
     }
 
     // MARK: - Privacy Protection toggle SERP gating
@@ -822,7 +886,7 @@ final class BrowsingMenuBuilderTests: XCTestCase {
         }
 
         let sut = TabViewController.fake(
-            customWebView: { SitePermissionsMenuURLWebView(url: url, configuration: $0) },
+            customWebView: { MenuTestWebView(url: url, configuration: $0) },
             featureFlagger: MockFeatureFlagger(),
             sitePermissionsEnabled: featureEnabled,
             link: Link(title: nil, url: url),
@@ -991,12 +1055,15 @@ private final class DeniedLocationManager: CLLocationManager {
     }
 }
 
-private final class SitePermissionsMenuURLWebView: WKWebView {
+private final class MenuTestWebView: WKWebView {
 
-    private let fixedURL: URL
+    var currentURL: URL {
+        willSet { willChangeValue(forKey: #keyPath(WKWebView.url)) }
+        didSet { didChangeValue(forKey: #keyPath(WKWebView.url)) }
+    }
 
     init(url: URL, configuration: WKWebViewConfiguration) {
-        fixedURL = url
+        currentURL = url
         super.init(frame: .zero, configuration: configuration)
     }
 
@@ -1006,6 +1073,6 @@ private final class SitePermissionsMenuURLWebView: WKWebView {
     }
 
     override var url: URL? {
-        fixedURL
+        currentURL
     }
 }

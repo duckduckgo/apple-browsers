@@ -117,9 +117,6 @@ private func writeResponse(_ writer: HttpResponseBodyWriter, data: Data, context
     }
 }
 
-/// Kept alive so GCD signal sources are not deallocated while the server runs.
-private var terminationSignalSources: [any DispatchSourceSignal] = []
-
 private func signalName(_ sig: Int32) -> String {
     switch sig {
     case SIGTERM: return "SIGTERM"
@@ -130,12 +127,12 @@ private func signalName(_ sig: Int32) -> String {
     }
 }
 
-private let logTestsServerAtexit: @convention(c) () -> Void = {
+private func logTestsServerAtexit() {
     let pid = ProcessInfo.processInfo.processIdentifier
     Logger.testsServer.error("🔴 tests-server exiting (atexit) pid=\(pid, privacy: .public)")
 }
 
-private func installProcessDeathLogging() {
+private func installProcessDeathLogging() -> [any DispatchSourceSignal] {
     // Client disconnect mid-write would otherwise kill the process with an unlogged SIGPIPE.
     signal(SIGPIPE, SIG_IGN)
     Logger.testsServer.info("SIGPIPE ignored; write failures are logged instead")
@@ -150,7 +147,7 @@ private func installProcessDeathLogging() {
 
     // DispatchSource is used instead of a C signal handler so Logger (not async-signal-safe) can run.
     // SIGKILL and crashes (SIGSEGV/SIGBUS) cannot be caught.
-    for sig in [SIGTERM, SIGINT, SIGHUP, SIGQUIT] {
+    return [SIGTERM, SIGINT, SIGHUP, SIGQUIT].map { sig in
         signal(sig, SIG_IGN)
         let source = DispatchSource.makeSignalSource(signal: sig, queue: .main)
         let name = signalName(sig)
@@ -161,7 +158,7 @@ private func installProcessDeathLogging() {
             exit(128 + sig)
         }
         source.resume()
-        terminationSignalSources.append(source)
+        return source
     }
 }
 
@@ -401,7 +398,8 @@ server.middleware = [{ request in
     }
 }]
 
-installProcessDeathLogging()
+/// Kept alive so GCD signal sources are not deallocated while the server runs.
+private let terminationSignalSources = installProcessDeathLogging()
 
 let pid = ProcessInfo.processInfo.processIdentifier
 let cwd = FileManager.default.currentDirectoryPath

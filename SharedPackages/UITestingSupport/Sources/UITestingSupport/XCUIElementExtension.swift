@@ -69,6 +69,69 @@ public extension XCUIElement {
         XCTFail("Element was not revealed: \(element)", file: file, line: line)
     }
 
+    /// Scrolls in the direction needed to reveal an offscreen element in this container.
+    func scrollVerticallyToReveal(_ element: XCUIElement,
+                                  timeout: TimeInterval = UITestTimeouts.navigation,
+                                  file: StaticString = #filePath,
+                                  line: UInt = #line) {
+        let deadline = Date().addingTimeInterval(timeout)
+        guard waitForExistence(timeout: deadline.timeIntervalSinceNow) else {
+            XCTFail("Scrollable container did not appear: \(self)", file: file, line: line)
+            return
+        }
+
+        var searchUpward = true
+        var searchSweepLength = 3
+        var searchSwipesRemaining = 3
+        func swipeInExpandingSearchPattern() {
+            if searchUpward {
+                swipeUp()
+            } else {
+                swipeDown()
+            }
+            searchSwipesRemaining -= 1
+            if searchSwipesRemaining == 0 {
+                searchUpward.toggle()
+                searchSweepLength = min(searchSweepLength * 2, 256)
+                searchSwipesRemaining = searchSweepLength
+            }
+        }
+
+        while Date() < deadline {
+            guard element.exists else {
+                if Date() >= deadline { break }
+                swipeInExpandingSearchPattern()
+                continue
+            }
+            if element.isHittable {
+                return
+            }
+
+            let elementFrame = element.frame
+            let containerFrame = frame
+            let hasUsableFrames = elementFrame.width > 0 && elementFrame.height > 0 &&
+                containerFrame.width > 0 && containerFrame.height > 0
+
+            if Date() >= deadline { break }
+            if hasUsableFrames {
+                // Scroll toward the viewport center, including rows covered by edge overlays.
+                if elementFrame.midY < containerFrame.midY {
+                    swipeDown()
+                } else {
+                    swipeUp()
+                }
+            } else {
+                swipeInExpandingSearchPattern()
+            }
+        }
+
+        // The last swipe can finish after the deadline and reveal the target.
+        if element.exists && element.isHittable {
+            return
+        }
+        XCTFail("Element was not revealed: \(element)", file: file, line: line)
+    }
+
     private func waitForTextEntry(file: StaticString, line: UInt) -> Bool {
         guard wait(
             for: NSPredicate(format: "isHittable == true AND isEnabled == true"),

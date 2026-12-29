@@ -206,7 +206,7 @@ final class DuckAIChromeShortcutUITests: UITestCase {
     private func closeAIFeaturesSettings() {
         app.navigationBars["AI Features"].buttons["Settings"].tapWhenHittable(in: app)
         let settings = app.navigationBars["Settings"]
-        settings.buttons["Done"].tapWhenHittable(in: app)
+        settings.buttons["Settings.Button.Done"].tapWhenHittable(in: app)
         XCTAssertTrue(settings.waitForNonExistence(timeout: UITestTimeouts.elementExistence))
     }
 }

@@ -20,7 +20,6 @@
 import SwiftUI
 import DesignResourcesKit
 import DesignResourcesKitIcons
-import Core
 import DuckUI
 import Lottie
 import MetricBuilder
@@ -224,10 +223,6 @@ private extension ScopedFireConfirmationView {
 }
 
 #if DEBUG
-private struct PreviewDataClearingCapability: DataClearingCapable {
-    var isFireButtonRefinementsEnabled: Bool { false }
-}
-
 private final class PreviewDownloadManager: DownloadManaging {
     var downloadList: Set<Download> { [] }
     var downloadsDirectoryFiles: [URL] { [] }
@@ -247,7 +242,6 @@ private final class PreviewDownloadManager: DownloadManaging {
             fireContext: .singleTab,
             downloadManager: PreviewDownloadManager(),
             appSettings: AppUserDefaults(),
-            dataClearingCapability: PreviewDataClearingCapability(),
             browsingMode: .normal,
             onConfirm: { _ in },
             onCancel: {}

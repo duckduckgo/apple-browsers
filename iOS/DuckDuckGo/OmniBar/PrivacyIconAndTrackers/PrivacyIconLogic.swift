@@ -18,7 +18,9 @@
 //
 
 import Foundation
-import Core
+import AppStatistics
+import BrowserPrivacy
+import EmbeddedPrivacyConfiguration
 import PrivacyDashboard
 
 final class PrivacyIconLogic {

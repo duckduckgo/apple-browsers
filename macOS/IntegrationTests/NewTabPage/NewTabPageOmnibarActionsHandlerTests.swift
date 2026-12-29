@@ -71,7 +71,8 @@ final class NewTabPageOmnibarActionsHandlerTests: XCTestCase {
                 firePixel: { [weak self] event in
                     self?.firedPixels.append(event.name)
                     self?.firedEvents.append(event)
-                }
+                },
+                isPageContextErrorsEnabled: { false }
             )
             tab = Tab(content: .none)
             window = WindowsManager.openNewWindow(with: tab)!
@@ -127,7 +128,7 @@ final class NewTabPageOmnibarActionsHandlerTests: XCTestCase {
 
         handler.submitSearch("wikipedia.org", target: target)
 
-        XCTAssertEqual(windowControllersManager.lastKeyMainWindowController?.mainViewController.tabCollectionViewModel.tabs.last?.url?.absoluteString, "http://wikipedia.org")
+        XCTAssertEqual(windowControllersManager.lastKeyMainWindowController?.mainViewController.tabCollectionViewModel.tabs.last?.url?.absoluteString, "http://wikipedia.org/")
         XCTAssertEqual(windowControllersManager.lastKeyMainWindowController?.mainViewController.tabCollectionViewModel.tabs.count, 1)
     }
 

@@ -19,7 +19,6 @@
 
 import XCTest
 import UIKit
-@testable import Core
 @testable import DuckDuckGo
 
 class ThemeManagerTests: XCTestCase {

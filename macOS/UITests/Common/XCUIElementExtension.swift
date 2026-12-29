@@ -86,6 +86,9 @@ extension XCUIElement {
     /// address bar,
     /// wherever the ":" occurs in the string. This function stops before the ":" character and then types it with `typeKey(...)` as a workaround for
     /// this bug or unknown system setting.
+    ///
+    /// On macOS 27.3, `typeText` stops SwiftUI hover from working anywhere in the app for the rest of the test.
+    /// Use `pasteURL` instead in a test that hovers afterwards.
     /// - Parameters:
     ///   - url: The URL to be typed into the address bar
     ///   - pressingEnter: If the `enter` key should not be pressed after typing this URL in, set this optional parameter to `false`, otherwise it

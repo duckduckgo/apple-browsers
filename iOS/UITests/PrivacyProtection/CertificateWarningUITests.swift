@@ -23,14 +23,15 @@ import UITestingSupport
 
 final class CertificateWarningUITests: UITestCase {
 
+    override var additionalLaunchProfile: [String: Any] {
+        [
+            "settings.keyboard.onNewTab": false,
+            "debug.disableAnimations": true,
+        ]
+    }
+
     private let warningTitle = "Warning: This site may be insecure"
     private let safePageText = "[Ad 5] SERP Ad (heuristic)"
-
-    override func setUpWithError() throws {
-        try super.setUpWithError()
-        app.dismissLaunchKeyboard()
-        XCTAssertTrue(app.searchEntry.waitForExistence(timeout: UITestTimeouts.elementExistence))
-    }
 
     func testExpiredCertificateCanBeLeftAndAcceptedThroughHistory() {
         app.openURL("https://www.search-company.site/#ad-id-5", expecting: safePageText)
@@ -43,13 +44,13 @@ final class CertificateWarningUITests: UITestCase {
         assertPageTextIsVisible(safePageText)
 
         app.buttons["Browser.Toolbar.Button.Forward"].tapWhenHittable(in: app)
-        assertWarning()
+        assertPageTextIsVisible(warningTitle)
         app.buttons["Browser.Toolbar.Button.Back"].tapWhenHittable(in: app)
         assertPageTextIsVisible(safePageText)
         XCTAssertFalse(app.webViews.staticTexts[warningTitle].exists)
 
         app.buttons["Browser.Toolbar.Button.Forward"].tapWhenHittable(in: app)
-        assertWarning()
+        assertPageTextIsVisible(warningTitle)
         assertGlobeIsVisible()
         app.webViews.buttons["Advanced"].tapWhenHittable(in: app)
         scrollUntilVisible(textContaining: "is expired")
@@ -86,11 +87,15 @@ final class CertificateWarningUITests: UITestCase {
 
     private func openWarning(_ url: String) {
         app.enterSearchText("\(url)\r")
-        assertWarning()
-    }
-
-    private func assertWarning() {
-        assertPageTextIsVisible(warningTitle)
+        let warning = app.webViews.staticTexts[warningTitle]
+        // A generic certificate error can briefly appear before the interstitial replaces it.
+        // Allow the live connection to finish its observed 75-second TCP setup window.
+        guard warning.waitForHittableInAppWindow(in: app, timeout: 90) else {
+            let loading = app.buttons["Browser.OmniBar.Button.StopLoading"].exists
+            let loadError = app.staticTexts["DuckDuckGo can’t load this page."].exists
+            XCTFail("Missing certificate warning for \(url). Still loading: \(loading). Page load error: \(loadError).")
+            return
+        }
     }
 
     private func assertExpiredSiteIsLoaded() {

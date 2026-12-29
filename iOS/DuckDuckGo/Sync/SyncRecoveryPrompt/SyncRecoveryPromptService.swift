@@ -19,7 +19,7 @@
 
 import Foundation
 import UIKit
-import Core
+import BrowserPrivacy
 import BrowserServicesKit
 import Persistence
 import PrivacyConfig

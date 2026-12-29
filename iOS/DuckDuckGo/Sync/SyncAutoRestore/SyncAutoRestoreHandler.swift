@@ -17,7 +17,8 @@
 //  limitations under the License.
 //
 
-import Core
+import AppExtensionTelemetry
+import AppTelemetry
 import DDGSync
 import FeatureFlags_iOS
 import PrivacyConfig

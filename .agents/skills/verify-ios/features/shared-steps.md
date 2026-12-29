@@ -14,6 +14,17 @@
   `duckAI` (that flow never shows the restore prompt), before launching.
   It returns once the screen's first button is visible (`steps.onboarding_intro(ios, start)`, which looks the label up
   in the app's strings for the proof's `LANGUAGE`): the intro types its text before the buttons appear. Later `ios.launch()` calls neither skip nor force onboarding. See [Onboarding](./onboarding.md).
+  `fresh_start(ios, install_statistics=True)` writes an ATB into the `group.com.duckduckgo.statistics` app group
+  between the install and the first launch, so the app starts as an existing install. The uninstall removes that
+  group, so without it every fresh start is a new install. See [Return after inactivity](./return-after-inactivity.md).
+- `leave_and_return`: `ios.home()`, then `ios.activate(after=away)` for a warm return, with `cold=True` a wait and
+  `ios.launch()`, or with `link=url` `ios.open_link(url, after=away)`, polling until the app is in front. Each goes
+  through the background transition first, so the app records when it was left: a relaunch alone (`ios.launch()`, or
+  a terminate) records nothing. `launch` stops this simulator's own app first, because a suspended app keeps its
+  automation port without answering. Ends with `searchEntry` present. Between `ios.home()` and the return, every read
+  and action is refused with `APP_NOT_RUNNING`, SpringBoard ones included. `ios.open_link` accepts SpringBoard's
+  "Open in “DuckDuckGo”?" when it shows; the app must already be launched. The CLI has `home`, `activate` and
+  `open-link` for exploring.
 - `dismiss_address_bar`: taps the dismiss control if it exists, and does nothing otherwise. The control differs by
   device: `UnifiedToggleInput.Button.Dismiss` (iPhone) and `Browser.OmniBar.Button.Dismiss` (iPad). A new tab opens
   with the bar focused, and on iPhone the keyboard then covers the toolbar, so its buttons are `NOT_HITTABLE` until you
@@ -39,9 +50,21 @@
   after clearing. "Closes all tabs" needs a second tab first. The remaining tab is a blank new-tab
   page, so `ios.url()` fails there by design; use `ios.expect_no_web_page()`. `m_forget-all-executed_daily_*` is a
   daily pixel: a second Fire in one run logs it `Skipped`, without the `_ios_<form factor>` suffix.
-- `reset_location_permission`, `set_simulated_location`: simulator settings that a reinstall doesn't reset, so each
-  registers its undo with `ios.on_cleanup`. The iOS location alert belongs to SpringBoard and has three buttons, so
-  `ios.alert` needs `button=`.
+- `reset_location_permission`, `set_simulated_location`: simulator settings, so each registers its undo with
+  `ios.on_cleanup`. The iOS location alert belongs to SpringBoard and has three buttons, so `ios.alert` needs
+  `button=`.
+- `system_permission`: `system_permission(ios, service, action)` sets the app's iOS grant for `location`,
+  `camera` or `microphone` to `reset`, `grant` or `revoke`, and resets it after the proof. A reinstall forgets a
+  grant or revoke, so call those after `fresh_start`, then `ios.launch()`: iOS ends the app when a grant changes. A
+  reset can come first.
+- `deliver_location`: the simulator sends a fix only when its location moves, and a page asks for a fresh one, so a
+  location set before the request never arrives (geolocation error 3). It moves the location by a hair each second
+  until the given check passes. Call `set_simulated_location` first for the undo.
+- `reload`: the address bar's reload button, `Browser.OmniBar.Button.Refresh` on iPhone and
+  `Browser.OmniBar.Button.RefreshExternal` on iPad. It works while a permission sheet covers the page.
+- `open_site_permissions`, `open_site_permission_settings`, `choose_permission`: see
+  [Site permissions](./site-permissions.md). Settings rows take taps only on their trailing value, so
+  `choose_permission` taps with `at=`.
 - `open_duckai_new_chat`, `send_duckai_prompt`, `read_duckai_answer`: see [Duck.ai: full-tab chat](./duck-ai-tab.md).
 - `duckai_chat_id`, `new_duckai_chat_tab`, `duckai_history`, `delete_current_duckai_chat`, `duckai_storage`: see
   [Duck.ai: full-tab chat](./duck-ai-tab.md). After any manual Fire, the app covers its window with an invisible
@@ -65,7 +88,8 @@ Sync & Backup (details in [Sync & Backup](./sync.md)):
 - `open_settings`, `open_sync_settings`: the browsing menu (`Browser.Toolbar.Button.Menu` on iPhone,
   `Browser.OmniBar.Button.BrowsingMenu` on iPad), Settings, then the row whose label carries the state
   (`Sync & Backup, Off` or `, On`).
-- `unlock_device`: answers the system passcode sheet ("Unlock device to set up Sync & Backup") when it appears. It
+- `unlock_device`: answers the system passcode sheet when it appears: Sync's "Unlock device to set up Sync & Backup"
+  and App Lock's "Unlock DuckDuckGo." alike. It
   belongs to SpringBoard, so it types into `app=springboard id="Passcode field"` and taps `app=springboard id=Done`;
   typing `0000\n` in one go reports no effect. One unlock stays valid for a while, so the next gated step may not ask:
   the step returns whether it did.
@@ -75,6 +99,7 @@ Sync & Backup (details in [Sync & Backup](./sync.md)):
 - `clipboard`: reads the simulator's clipboard from the host (read-back only).
 - `turn_off_and_delete_server_data`: Turn Off Sync & Backup with "Also delete server data?" on (it starts off when more
   than one device is synced), then Permanently Delete.
+- `close_settings` goes back from any screen inside Settings first.
 - `close_settings`, `recover_with_code`, `allow_camera`, `answer_alert`: back to the browser; recover from the browser
   with a code (True on "Sync & Backup enabled", False on "Sync failed."); allow the camera prompt each time it shows
   (it can show twice in a row); press an alert button, waiting when the runner reports the alert still up.

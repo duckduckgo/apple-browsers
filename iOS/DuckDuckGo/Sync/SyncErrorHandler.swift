@@ -17,6 +17,7 @@
 //  limitations under the License.
 //
 
+import AppExtensionTelemetry
 import Common
 import FoundationExtensions
 import DDGSync
@@ -25,7 +26,8 @@ import Persistence
 import Foundation
 import SyncDataProviders
 import os.log
-import Core
+import AppEnvironment
+import AppTelemetry
 import PixelKit
 
 public enum AsyncErrorType: String {

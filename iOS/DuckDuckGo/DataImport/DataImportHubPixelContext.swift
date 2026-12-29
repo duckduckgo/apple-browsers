@@ -17,7 +17,8 @@
 //  limitations under the License.
 //
 
-import Core
+import AppExtensionTelemetry
+import AppTelemetry
 
 enum DataImportHubPixelConstants {
     static let unknownSource = "unknown"

@@ -18,7 +18,7 @@
 //
 
 import AIChat
-import Core
+import BrowserPrivacy
 import FeatureFlags_iOS
 import os.log
 import PixelKit

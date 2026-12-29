@@ -29,6 +29,10 @@ other launch prompt shows (`promptCooldownInterval`, in hours, in the remote `iO
 blocks launch prompts for 24 hours. A launch from a link, widget, shortcut or notification shows none. A return
 within 30 minutes of leaving shows none either (`skipPromosOnQuickReturn`).
 
+Two prompts outside this table come first. While one shows, the table's prompts wait for the next return to the app,
+and neither starts the 24-hour gap: the crash report sheet, when a report is waiting and the user hasn't chosen whether
+to send them, then Apple's age request (flag `declaredAgeRange`, off by default).
+
 | Prompt | Who gets it | Choices and what they do next time | iPhone | iPad |
 | --- | --- | --- | --- | --- |
 | App rating | Flag `appRatingPromptCoordination`. Searches on 3 separate days for the first request, 4 more for the second. At most 2 per install. Onboarding doesn't matter. | The launch only reserves the turn. The request happens on the next search results page: iOS decides whether to show its review sheet. Leaving without a search leaves the turn unused, and after 3 unused turns it waits for a search. | System sheet | System sheet |

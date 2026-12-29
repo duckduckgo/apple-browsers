@@ -34,7 +34,7 @@
     </dict>
     
     <key>thinning</key>
-    <string>&lt;thin-for-all-variants&gt;</string>
+    <string>&lt;none&gt;</string>
 
 </dict>
 </plist>

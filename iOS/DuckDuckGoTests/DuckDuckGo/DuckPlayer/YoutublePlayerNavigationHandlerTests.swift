@@ -21,7 +21,7 @@ import XCTest
 import WebKit
 import Combine
 import PrivacyConfig
-import Core
+import AppEnvironment
 import BrowserServicesKitTestsUtils
 @_spi(Testing) import PixelKit
 

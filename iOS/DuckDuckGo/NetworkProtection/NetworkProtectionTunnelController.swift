@@ -17,11 +17,13 @@
 //  limitations under the License.
 //
 
+import AppExtensionTelemetry
 import PrivacyConfig
 import Combine
 import Common
 import FoundationExtensions
-import Core
+import AppEnvironment
+import AppTelemetry
 import Foundation
 import NetworkExtension
 import VPN

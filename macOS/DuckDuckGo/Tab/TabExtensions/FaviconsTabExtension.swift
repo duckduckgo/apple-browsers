@@ -23,7 +23,7 @@ import UserScript
 import WebKit
 
 protocol FaviconUserScriptProvider {
-    var faviconScript: FaviconUserScript { get }
+    @MainActor var faviconScript: FaviconUserScript { get }
 }
 extension UserScripts: FaviconUserScriptProvider {}
 

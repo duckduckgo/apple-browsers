@@ -30,16 +30,19 @@ struct AIChatImportFlagTests {
 
     private let flag = FeatureFlag.aiChatImport
 
-    // Remote entry `aiChat` → `chatImport`. No entry means the internal-only default applies.
+    // Remote entry `aiChat` → `chatImport`. Off without one, internal users included, while the import link is a placeholder.
     @available(macOS 13, *)
     @Test(.timeLimit(.minutes(1)), arguments: [
         (nil, true, false),
+        (nil, false, false),
         ("enabled", true, true),
+        ("enabled", false, true),
+        ("disabled", true, false),
         ("disabled", false, false)
     ] as [(String?, Bool, Bool)])
-    func followsTheRemoteEntry_AndIsOnForInternalUsersWithoutOne(remoteState: String?, isOnForInternalUsers: Bool, isOnForEveryoneElse: Bool) throws {
-        guard case .remoteReleasable(let subfeature) = flag.source, case .internalOnly = flag.defaultValue else {
-            Issue.record("The flag must be remotely releasable and on by default for internal users only")
+    func followsTheRemoteEntry_AndIsOffForEveryoneWithoutOne(remoteState: String?, isInternalUser: Bool, isOn: Bool) throws {
+        guard case .remoteReleasable(let subfeature) = flag.source, case .disabled = flag.defaultValue else {
+            Issue.record("The flag must be remotely releasable and off by default for everyone")
             return
         }
         let entry = remoteState.map { #", "features": { "chatImport": { "state": "\#($0)" } }"# } ?? ""
@@ -47,16 +50,15 @@ struct AIChatImportFlagTests {
         let config = AppPrivacyConfiguration(data: try PrivacyConfigurationData(data: Data(json.utf8)),
                                              identifier: "",
                                              localProtection: MockDomainsProtectionStore(),
-                                             internalUserDecider: DefaultInternalUserDecider(store: InternalUserDeciderStoreMock()))
+                                             internalUserDecider: PrivacyConfig.MockInternalUserDecider(isInternalUser: isInternalUser))
 
-        // DefaultFeatureFlagger can't run in unit tests; it passes `isInternalUser` as the default for `.internalOnly` flags.
-        #expect(config.isSubfeatureEnabled(subfeature, defaultValue: true) == isOnForInternalUsers)
-        #expect(config.isSubfeatureEnabled(subfeature, defaultValue: false) == isOnForEveryoneElse)
+        // DefaultFeatureFlagger can't run in unit tests; it passes `false` as the default for `.disabled` flags, whoever the user is.
+        #expect(config.isSubfeatureEnabled(subfeature, defaultValue: false) == isOn)
     }
 
     @available(macOS 13, *)
     @Test(.timeLimit(.minutes(1)))
-    func debugMenuTurnsItOffForAnInternalUser_AndTheOverrideSurvivesARelaunch() throws {
+    func debugMenuTurnsItOnForAnInternalUser_AndTheOverrideSurvivesARelaunch() throws {
         let suiteName = "AIChatImportFlagTests.\(UUID().uuidString)"
         let defaults = try #require(UserDefaults(suiteName: suiteName))
         defer { defaults.removePersistentDomain(forName: suiteName) }
@@ -72,15 +74,15 @@ struct AIChatImportFlagTests {
         let index = try #require(category.submenu?.index(of: item))
         category.submenu?.performActionForItem(at: index)
 
-        #expect(overrides.override(for: flag) == false)
+        #expect(overrides.override(for: flag) == true)
         let relaunched = makeFlagger(defaults: defaults)
-        #expect(relaunched.localOverrides?.override(for: flag) == false)
+        #expect(relaunched.localOverrides?.override(for: flag) == true)
     }
 
     private func makeFlagger(defaults: UserDefaults) -> MockFeatureFlagger {
-        // MockFeatureFlagger ignores `.internalOnly`, so stub the state an internal user starts in.
+        // MockFeatureFlagger ignores the flag's default, so stub the state an internal user starts in.
         let flagger = MockFeatureFlagger(internalUserDecider: PrivacyConfig.MockInternalUserDecider(isInternalUser: true),
-                                         featuresStub: [flag.rawValue: true])
+                                         featuresStub: [flag.rawValue: false])
         let overrides = FeatureFlagLocalOverrides(keyValueStore: defaults,
                                                   actionHandler: FeatureFlagOverridesPublishingHandler<FeatureFlag>())
         overrides.featureFlagger = flagger

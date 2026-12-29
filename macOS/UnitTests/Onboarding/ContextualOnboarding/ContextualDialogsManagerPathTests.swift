@@ -48,7 +48,7 @@ struct ContextualDialogsManagerPathTests {
         manager.startPath(.search, query: "best pizza")
 
         #expect(try store.object(forKey: "contextual-onboarding_path-kind") as? String == "search")
-        let newTab = await Tab(content: .newtab)
+        let newTab = Tab(content: .newtab)
         #expect(manager.dialogTypeForTab(newTab) == .tryASite)
     }
 
@@ -195,7 +195,7 @@ struct ContextualDialogsManagerPathTests {
         manager.startPath(.duckAI, query: "Plan a day in London")
 
         #expect(try store.object(forKey: "contextual-onboarding_path-kind") as? String == "duckAI")
-        let newTab = await Tab(content: .newtab)
+        let newTab = Tab(content: .newtab)
         #expect(manager.dialogTypeForTab(newTab) == nil)
     }
 
@@ -314,7 +314,7 @@ struct ContextualDialogsManagerPathTests {
         #expect(try savedModelID == nil)
         #expect(!manager.isWaitingForDuckAIChatDeletion)
         #expect(manager.uiLock == .unlocked)
-        let newTab = await Tab(content: .newtab)
+        let newTab = Tab(content: .newtab)
         #expect(manager.dialogTypeForTab(newTab) == .tryASearch)
     }
 }

@@ -24,6 +24,7 @@ extension PromoServiceFactory {
     static let extensionsImportFlowPromoID = "extensions-import-flow"
     static let extensionsPasswordsEmptyStatePromoID = "extensions-passwords-empty-state"
     static let extensionsAddressBarPromoID = "extensions-address-bar"
+    static let extensionsAutofillDropdownPromoID = "extensions-autofill-dropdown"
 
     /// Extensions promo at the top of Passwords & Autofill settings. The sync setup promo goes first there; this one shows when it doesn't.
     @MainActor
@@ -45,8 +46,8 @@ extension PromoServiceFactory {
         InternalPromo(
             id: extensionsImportFlowPromoID,
             triggers: [.dataImportStarted, .extensionsPromoBecameEligible],
-            initiated: .app,
-            promoType: PromoType(.inlineTip),
+            initiated: .user,
+            promoType: PromoType(.inlineMessage),
             context: .global,
             delegate: dependencies.extensionsImportFlowPromoDelegate
         )
@@ -75,6 +76,19 @@ extension PromoServiceFactory {
             promoType: PromoType(.inlineTip),
             context: .global,
             delegate: dependencies.extensionsAddressBarPromoDelegate
+        )
+    }
+
+    /// Extensions promo in the autofill dropdown. Shows a row under the import row, or under the saved logins.
+    @MainActor
+    static func extensionsAutofillDropdown(dependencies: PromoDependencies) -> Promo {
+        InternalPromo(
+            id: extensionsAutofillDropdownPromoID,
+            triggers: [.appLaunched, .windowBecameKey, .extensionsPromoBecameEligible],
+            initiated: .app,
+            promoType: PromoType(.inlineTip),
+            context: .global,
+            delegate: dependencies.extensionsAutofillDropdownPromoDelegate
         )
     }
 }

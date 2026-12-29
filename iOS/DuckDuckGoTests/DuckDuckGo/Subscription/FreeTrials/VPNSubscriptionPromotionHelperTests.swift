@@ -19,7 +19,6 @@
 
 import XCTest
 @_spi(Testing) @testable import Subscription
-import Core
 @_spi(Testing) import Persistence
 @testable import DuckDuckGo
 

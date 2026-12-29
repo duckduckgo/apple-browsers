@@ -2,7 +2,7 @@
     "m_mac_crash": {
         "description": "Fired when a crash is detected in the main app bundle",
         "owners": ["ayoy", "mallexxx", "samsymons"],
-        "triggers": ["other"],
+        "triggers": ["exception"],
         "suffixes": ["daily_standard"],
         "parameters": [
             "appVersion",
@@ -90,7 +90,7 @@
     "m_mac_crash_dbp": {
         "description": "Fired when a crash is detected in the DBP background agent",
         "owners": ["ayoy", "mallexxx", "samsymons"],
-        "triggers": ["other"],
+        "triggers": ["exception"],
         "suffixes": ["daily_standard"],
         "parameters": [
             "appVersion",
@@ -106,7 +106,7 @@
     "m_mac_crash_vpnagent": {
         "description": "Fired when a crash is detected in the VPN agent",
         "owners": ["ayoy", "mallexxx", "samsymons"],
-        "triggers": ["other"],
+        "triggers": ["exception"],
         "suffixes": ["daily_standard"],
         "parameters": [
             "appVersion",
@@ -121,7 +121,7 @@
     "m_mac_crash_vpnextension": {
         "description": "Fired when a crash is detected in the VPN extension",
         "owners": ["ayoy", "mallexxx", "samsymons"],
-        "triggers": ["other"],
+        "triggers": ["exception"],
         "suffixes": ["daily_standard"],
         "parameters": [
             "appVersion",
@@ -137,7 +137,7 @@
     "m_mac_crash_unknown": {
         "description": "Fired when a crash is detected but the source bundle could not be identified",
         "owners": ["ayoy", "mallexxx", "samsymons"],
-        "triggers": ["other"],
+        "triggers": ["exception"],
         "suffixes": ["daily_standard"],
         "parameters": [
             "appVersion",
@@ -158,14 +158,14 @@
     "m_mac_crashreporting_failed_to_read_crash_contents": {
         "description": "Fired when the crash reporter fails to read the contents of a crash report",
         "owners": ["ayoy", "mallexxx", "samsymons"],
-        "triggers": ["other"],
+        "triggers": ["exception"],
         "suffixes": ["daily_standard"],
         "parameters": ["appVersion", "pixelSource"]
     },
     "m_mac_crash-report_sent": {
         "description": "Fired when a crash report is successfully submitted (HTTP 200) to the crash reporting service. Counterpart to m_windows_crash-report_sent for cross-platform parity.",
         "owners": ["ayoy", "mallexxx", "samsymons"],
-        "triggers": ["other"],
+        "triggers": ["user_submitted"],
         "suffixes": ["daily_standard"],
         "parameters": ["appVersion", "pixelSource", "channel"]
     }

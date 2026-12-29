@@ -636,8 +636,8 @@ final class DefaultOmniBarView: UIView, OmniBarView, ExpandableOmniBarView {
         onSelectedToolClearTapped?()
     }
 
-    let attachButton: UIButton = {
-        let button = UIButton(type: .system)
+    let attachButton: FadingMenuButton = {
+        let button = FadingMenuButton(type: .system)
         button.translatesAutoresizingMaskIntoConstraints = false
         button.accessibilityIdentifier = "AIChat.Omnibar.iPad.Attach"
         button.accessibilityLabel = UserText.aiChatToolbarAttachButtonAccessibilityLabel
@@ -1380,6 +1380,7 @@ final class DefaultOmniBarView: UIView, OmniBarView, ExpandableOmniBarView {
         fireButtonView.setImage(DesignSystemImages.Glyphs.Size24.fireSolid)
         DefaultOmniBarView.setUpCommonProperties(for: fireButtonView)
         fireButtonView.accessibilityIdentifier = "Browser.Toolbar.Button.Fire"
+        fireButtonView.accessibilityLabel = UserText.actionForgetAll
         fireButtonView.isHidden = true
 
         tabSwitcherContainerView.translatesAutoresizingMaskIntoConstraints = false
@@ -1403,6 +1404,7 @@ final class DefaultOmniBarView: UIView, OmniBarView, ExpandableOmniBarView {
     }
 
     private func setUpCallbacks() {
+        setUpAttachMenuDismissal()
         searchAreaView.dismissButtonView.addTarget(self, action: #selector(dismissButtonTap), for: .touchUpInside)
         searchAreaView.voiceSearchButton.addTarget(self, action: #selector(voiceSearchButtonTap), for: .touchUpInside)
         searchAreaView.reloadButton.addTarget(self, action: #selector(reloadButtonTap), for: .touchUpInside)
@@ -1502,6 +1504,20 @@ final class DefaultOmniBarView: UIView, OmniBarView, ExpandableOmniBarView {
             searchAreaShadowView.applyActiveShadow()
         } else {
             searchAreaShadowView.applyDefaultShadow()
+        }
+    }
+
+    /// Attaching the first tab from the menu, or removing the last one, moves the button's row while the menu closes.
+    /// A morph would hold the button at its old position, so the menu fades then. Otherwise it morphs back as usual,
+    /// because a fade keeps the button hidden until it ends.
+    private func setUpAttachMenuDismissal() {
+        var hadAttachments = false
+        attachButton.menuWillOpen = { [weak self] in
+            hadAttachments = self?.attachmentsStripView.attachments.isEmpty == false
+        }
+        attachButton.fadesMenuOnDismissal = { [weak self] in
+            guard let self else { return false }
+            return attachmentsStripView.attachments.isEmpty == hadAttachments
         }
     }
 
@@ -2695,7 +2711,7 @@ extension DefaultOmniBarView {
         // stands in when the input is truly empty (no text and no attachments) and the Terms of Service
         // disclaimer isn't asking for Ask.
         let attachments = attachmentsStripView.attachments
-        let hasValidAttachment = attachments.contains { !$0.isInvalid }
+        let hasValidAttachment = attachments.contains { !$0.isInvalid && !$0.isTab }
         let hasInvalidAttachment = attachments.contains(where: \.isInvalid)
         let canSubmit = !isInputBlockedByUsageLimit && !hasInvalidAttachment && !isPromptOverLimit && (hasText || hasValidAttachment)
         let accentColor = fireMode ? UIColor(singleUseColor: .fireModeAccent) : UIColor(designSystemColor: .accentPrimary)

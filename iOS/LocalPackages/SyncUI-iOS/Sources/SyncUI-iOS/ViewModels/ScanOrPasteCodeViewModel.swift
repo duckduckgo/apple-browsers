@@ -55,7 +55,7 @@ public protocol ScanOrPasteCodeViewModelDelegate: AnyObject {
 
 public class ScanOrPasteCodeViewModel: ObservableObject {
 
-    public enum VideoPermission {
+    public enum VideoPermission: Sendable {
         case unknown, authorised, denied
     }
 

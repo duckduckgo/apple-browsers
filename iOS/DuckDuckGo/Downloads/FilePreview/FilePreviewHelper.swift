@@ -18,7 +18,7 @@
 //
 
 import BrowserServicesKit
-import Core
+import AppTelemetry
 import PrivacyConfig
 import UIKit
 import PixelKit

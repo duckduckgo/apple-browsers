@@ -59,6 +59,7 @@ final class UserScripts: UserScriptsProvider, ReleaseNotesUserScriptProvider {
     let aiChatUserScript: AIChatUserScript?
     let pageContextUserScript: PageContextUserScript?
     let subscriptionUserScript: SubscriptionUserScript?
+    private(set) var stripeCheckoutNavigationHandler: StripeCheckoutNavigationHandling?
     let internalFeedbackUserScript: InternalFeedbackUserScript
     let historyViewUserScript: HistoryViewUserScript
     let serpSettingsUserScript: SERPSettingsUserScript?
@@ -329,6 +330,7 @@ final class UserScripts: UserScriptsProvider, ReleaseNotesUserScriptProvider {
                                                            wideEvent: Application.appDelegate.wideEvent,
                                                            pendingTransactionHandler: pendingTransactionHandler, flowPerformer: flowPerformer, requestValidator: DefaultScriptRequestValidator(subscriptionManager: subscriptionManager))
 
+        stripeCheckoutNavigationHandler = delegate as? StripeCheckoutNavigationHandling
         subscriptionPagesUserScript.registerSubfeature(delegate: delegate)
         userScripts.append(subscriptionPagesUserScript)
 

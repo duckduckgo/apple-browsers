@@ -17,9 +17,12 @@
 //  limitations under the License.
 //
 
+import UIKit
+import AppEnvironment
+import AppExtensionTelemetry
 import Common
 import FoundationExtensions
-import Core
+import AppTelemetry
 import Crashes
 import PrivacyConfig
 import FeatureFlags_iOS
@@ -28,17 +31,16 @@ import PixelKit
 final class CrashCollectionService {
 
     private let appSettings: AppSettings
-    private let application: UIApplication
+    private let crashReportPrompt: CrashReportPrompt
 
-    private lazy var crashCollection = CrashCollection(crashReportSender: CrashReportSender(platform: .iOS,
-                                                                                            pixelEvents: CrashReportSender.pixelEvents),
+    private lazy var crashCollection = CrashCollection(crashReportSender: Self.makeCrashReportSender(),
                                                        crashCollectionStorage: UserDefaults())
     private lazy var crashReportUploaderOnboarding = CrashCollectionOnboarding(appSettings: appSettings)
 
-    init(appSettings: AppSettings = AppUserDefaults(),
-         application: UIApplication = UIApplication.shared) {
+    init(crashReportPrompt: CrashReportPrompt,
+         appSettings: AppSettings = AppUserDefaults()) {
         self.appSettings = appSettings
-        self.application = application
+        self.crashReportPrompt = crashReportPrompt
 
         crashCollection.startAttachingCrashLogMessages(callStackDepthLimit: 250) { [weak self] pixelParameters, payloads, sendReport in
             pixelParameters.forEach { params in
@@ -74,12 +76,21 @@ final class CrashCollectionService {
                 }
             }
 
-            // Async dispatch because rootViewController may otherwise be nil here
+            // Crash reports are delivered off the main thread.
             DispatchQueue.main.async {
-                guard let viewController = self?.application.firstKeyWindow?.rootViewController else { return }
-                self?.crashReportUploaderOnboarding.presentOnboardingIfNeeded(for: payloads, from: viewController, sendReport: sendReport)
+                guard let self else { return }
+                self.crashReportUploaderOnboarding.presentOnboardingIfNeeded(for: payloads, prompt: self.crashReportPrompt, sendReport: sendReport)
             }
         }
+    }
+
+    /// Debug builds must not upload crash reports: `CrashReportSender` asserts in Debug, and the resulting
+    /// crash would be reported and sent on the next launch, crashing again.
+    static func makeCrashReportSender() -> CrashReportSending {
+        if isDebugBuild {
+            return DebugCrashReportSender(platform: .iOS, pixelEvents: nil)
+        }
+        return CrashReportSender(platform: .iOS, pixelEvents: CrashReportSender.pixelEvents)
     }
 
 }

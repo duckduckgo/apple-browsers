@@ -62,4 +62,5 @@ struct PromoDependencies {
     let extensionsImportFlowPromoDelegate: ExtensionsPromoDelegate
     let extensionsPasswordsEmptyStatePromoDelegate: ExtensionsPromoDelegate
     let extensionsAddressBarPromoDelegate: ExtensionsPromoDelegate
+    let extensionsAutofillDropdownPromoDelegate: ExtensionsPromoDelegate
 }

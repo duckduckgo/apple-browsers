@@ -36,6 +36,7 @@ struct SubscriptionITPView: View {
         
     @Environment(\.dismiss) var dismiss
     @StateObject var viewModel: SubscriptionITPViewModel
+    var baseButtonStyle: SubscriptionNavigationButton.Style = .back
 
     @State private var shouldShowNavigationBar = false
     @State private var isShowingActivityView = false
@@ -43,7 +44,6 @@ struct SubscriptionITPView: View {
     enum Constants {
         static let empty = ""
         static let navButtonPadding: CGFloat = 20.0
-        static let backButtonImage = "chevron.left"
         static let shareImage = "SubscriptionShareIcon"
     }
     
@@ -53,7 +53,7 @@ struct SubscriptionITPView: View {
         
         .toolbar {
             ToolbarItemGroup(placement: .navigationBarLeading) {
-                backButton
+                navigationButton
             }
             ToolbarItem(placement: .principal) {
                 DaxLogoNavbarTitle()
@@ -63,7 +63,7 @@ struct SubscriptionITPView: View {
             }
         }
         .edgesIgnoringSafeArea(.bottom)
-        .navigationBarBackButtonHidden(viewModel.canNavigateBack)
+        .navigationBarBackButtonHidden(baseButtonStyle == .close || viewModel.canNavigateBack)
         .navigationBarTitleDisplayMode(.inline)
         .tint(Color(designSystemColor: .textPrimary))
         
@@ -108,17 +108,13 @@ struct SubscriptionITPView: View {
     }
     
     @ViewBuilder
-    private var backButton: some View {
+    private var navigationButton: some View {
         if viewModel.canNavigateBack {
-            Button(action: {
+            SubscriptionNavigationButton(style: .back) {
                 Task { await viewModel.navigateBack() }
-            }, label: {
-                HStack(spacing: 0) {
-                    Image(systemName: Constants.backButtonImage)
-                    Text(UserText.backButtonTitle)
-                }
-                
-            })
+            }
+        } else if baseButtonStyle == .close {
+            SubscriptionNavigationButton(style: .close) { dismiss() }
         }
     }
     

@@ -61,7 +61,6 @@ final class SubscriptionEmailViewModel: ObservableObject {
         var canNavigateBack: Bool = false
         var shouldDismissView: Bool = false
         var subscriptionActive: Bool = false
-        var backButtonTitle: String = UserText.backButtonTitle
         var selectedFeature: SelectedFeature = .none
         var shouldPopToSubscriptionSettings: Bool = false
         var shouldPopToAppSettings: Bool = false
@@ -273,13 +272,7 @@ final class SubscriptionEmailViewModel: ObservableObject {
     
     private func updateBackButton(canNavigateBack: Bool) {
         // If the view is not Activation Success, or Welcome page, allow WebView Back Navigation
-        if !isCurrentURL(matching: .welcome) && !isCurrentURL(matching: .activationFlowSuccess) {
-            self.state.canNavigateBack = canNavigateBack
-            self.state.backButtonTitle = UserText.backButtonTitle
-        } else {
-            self.state.canNavigateBack = false
-            self.state.backButtonTitle = UserText.settingsTitle
-        }
+        state.canNavigateBack = canNavigateBack && !isCurrentURL(matching: .welcome) && !isCurrentURL(matching: .activationFlowSuccess)
     }
     
     // MARK: -

@@ -40,6 +40,7 @@ struct SubscriptionRestoreView: View {
     @Binding var currentView: SubscriptionContainerView.CurrentViewType
 
     let featureFlagger: FeatureFlagger
+    var baseButtonStyle: SubscriptionNavigationButton.Style = .back
 
     private enum Constants {
         static let heroImage: ImageResource = .privacyProAddDevice128
@@ -86,7 +87,14 @@ struct SubscriptionRestoreView: View {
             .tint(Color(designSystemColor: .icons))
             
             .navigationTitle(viewModel.state.viewTitle)
-            .navigationBarBackButtonHidden(viewModel.state.transactionStatus != .idle)
+            .navigationBarBackButtonHidden(baseButtonStyle == .close || viewModel.state.transactionStatus != .idle)
+            .toolbar {
+                ToolbarItemGroup(placement: .navigationBarLeading) {
+                    if baseButtonStyle == .close && viewModel.state.transactionStatus == .idle {
+                        SubscriptionNavigationButton(style: .close) { dismiss() }
+                    }
+                }
+            }
             .navigationBarTitleDisplayMode(.inline)
             .applyInsetGroupedListStyle()
             .interactiveDismissDisabled(viewModel.subFeature.transactionStatus != .idle)

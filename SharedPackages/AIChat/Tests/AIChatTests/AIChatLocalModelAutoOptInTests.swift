@@ -226,6 +226,57 @@ final class AIChatLocalModelAutoOptInTests {
     }
 
     @available(iOS 16, macOS 13, *)
+    @Test("Waits while Duck.ai's prompt is up, so No Thanks keeps the model off", .timeLimit(.minutes(1)))
+    func waitsForThePromptAnswer() async throws {
+        apple.availability = .deviceNotEligible
+        unmeteredNetwork.send(false)
+        _ = service
+        let prompt = PendingPrompt()
+
+        let request = Task { try await service.requestAccess { _ in await prompt.wait() } }
+        await waitUntil { prompt.isShowing }
+        unmeteredNetwork.send(true)
+        comeBackToTheApp()
+        await letTheMainQueueRun()
+
+        #expect(installer.userCalls.isEmpty)
+        #expect(outcome == nil)
+
+        prompt.answer(.declined)
+        let result = try await request.value
+        comeBackToTheApp()
+        await letTheMainQueueRun()
+
+        #expect(result == .declined)
+        #expect(installer.userCalls.isEmpty)
+        #expect(pixels.selected.isEmpty)
+        #expect(outcome == .userChose)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Opts in once a prompt that couldn't show is over", .timeLimit(.minutes(1)))
+    func optsInAfterAPromptThatCouldNotShow() async throws {
+        apple.availability = .deviceNotEligible
+        unmeteredNetwork.send(false)
+        _ = service
+        let prompt = PendingPrompt()
+
+        let request = Task { try await service.requestAccess { _ in await prompt.wait() } }
+        await waitUntil { prompt.isShowing }
+        unmeteredNetwork.send(true)
+        await letTheMainQueueRun()
+        #expect(installer.userCalls.isEmpty)
+
+        prompt.answer(nil)
+        let result = try await request.value
+
+        #expect(result == .declined)
+        #expect(installer.userCalls == [.install])
+        #expect(pixels.selected == [.selected(.local(.llama), source: .auto)])
+        #expect(outcome == .optedIn)
+    }
+
+    @available(iOS 16, macOS 13, *)
     @Test("Someone who went back to the cloud stays there", .timeLimit(.minutes(1)))
     func cloudChoiceStays() {
         storage.pageSummariesModel = .duckAI
@@ -404,6 +455,23 @@ private final class RecordingInstaller: AIChatLocalModelInstalling {
 
     func resumeIfNeeded() {
         calls.append(.resumeIfNeeded)
+    }
+}
+
+/// Duck.ai's prompt, on screen until the test answers it.
+@MainActor
+private final class PendingPrompt {
+    private var continuation: CheckedContinuation<AIChatLocalModelAccessReply.Result?, Never>?
+
+    var isShowing: Bool { continuation != nil }
+
+    func wait() async -> AIChatLocalModelAccessReply.Result? {
+        await withCheckedContinuation { continuation = $0 }
+    }
+
+    func answer(_ result: AIChatLocalModelAccessReply.Result?) {
+        continuation?.resume(returning: result)
+        continuation = nil
     }
 }
 

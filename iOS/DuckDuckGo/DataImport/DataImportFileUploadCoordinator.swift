@@ -17,12 +17,13 @@
 //  limitations under the License.
 //
 
+import AppExtensionTelemetry
 import UIKit
 import Bookmarks
 import BrowserServicesKit
 import Common
 import FoundationExtensions
-import Core
+import AppTelemetry
 import UniformTypeIdentifiers
 import DDGSync
 import Persistence

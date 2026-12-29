@@ -121,7 +121,7 @@ private final class OpenChatRecordingWebView: WKWebView {
     var onOpenChatPush: (([String: Any]) -> Void)?
     private let javaScriptContext = JSContext()!
 
-    override func evaluateJavaScript(_ javaScriptString: String, completionHandler: ((Any?, Error?) -> Void)? = nil) {
+    override func evaluateJavaScript(_ javaScriptString: String, completionHandler: (@MainActor @Sendable (Any?, Error?) -> Void)? = nil) {
         javaScriptContext.evaluateScript("""
             var capturedOpenChat = null;
             var navigator = { duckduckgo: { messageHandlers: {

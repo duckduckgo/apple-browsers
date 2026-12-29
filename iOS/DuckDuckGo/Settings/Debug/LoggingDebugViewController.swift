@@ -18,7 +18,6 @@
 //
 
 import UIKit
-import Core
 
 class LoggingDebugViewController: UITableViewController {
 

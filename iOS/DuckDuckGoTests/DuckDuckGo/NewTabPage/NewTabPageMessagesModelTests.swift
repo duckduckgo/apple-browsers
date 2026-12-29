@@ -17,8 +17,10 @@
 //  limitations under the License.
 //
 
+import AppExtensionTelemetry
 import Combine
-import Core
+import AppStatistics
+import AppTelemetry
 import RemoteMessaging
 import XCTest
 import DDGSync

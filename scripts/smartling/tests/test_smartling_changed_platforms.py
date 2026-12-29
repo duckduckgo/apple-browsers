@@ -103,6 +103,18 @@ class ChangedPlatformsTests(unittest.TestCase):
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertEqual(json.loads(result.stdout), ['macOS'])
 
+    def testWhenAStringIsNoLongerStaleThenItsPlatformRuns(self):
+        stale = json.loads(BASE_CATALOG)
+        stale['strings']['greeting']['extractionState'] = 'stale'
+        self.base = self.commit({MACOS_CATALOG: json.dumps(stale, indent=2)})
+        live = json.loads(BASE_CATALOG)
+        live['strings']['greeting']['extractionState'] = 'manual'
+
+        result = self.changed_platforms(self.change({MACOS_CATALOG: json.dumps(live, indent=2)}))
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(json.loads(result.stdout), ['macOS'])
+
     def testWhenACatalogIsDeletedThenItsPlatformRuns(self):
         head = self.change({}, deleted=[MACOS_CATALOG])
 

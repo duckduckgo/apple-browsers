@@ -18,7 +18,6 @@
 //
 
 import XCTest
-import Core
 @testable import DuckDuckGo
 
 @MainActor

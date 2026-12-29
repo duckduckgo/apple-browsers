@@ -101,13 +101,21 @@ enum PromoCoordinationFactory {
             promptExposureReporter: dependency.promptExposureReporter
         )
 
+        let quickReturnPolicy = QuickReturnPromoPolicy(
+            featureFlagger: dependency.featureFlagger,
+            privacyConfigurationManager: dependency.privacyConfigurationManager,
+            lastBackgroundDate: dependency.lastBackgroundDateProvider,
+            now: { [launchSourceManager = dependency.launchSourceManager] in launchSourceManager.foregroundStartDate ?? Date() }
+        )
+
         return PromoCoordinationService(
             launchSourceManager: dependency.launchSourceManager,
             modalPromptCoordinationManager: modalPromptCoordinationManager,
             promoQueueLeaseArbiter: dependency.promoQueueLeaseArbiter,
             promoQueueCooldownPolicy: promoQueueCooldownPolicy,
             appRatingPromptCoordinator: appRatingPromptCoordinator,
-            promptExposureReporter: dependency.promptExposureReporter
+            promptExposureReporter: dependency.promptExposureReporter,
+            isQuickReturn: { quickReturnPolicy.isQuickReturn }
         )
     }
 
@@ -171,6 +179,7 @@ extension PromoCoordinationFactory {
         let userScriptsDependencies: DefaultScriptSourceProvider.Dependencies
         let omniBarFocuser: OmniBarFocuserProvider
         let promptExposureReporter: PromptExposureReporting
+        let lastBackgroundDateProvider: () -> Date?
     }
 
 }

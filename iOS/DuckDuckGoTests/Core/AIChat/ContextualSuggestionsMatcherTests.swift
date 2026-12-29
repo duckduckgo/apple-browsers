@@ -301,12 +301,12 @@ final class ContextualSuggestionsMatcherTests: XCTestCase {
         }
         """
         let result = ContextualSuggestionsMatcher.resolve(input(nil, uiLocale: "en_US"), catalog: try catalog(json))
-        XCTAssertEqual(result.suggestions.map(\.prompt), ["Translate into English."])
+        XCTAssertEqual(result.suggestions.map(\.action), [.submit(prompt: "Translate into English.")])
     }
 
     func testTemplateLeavesPromptsWithoutPlaceholderUnchanged() throws {
         let result = ContextualSuggestionsMatcher.resolve(input(signals(jsonLd: ["Recipe"], lang: "en")), catalog: try standardCatalog())
-        XCTAssertEqual(result.suggestions.first { $0.id == "recipe-a" }?.prompt, "Make a list.")
+        XCTAssertEqual(result.suggestions.first { $0.id == "recipe-a" }?.action, .submit(prompt: "Make a list."))
     }
 
     func testLocalizedTranslatePromptInterpolatesLanguageViaFormatPlaceholder() throws {
@@ -314,9 +314,12 @@ final class ContextualSuggestionsMatcherTests: XCTestCase {
         // (the loc-pipeline placeholder) instead of the catalog's `{language}` token.
         let result = ContextualSuggestionsMatcher.resolve(input(signals(lang: "es"), uiLocale: "en_US"), catalog: try standardCatalog())
         let translate = try XCTUnwrap(result.suggestions.first { $0.id == "translate-page" })
-        XCTAssertFalse(translate.prompt.contains("%@"))
-        XCTAssertFalse(translate.prompt.contains("{language}"))
-        XCTAssertTrue(translate.prompt.contains("English"))
+        guard case .submit(let prompt, _) = translate.action else {
+            return XCTFail("Expected a translation prompt")
+        }
+        XCTAssertFalse(prompt.contains("%@"))
+        XCTAssertFalse(prompt.contains("{language}"))
+        XCTAssertTrue(prompt.contains("English"))
     }
 
     func testTemplateDoesNotFormatPromptWithLiteralPercentButNoPlaceholder() throws {
@@ -331,7 +334,7 @@ final class ContextualSuggestionsMatcherTests: XCTestCase {
         }
         """
         let result = ContextualSuggestionsMatcher.resolve(input(nil, uiLocale: "en_US"), catalog: try catalog(json))
-        XCTAssertEqual(result.suggestions.map(\.prompt), ["Summarize with 100% accuracy."])
+        XCTAssertEqual(result.suggestions.map(\.action), [.submit(prompt: "Summarize with 100% accuracy.")])
     }
 
     // MARK: - Copy & icon passthrough
@@ -340,7 +343,7 @@ final class ContextualSuggestionsMatcherTests: XCTestCase {
         let result = ContextualSuggestionsMatcher.resolve(input(signals(jsonLd: ["Recipe"], lang: "en")), catalog: try standardCatalog())
         let recipeA = try XCTUnwrap(result.suggestions.first { $0.id == "recipe-a" })
         XCTAssertEqual(recipeA.label, "Shopping list")
-        XCTAssertEqual(recipeA.prompt, "Make a list.")
+        XCTAssertEqual(recipeA.action, .submit(prompt: "Make a list."))
         XCTAssertNil(recipeA.icon)
     }
 
@@ -423,7 +426,7 @@ final class ContextualSuggestionsMatcherTests: XCTestCase {
 
         let summarize = try XCTUnwrap(document.suggestions.first { $0.id == "summarize-page" })
         XCTAssertEqual(summarize.label, UserText.aiChatSuggestionSummarizeDocumentLabel)
-        XCTAssertEqual(summarize.prompt, UserText.aiChatSuggestionSummarizeDocumentPrompt)
+        XCTAssertEqual(summarize.action, .submit(prompt: UserText.aiChatSuggestionSummarizeDocumentPrompt))
 
         // The rest of the set is untouched: only summarize is page-vs-document specific.
         let translate = try XCTUnwrap(document.suggestions.first { $0.id == "translate-page" })
@@ -435,7 +438,7 @@ final class ContextualSuggestionsMatcherTests: XCTestCase {
 
         let summarize = try XCTUnwrap(result.suggestions.first { $0.id == "summarize-page" })
         XCTAssertEqual(summarize.label, UserText.aiChatSuggestionSummarizePageLabel)
-        XCTAssertEqual(summarize.prompt, UserText.aiChatSuggestionSummarizePagePrompt)
+        XCTAssertEqual(summarize.action, .submit(prompt: UserText.aiChatSuggestionSummarizePagePrompt))
     }
 
     /// A document with a text selection attached is asking about the selection, not the document.

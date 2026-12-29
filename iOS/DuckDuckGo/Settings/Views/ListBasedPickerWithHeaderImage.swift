@@ -18,7 +18,6 @@
 //
 
 
-import Core
 import SwiftUI
 import DesignResourcesKit
 import DesignResourcesKitIcons

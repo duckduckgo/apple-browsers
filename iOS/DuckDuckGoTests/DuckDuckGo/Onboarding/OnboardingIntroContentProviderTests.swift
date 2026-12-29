@@ -1404,8 +1404,8 @@ struct OnboardingIntroContentProviderTests {
             let expected = OnboardingAddressBarToggleModeContent(
                 title: "Want new tabs to open with AI chat?",
                 icon: OnboardingImageResources.Personalization.addressBarToggleMode,
-                footer: "You can switch to Search with one tap",
-                primaryCTA: "Open tabs with AI chat",
+                footer: "You can switch to Search with one tap.",
+                primaryCTA: "Open Tabs With AI Chat",
                 secondaryCTA: "Not Now",
                 daxAnimation: nil
             )
@@ -1576,6 +1576,27 @@ struct OnboardingIntroContentProviderTests {
             #expect(sut.duckAIQueryContent.daxAnimation == nil)
         }
 
+    }
+
+}
+
+@MainActor
+@Suite("Onboarding - Content Provider - Returning user setup")
+struct OnboardingQuickSetupContentProviderTests {
+
+    @available(iOS 16, macOS 13, *)
+    @Test(
+        "Start button matches the flow's skip button",
+        .timeLimit(.minutes(1)),
+        arguments: zip(
+            [OnboardingFlowType.default, .duckAI],
+            [UserText.Onboarding.Skip.confirmSkipOnboardingCTA, UserText.Onboarding.DuckAICPP.Skip.confirmSkipOnboardingCTA]
+        )
+    )
+    func startButtonMatchesFlow(flow: OnboardingFlowType, expectedCTA: String) {
+        let sut = OnboardingIntroContentProvider(flowType: flow, featureFlagger: MockFeatureFlagger())
+
+        #expect(sut.quickSetupContent.primaryCTA == expectedCTA)
     }
 
 }

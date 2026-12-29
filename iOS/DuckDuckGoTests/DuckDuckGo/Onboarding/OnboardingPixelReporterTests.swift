@@ -18,7 +18,9 @@
 //
 
 import XCTest
-import Core
+import AppEnvironment
+import AppStatistics
+import AppTelemetry
 import Onboarding
 @_spi(Testing) import Persistence
 @_spi(Testing) import PixelKit

@@ -22,7 +22,7 @@ import Foundation
 ///
 /// Raw values are the exact strings the SERP stores, so the typed API can never
 /// persist a value outside the SERP's allowlist.
-public enum SearchAssistFrequency: String, CaseIterable {
+public enum SearchAssistFrequency: String, CaseIterable, Sendable {
     case never = "0"
     case onDemand = "1"
     case sometimes = "2"
@@ -65,7 +65,7 @@ public enum HideAIGeneratedImages {
 /// Value encoding for the SERP "Safe Search" setting (`kp`).
 ///
 /// https://dub.duckduckgo.com/duckduckgo/ddg/blob/4cba2efc31a20e98e0e72ec0661fe33b2ddf6e84/www-release/frontend/src/js/data/settings.json#L187
-public enum SafeSearch: String {
+public enum SafeSearch: String, Sendable {
     case strict = "1"
     case moderate = "-1"
     case off = "-2"

@@ -23,7 +23,7 @@ import Combine
 import Common
 import FoundationExtensions
 import BrowserServicesKitTestsUtils
-@testable import Core
+@testable import AppEnvironment
 @testable import DuckDuckGo
 
 final class SyncErrorHandlerSyncErrorsAlertsTests: XCTestCase {

@@ -154,6 +154,36 @@ final class WebExtensionManagerExternallyConnectableTests: XCTestCase {
         XCTAssertFalse(manager.isExternallyConnectable(frameURL: Self.listedURL))
     }
 
+    // MARK: - Manifest reads
+
+    /// WebKit serializes the whole manifest on every read, and that has crashed. These paths run on key
+    /// presses and page messages, so they must not go back to WebKit once the extension's manifest is known.
+    @MainActor
+    func testWhenHotPathsRunAgain_ThenTheManifestIsNotReadFromWebKitAgain() async throws {
+        try await load("proton", key: Self.publicKey, matches: Self.matches)
+        let reads = try ManifestReadCounter()
+        defer { reads.stop() }
+
+        try runManifestHotPaths()
+        XCTAssertGreaterThan(reads.count, 0, "The counter should see the first read")
+        let readsAfterFirstRun = reads.count
+
+        try runManifestHotPaths()
+        XCTAssertEqual(reads.count, readsAfterFirstRun)
+    }
+
+    @MainActor
+    func testWhenSeveralExtensionsAreLoaded_ThenEachKeepsItsOwnManifest() async throws {
+        try await load("embedded", key: nil, matches: Self.matches, isOurOwn: true)
+        try await load("unlisted", key: nil, matches: nil)
+        try await load("proton", key: Self.publicKey, matches: Self.matches)
+
+        for _ in 1...2 {
+            XCTAssertEqual(manager.externallyConnectableExtensionIdentifier(chromeExtensionIdentifier: Self.keyIdentifier,
+                                                                            frameURL: Self.listedURL), "proton")
+        }
+    }
+
     // MARK: - Broad patterns
 
     /// Chrome rejects these in `externally_connectable.matches`. Accepting them would let every website
@@ -191,6 +221,17 @@ final class WebExtensionManagerExternallyConnectableTests: XCTestCase {
     // MARK: - Helpers
 
     @MainActor
+    private func runManifestHotPaths() throws {
+        XCTAssertTrue(manager.isExternallyConnectable(frameURL: Self.listedURL))
+#if os(macOS)
+        let event = try XCTUnwrap(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: .command, timestamp: 0,
+                                                   windowNumber: 0, context: nil, characters: "k",
+                                                   charactersIgnoringModifiers: "k", isARepeat: false, keyCode: 40))
+        XCTAssertFalse(manager.performCommand(for: event))
+#endif
+    }
+
+    @MainActor
     private func load(_ uniqueIdentifier: String,
                       key: String?,
                       matches: [String]?,
@@ -222,5 +263,33 @@ final class WebExtensionManagerExternallyConnectableTests: XCTestCase {
                                                     version: nil,
                                                     embeddedType: isOurOwn ? .embedded : nil,
                                                     storeIdentity: webStoreIdentifier.map { .init(store: .chromeWebStore, id: $0) }))
+    }
+}
+
+/// Counts the reads of `WKWebExtension.manifest` that reach WebKit, until `stop()`.
+@available(macOS 15.4, iOS 18.4, *)
+@MainActor
+private final class ManifestReadCounter {
+
+    private(set) var count = 0
+    private let method: Method
+    private let original: IMP
+
+    init() throws {
+        let selector = #selector(getter: WKWebExtension.manifest)
+        method = try XCTUnwrap(class_getInstanceMethod(WKWebExtension.self, selector))
+        original = method_getImplementation(method)
+
+        typealias Getter = @convention(c) (AnyObject, Selector) -> NSDictionary
+        let originalGetter = unsafeBitCast(original, to: Getter.self)
+        let countingGetter: @convention(block) (AnyObject) -> NSDictionary = { [weak self] webExtension in
+            MainActor.assumeIsolated { self?.count += 1 }
+            return originalGetter(webExtension, selector)
+        }
+        method_setImplementation(method, imp_implementationWithBlock(countingGetter))
+    }
+
+    func stop() {
+        method_setImplementation(method, original)
     }
 }

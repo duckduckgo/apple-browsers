@@ -1985,7 +1985,6 @@ final class PermissionModelTests: XCTestCase {
         line: UInt = #line
     ) {
         featureFlagger.featuresStub[FeatureFlag.websitePermissionsPrompts.rawValue] = true
-        featureFlagger.featuresStub[FeatureFlag.websitePermissionsSettings.rawValue] = true
         systemPermissionManagerMock.authorizationStates[.camera] = .authorized
         webView.urlValue = URL.duckDuckGo
         let domain = URL.duckDuckGo.host!

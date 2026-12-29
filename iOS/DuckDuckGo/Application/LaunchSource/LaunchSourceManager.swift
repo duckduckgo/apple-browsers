@@ -17,12 +17,27 @@
 //  limitations under the License.
 //
 
-import Core
+import Foundation
+import AppEnvironment
 
 protocol LaunchSourceManaging {
     var source: LaunchSource { get }
     func setSource(_ source: LaunchSource)
     func handleAppAction(_ appAction: LaunchAction)
+
+    /// Whether the current foreground was opened with intent: Siri, Shortcuts, a notification, Handoff, a link...
+    /// Only launch modals read it; navigation and other features keep using `source`.
+    @MainActor var isOpenedWithIntent: Bool { get }
+    @MainActor func markOpenedWithIntent()
+
+    /// The foreground the app is in, so work that outlives it (a launch waiting on authentication) can tell it's stale.
+    @MainActor var currentForeground: ForegroundID { get }
+    /// Called when the app leaves the foreground: clears the intent mark and starts a new `ForegroundID`.
+    @MainActor func endForeground()
+
+    /// When the current foreground began. Launch modal checks can wait on authentication, so time away is measured from here.
+    var foregroundStartDate: Date? { get }
+    func beginForeground(at date: Date)
 }
 
 enum LaunchSource: String {
@@ -31,8 +46,17 @@ enum LaunchSource: String {
     case URL
 }
 
+struct ForegroundID: Equatable {
+    let value: Int
+}
+
 final class LaunchSourceManager: LaunchSourceManaging {
     var source: LaunchSource = .standard
+
+    @MainActor private(set) var isOpenedWithIntent = false
+    @MainActor private(set) var currentForeground = ForegroundID(value: 0)
+
+    private(set) var foregroundStartDate: Date?
 
     public init() { }
     
@@ -52,5 +76,21 @@ final class LaunchSourceManager: LaunchSourceManaging {
         case .standardLaunch:
             setSource(.standard)
         }
+    }
+
+    @MainActor
+    func markOpenedWithIntent() {
+        Logger.lifecycle.debug("Opened with intent")
+        isOpenedWithIntent = true
+    }
+
+    func beginForeground(at date: Date) {
+        foregroundStartDate = date
+    }
+
+    @MainActor
+    func endForeground() {
+        isOpenedWithIntent = false
+        currentForeground = ForegroundID(value: currentForeground.value &+ 1)
     }
 }

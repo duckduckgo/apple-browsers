@@ -73,35 +73,35 @@
     "m_mac_aichat_onboarding_toggle_preference_on": {
         "description": "Fired when the user enables the Duck.ai toggle during onboarding",
         "owners": ["Bunn"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["first_daily_count"],
         "parameters": ["appVersion", "pixelSource", "channel"]
     },
     "m_mac_aichat_onboarding_toggle_preference_off": {
         "description": "Fired when the user disables the Duck.ai toggle during onboarding",
         "owners": ["Bunn"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["first_daily_count"],
         "parameters": ["appVersion", "pixelSource", "channel"]
     },
     "m_mac_aichat_onboarding_finished_toggle_on": {
         "description": "Fired when the user completes onboarding with the Duck.ai toggle enabled",
         "owners": ["Bunn"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["first_daily_count"],
         "parameters": ["appVersion", "pixelSource", "channel"]
     },
     "m_mac_aichat_onboarding_finished_toggle_off": {
         "description": "Fired when the user completes onboarding with the Duck.ai toggle disabled",
         "owners": ["Bunn"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["first_daily_count"],
         "parameters": ["appVersion", "pixelSource", "channel"]
     },
     "m_mac_aichat_settings_displayed": {
         "description": "Fired when the Duck.ai pane is selected in Settings",
         "owners": ["Bunn"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["daily_count"],
         "parameters": ["appVersion", "pixelSource", "channel"]
     },

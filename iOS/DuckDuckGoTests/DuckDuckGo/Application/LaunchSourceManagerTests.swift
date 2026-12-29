@@ -17,6 +17,7 @@
 //  limitations under the License.
 //
 
+import Foundation
 import Testing
 @testable import DuckDuckGo
 
@@ -69,5 +70,33 @@ final class LaunchSourceManagerTests {
 
         manager.setSource(.standard)
         #expect(manager.source == .standard)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @MainActor
+    @Test("The intent mark survives the standard launch that overwrites the source", .timeLimit(.minutes(1)))
+    func intentMarkSurvivesStandardLaunch() {
+        let manager = LaunchSourceManager()
+
+        manager.markOpenedWithIntent()
+        manager.handleAppAction(.openURL(URL(string: "https://example.com")!))
+        manager.handleAppAction(.standardLaunch(lastBackgroundDate: nil, isFirstForeground: false))
+
+        #expect(manager.source == .standard)
+        #expect(manager.isOpenedWithIntent)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @MainActor
+    @Test("Ending the foreground clears the intent mark and starts a new foreground", .timeLimit(.minutes(1)))
+    func endingForegroundClearsMarkAndStartsNewForeground() {
+        let manager = LaunchSourceManager()
+        let first = manager.currentForeground
+        manager.markOpenedWithIntent()
+
+        manager.endForeground()
+
+        #expect(!manager.isOpenedWithIntent)
+        #expect(manager.currentForeground != first)
     }
 }

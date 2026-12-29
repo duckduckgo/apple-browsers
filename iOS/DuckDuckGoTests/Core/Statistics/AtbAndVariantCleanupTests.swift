@@ -20,7 +20,7 @@
 import Foundation
 import XCTest
 @testable import DuckDuckGo
-@testable import Core
+@testable import AppStatistics
 @testable import BrowserServicesKit
 
 class AtbAndVariantCleanupTests: XCTestCase {

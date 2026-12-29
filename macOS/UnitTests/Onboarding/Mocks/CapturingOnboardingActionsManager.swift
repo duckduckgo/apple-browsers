@@ -53,6 +53,7 @@ class CapturingOnboardingActionsManager: OnboardingActionsManaging {
     var homeButtonVisible: Bool?
     var sessionRestoreEnabled: Bool?
     var duckAiInAddressBarEnabled: Bool?
+    var themeVariants: [ThemeName] = []
     var reportedTelemetryEvent: OnboardingUserScript.TelemetryEvent?
     var submittedQuery: OnboardingUserScript.SubmitQuery?
     var addedFavorites: [OnboardingUserScript.FavoriteSite]?
@@ -98,6 +99,10 @@ class CapturingOnboardingActionsManager: OnboardingActionsManaging {
         homeButtonVisible = enabled
     }
 
+    func setThemeVariant(_ themeVariant: ThemeName) {
+        themeVariants.append(themeVariant)
+    }
+
     private(set) var personalizationChanges: [(setting: OnboardingPersonalizationSetting, enabled: Bool)] = []
 
     func setPersonalization(_ setting: OnboardingPersonalizationSetting, enabled: Bool) {
@@ -118,6 +123,12 @@ class CapturingOnboardingActionsManager: OnboardingActionsManaging {
     func adBlockingSettings() -> OnboardingUserScript.AdBlockingSettings { adBlockingSettingsToReturn }
     func searchOrChatMode() -> OnboardingUserScript.SearchOrChatMode { searchOrChatModeToReturn }
 
+    var aiModelsToReturn = OnboardingUserScript.AIModels(models: [])
+    private(set) var pickedAIModels: [String] = []
+
+    func aiModels() -> OnboardingUserScript.AIModels { aiModelsToReturn }
+    func setAIModel(_ id: String) { pickedAIModels.append(id) }
+
     func setDuckAiInAddressBar(enabled: Bool) {
         setDuckAiInAddressBarCalled = true
         duckAiInAddressBarEnabled = enabled
@@ -133,6 +144,11 @@ class CapturingOnboardingActionsManager: OnboardingActionsManaging {
 
     func stepShown(step: OnboardingSteps) {
         shownStep = step
+    }
+
+    var nextSteps: [String?] = []
+    func nextStep(_ next: String?) {
+        nextSteps.append(next)
     }
 
     func reportException(with param: [String: String]) {

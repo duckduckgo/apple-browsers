@@ -18,7 +18,7 @@
 //
 
 import Foundation
-import Core
+import AppEnvironment
 
 final class NetworkProtectionDebugFeatures {
     @UserDefaultsWrapper(key: .networkProtectionDebugOptionAlwaysOnDisabled, defaultValue: false)

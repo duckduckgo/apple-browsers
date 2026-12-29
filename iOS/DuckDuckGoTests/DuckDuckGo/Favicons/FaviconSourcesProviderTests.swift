@@ -19,16 +19,13 @@
 
 import XCTest
 
-@testable import Core
 @testable import DuckDuckGo
 
 class FaviconSourcesProviderTests: XCTestCase {
     
     func testWhenAdditionalSourcesRequestedThenFaviconsReturned() {
         let sources = DefaultFaviconSourcesProvider().additionalSources(forDomain: "www.example.com")
-        XCTAssertEqual(2, sources.count)
-        XCTAssertEqual("https://www.example.com/favicon.ico", sources[0].absoluteString)
-        XCTAssertEqual("http://www.example.com/favicon.ico", sources[1].absoluteString)
+        XCTAssertEqual(["https://www.example.com/favicon.ico"], sources.map(\.absoluteString))
     }
     
     func testWhenMainSourceRequestedThenAppleTouchIconReturned() {

@@ -240,12 +240,16 @@ extension TunnelControllerIPCService: XPCServerInterface {
     }
 
     func command(_ command: VPNCommand) async throws {
-        try await tunnelController.relay(command)
+        if case .removeVPNConfiguration = command {
+            await tunnelController.prepareForVPNRemoval()
+        } else {
+            try await tunnelController.relay(command)
+        }
 
         switch command {
         case .removeSystemExtension:
             try await uninstall(.systemExtension, showNotification: false)
-        case .expireRegistrationKey:
+        case .expireRegistrationKey, .resetRegistrationKey:
             // Intentional no-op: handled by the extension
             break
         case .sendTestNotification:

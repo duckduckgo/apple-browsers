@@ -84,7 +84,22 @@ final class HighlightInPageBrowserToolTests: XCTestCase {
 
         let result = await tool.execute(arguments: ["quotes": ["x"]], context: context)
 
-        XCTAssertEqual(result, .failure(.unavailable))
+        XCTAssertEqual(result, .failure(.unavailableBecause(.duckAITab)))
+    }
+
+    func testWhenTargetIsAnExcludedPageThenCallIsUnavailableAsExcludedPage() async {
+        let (tool, context, _) = make(urls: ["https://duckduckgo.com/"])
+
+        let result = await tool.execute(arguments: ["quotes": ["x"]], context: context)
+
+        XCTAssertEqual(result, .failure(.unavailableBecause(.excludedPage)))
+        XCTAssertTrue(highlighter.requests.isEmpty)
+    }
+
+    func testWhenTheResultIsNotAnObjectThenTheClientResultIsUnavailableAsInvalidOutput() {
+        let (tool, _, _) = make(urls: ["https://a.example"])
+
+        XCTAssertEqual(tool.clientToolResult(from: "x"), .failure(.unavailableBecause(.invalidOutput)))
     }
 
     func testWhenCalledInAFireWindowThenCallIsUnavailable() async {
@@ -145,7 +160,7 @@ final class HighlightInPageBrowserToolTests: XCTestCase {
 
         let result = await tool.execute(arguments: ["quotes": ["x"]], context: context)
 
-        XCTAssertEqual(result, .failure(.unavailable))
+        XCTAssertEqual(result, .failure(.unavailableBecause(.findBarOpen)))
         XCTAssertTrue(highlighter.requests.isEmpty)
     }
 

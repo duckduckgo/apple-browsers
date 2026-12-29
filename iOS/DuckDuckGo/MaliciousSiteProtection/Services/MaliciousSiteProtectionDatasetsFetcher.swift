@@ -17,11 +17,14 @@
 //  limitations under the License.
 //
 
+import UIKit
+import AppExtensionTelemetry
 import Foundation
 import FoundationExtensions
 import MaliciousSiteProtection
 import BackgroundTasks
-import Core
+import AppEnvironment
+import AppTelemetry
 import Combine
 import PrivacyConfig
 import CombineSchedulers

@@ -19,8 +19,8 @@
 
 import Foundation
 import os.log
-import Core
-import BrowserServicesKit
+import AppEnvironment
+import AppExtensionTelemetry
 import Common
 import FoundationExtensions
 import Configuration
@@ -30,13 +30,10 @@ import PixelKit
 final class ConfigurationManager: DefaultConfigurationManager {
 
     static let configurationDebugEvents = EventMapping<ConfigurationDebugEvents> { event, error, _, _ in
-        let domainEvent: Pixel.Event
         switch event {
         case .invalidPayload(let configuration):
-            domainEvent = .networkProtectionConfigurationInvalidPayload(configuration: configuration)
+            PixelKit.fire(LegacyNamedPixel.networkProtectionConfigurationInvalidPayload(configuration.rawValue).withError(error))
         }
-
-        PixelKit.fire(domainEvent.withError(error))
     }
 
     override init(fetcher: ConfigurationFetching,

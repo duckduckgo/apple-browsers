@@ -20,6 +20,7 @@ import AIChat
 import BrowserServicesKit
 import Foundation
 import PixelKit
+import PrivacyConfig
 
 /// This struct represents an object that's consumed by `AIChatSummarizing` protocol and used to perform text summarization.
 struct AIChatTextSummarizationRequest: Equatable {
@@ -34,6 +35,10 @@ struct AIChatTextSummarizationRequest: Equatable {
 
     /// The source of the summarize action
     let source: AIChatSelectionActionSource
+
+    /// Sent instead of Duck.ai's summarize tool while `aiChatSidebarSkills` is on. `nil` for the context menu item and
+    /// the shortcut, which send the skill store's prompt as it stands, without a reply language, as on Windows.
+    var prompt: String?
 }
 
 /// This protocol describes APIs for summarization in AI Chat.
@@ -51,6 +56,8 @@ final class AIChatSummarizer: AIChatSummarizing {
     private let aiChatTabOpener: AIChatTabOpening
     private let pixelFiring: PixelFiring?
     private let currentPageContextProvider: () -> PageContextProtocol?
+    private let featureFlagger: FeatureFlagger
+    private let summarizePrompt: () -> String
     private let aiChatConversationSourceHandler: AIChatConversationSourceHandler
 
     init(
@@ -59,6 +66,8 @@ final class AIChatSummarizer: AIChatSummarizing {
         aiChatTabOpener: AIChatTabOpening,
         pixelFiring: PixelFiring?,
         currentPageContextProvider: @escaping () -> PageContextProtocol?,
+        featureFlagger: FeatureFlagger,
+        summarizePrompt: @escaping () -> String,
         aiChatConversationSourceHandler: AIChatConversationSourceHandler = Application.appDelegate.aiChatConversationSourceHandler
     ) {
         self.aiChatMenuConfig = aiChatMenuConfig
@@ -66,6 +75,8 @@ final class AIChatSummarizer: AIChatSummarizing {
         self.aiChatTabOpener = aiChatTabOpener
         self.pixelFiring = pixelFiring
         self.currentPageContextProvider = currentPageContextProvider
+        self.featureFlagger = featureFlagger
+        self.summarizePrompt = summarizePrompt
         self.aiChatConversationSourceHandler = aiChatConversationSourceHandler
     }
 
@@ -79,7 +90,11 @@ final class AIChatSummarizer: AIChatSummarizing {
             return
         }
 
-        let prompt = AIChatNativePrompt.summaryPrompt(request.text, url: request.websiteURL, title: request.websiteTitle)
+        let pageContext = currentPageContextProvider()
+        // As on Windows, the flag decides the payload here, so every entry point switches together.
+        let prompt = featureFlagger.isFeatureOn(.aiChatSidebarSkills)
+            ? AIChatNativePrompt.selectionQueryPrompt(request.prompt ?? summarizePrompt(), text: request.text, url: request.websiteURL, pageContext: pageContext)
+            : AIChatNativePrompt.summaryPrompt(request.text, url: request.websiteURL, title: request.websiteTitle)
         pixelFiring?.fire(AIChatPixel.aiChatSummarizeText(source: request.source), frequency: .dailyAndStandard)
 
         if !aiChatCoordinator.isChatPresentedForCurrentTab() {
@@ -94,7 +109,7 @@ final class AIChatSummarizer: AIChatSummarizing {
             aiChatConversationSourceHandler.setData(.contextualSummarize)
         }
         // The selection is what the user asked about — don't also auto-attach the whole page.
-        currentPageContextProvider()?.suppressAutoPageContextForSelectionAction()
+        pageContext?.suppressAutoPageContextForSelectionAction()
         aiChatCoordinator.revealChat(for: prompt)
     }
 }

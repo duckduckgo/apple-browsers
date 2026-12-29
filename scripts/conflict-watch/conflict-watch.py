@@ -198,11 +198,11 @@ DEFAULT_ALWAYS_IGNORE = (
     "**/*.generated.swift,"
     # Append-only registries that everyone touches
     "**/PixelDefinitions/**,"
-    "iOS/Core/PixelEvent.swift,"
+    "iOS/LocalPackages/AppTelemetry/Sources/AppTelemetry/PixelEvent.swift,"
     "iOS/Core/FeatureFlag.swift,"
     # Localized strings and localization bundles
     "iOS/DuckDuckGo/UserInterface/UserText.swift,"
-    "iOS/DuckDuckGo/UserInterfaceResources/en.lproj/Localizable.strings,"
+    "iOS/DuckDuckGo/UserInterfaceResources/Localizable.xcstrings,"
     # Design system asset catalog
     "SharedPackages/Infrastructure/DesignResourcesKitIcons/**,"
     # Maestro flow scripts and JS lockfile

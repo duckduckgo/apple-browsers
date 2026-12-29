@@ -1,0 +1,171 @@
+name: Shared - Update Fastlane Plugin
+
+# The fastlane-plugin-ddg_apple_automation repo starts this workflow when it publishes a release.
+# It pins iOS and macOS to that release and opens (or updates) one PR with the change.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Plugin release tag, e.g. 4.4.0 (defaults to the latest release)"
+        required: false
+        type: string
+
+concurrency:
+  group: update-fastlane-plugin
+  cancel-in-progress: false
+
+jobs:
+  update_plugin:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      pull-requests: write
+    env:
+      OWNER: ayoy
+      PLUGIN_REPO: duckduckgo/fastlane-plugin-ddg_apple_automation
+      PR_BRANCH: automation/fastlane-plugin-update
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Find the plugin version
+        id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          version="${INPUT_VERSION:-$(gh release view -R "$PLUGIN_REPO" --json tagName --jq .tagName)}"
+          echo "version=${version}" >> "$GITHUB_OUTPUT"
+
+      # create-pull-request replaces the whole body of an open PR, so carry its task link over.
+      - name: Find the open PR's Asana task
+        id: existing
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          task_url="$(gh pr list -R "$GITHUB_REPOSITORY" --head "$PR_BRANCH" --state open --json body --jq '.[0].body // ""' \
+            | sed -n -E 's#^[[:space:]]*(Asana|Task/Issue URL):[[:space:]]*(https://app\.asana\.com/[^ ]*).*#\2#p' | head -1)"
+          echo "task_url=${task_url}" >> "$GITHUB_OUTPUT"
+
+      - name: Setup Ruby
+        uses: ruby/setup-ruby@v1
+        with:
+          # Reads .ruby-version and installs the Bundler version that Gemfile.lock names.
+          working-directory: macOS
+
+      - name: Update the plugin
+        id: update
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          TASK_URL: ${{ steps.existing.outputs.task_url }}
+        run: |
+          output="$(bash ./scripts/update_fastlane_plugin.sh "$VERSION")"
+          echo "$output"
+          previous="$(echo "$output" | sed -n 's/^Updated from \([^ ]*\) to .*/\1/p')"
+          [ -n "$previous" ] || exit 0
+
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+          {
+            echo "body<<EOF"
+            echo "Asana: ${TASK_URL}"
+            echo
+            echo "### Description"
+            echo "Updates the Fastlane plugin from \`${previous}\` to \`${VERSION}\`."
+            echo
+            echo "- Release: https://github.com/${PLUGIN_REPO}/releases/tag/${VERSION}"
+            echo "- Changes: https://github.com/${PLUGIN_REPO}/compare/${previous}...${VERSION}"
+            echo
+            echo "### Testing Steps"
+            echo "1. Check that CI is green."
+            echo
+            echo "### Impact"
+            echo "None: Internal tooling."
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
+
+      # Closing a bot PR rejects that version. Without this, every run would open a new PR for it.
+      - name: Check for a closed PR with this version
+        id: rejected
+        if: steps.update.outputs.version != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TITLE: Update Fastlane Apple automation plugin to ${{ steps.update.outputs.version }}
+        run: |
+          count="$(gh pr list -R "$GITHUB_REPOSITORY" --head "$PR_BRANCH" --state closed --json title,mergedAt \
+            --jq "[.[] | select(.mergedAt == null and .title == env.TITLE)] | length")"
+          if [ "$count" != "0" ]; then
+            echo "::notice::${TITLE} was closed without merging, so it is skipped"
+            echo "closed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Create or update PR
+        id: create-pr
+        if: steps.update.outputs.version != '' && steps.rejected.outputs.closed != 'true'
+        uses: peter-evans/create-pull-request@v8
+        with:
+          # The default token starts no workflows, so the bot PR would get no CI run.
+          token: ${{ secrets.GHA_ELEVATED_PERMISSIONS_TOKEN }}
+          add-paths: |
+            iOS/Gemfile.lock
+            iOS/fastlane/Pluginfile
+            macOS/Gemfile.lock
+            macOS/fastlane/Pluginfile
+          # One branch, so a newer release updates the open PR instead of opening another.
+          branch: ${{ env.PR_BRANCH }}
+          commit-message: Update Fastlane Apple automation plugin to ${{ steps.update.outputs.version }}
+          committer: Dax the Duck <dax@duckduckgo.com>
+          author: Dax the Duck <dax@duckduckgo.com>
+          title: Update Fastlane Apple automation plugin to ${{ steps.update.outputs.version }}
+          body: ${{ steps.update.outputs.body }}
+          # The task URL check skips drafts, so a new PR waits as one until its task link is in.
+          draft: true
+
+      # Best effort: without an assignee the task is still created.
+      - name: Find the owner's Asana user
+        id: assignee
+        if: steps.create-pr.outputs.pull-request-url && steps.existing.outputs.task_url == ''
+        continue-on-error: true
+        uses: duckduckgo/native-github-asana-sync@v2.5.1
+        with:
+          action: get-asana-user-id
+          github-username: ${{ env.OWNER }}
+          github-pat: ${{ secrets.APPLE_GH_RO_PAT }}
+
+      - name: Create Asana task
+        id: create-asana-task
+        if: steps.create-pr.outputs.pull-request-url && steps.existing.outputs.task_url == ''
+        uses: duckduckgo/native-github-asana-sync@v2.5.1
+        with:
+          action: create-asana-task
+          asana-pat: ${{ secrets.ASANA_ACCESS_TOKEN }}
+          asana-project: ${{ vars.APPLE_CI_PROJECT_ID }}
+          asana-section: ${{ vars.APPLE_CI_INCOMING_SECTION_ID }}
+          asana-task-name: Update Fastlane Apple automation plugin to ${{ steps.update.outputs.version }}
+          asana-task-description: "PR: ${{ steps.create-pr.outputs.pull-request-url }}"
+          asana-task-assignee: ${{ steps.assignee.outputs.asanaUserId }}
+
+      # The action leaves taskId empty, or "0", when Asana refuses the task.
+      - name: Add the Asana task to the PR
+        if: steps.create-asana-task.outputs.taskId != '' && steps.create-asana-task.outputs.taskId != '0'
+        env:
+          GH_TOKEN: ${{ secrets.GHA_ELEVATED_PERMISSIONS_TOKEN }}
+          PR_NUMBER: ${{ steps.create-pr.outputs.pull-request-number }}
+          TASK_URL: https://app.asana.com/0/0/${{ steps.create-asana-task.outputs.taskId }}/f
+        run: |
+          gh pr view -R "$GITHUB_REPOSITORY" "$PR_NUMBER" --json body --jq '.body' \
+            | sed "s|^Asana:.*|Asana: ${TASK_URL}|" \
+            | gh pr edit -R "$GITHUB_REPOSITORY" "$PR_NUMBER" --body-file -
+
+      # Even if Asana failed, so the owner still gets the review. With the elevated token, so
+      # ready_for_review and review_requested run the task URL check.
+      - name: Mark the PR ready for review
+        if: ${{ !cancelled() && steps.create-pr.outputs.pull-request-operation == 'created' }}
+        env:
+          GH_TOKEN: ${{ secrets.GHA_ELEVATED_PERMISSIONS_TOKEN }}
+          PR_NUMBER: ${{ steps.create-pr.outputs.pull-request-number }}
+        run: |
+          gh pr ready -R "$GITHUB_REPOSITORY" "$PR_NUMBER"
+          gh pr edit -R "$GITHUB_REPOSITORY" "$PR_NUMBER" --add-reviewer "$OWNER"

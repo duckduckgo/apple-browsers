@@ -17,7 +17,8 @@
 //  limitations under the License.
 //
 
-import Core
+import AppStatistics
+import AppTelemetry
 import SwiftUI
 import DesignResourcesKit
 import PixelKit
@@ -104,6 +105,7 @@ struct EmailProtectionViewSettings: View {
                                  },
                                  webLinkIndicator: true,
                                  isButton: true)
+                .accessibilityIdentifier("Settings.ListItem.EnableEmailProtection")
             }
         }
     }

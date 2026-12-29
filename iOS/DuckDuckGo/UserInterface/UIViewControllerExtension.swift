@@ -18,7 +18,9 @@
 //
 
 import UIKit
-import Core
+import AppStatistics
+import BrowserDataMigration
+import BrowserUtilities
 
 extension UIViewController {
 
@@ -88,7 +90,7 @@ extension UIViewController {
     }
 }
 
-extension Core.Bookmark {
+extension BrowserDataMigration.Bookmark {
 
     public func activityViewControllerPlaceholderItem(_ activityViewController: UIActivityViewController) -> Any {
         guard let url = url else {
@@ -114,7 +116,7 @@ extension Core.Bookmark {
 }
 
 // Unfortuntely required to make methods available to objc
-extension Core.BookmarkManagedObject: UIActivityItemSource {
+extension BrowserDataMigration.BookmarkManagedObject: UIActivityItemSource {
 
     @objc public func activityViewControllerPlaceholderItem(_ activityViewController: UIActivityViewController) -> Any {
         (self as Bookmark).activityViewControllerPlaceholderItem(activityViewController)
@@ -131,7 +133,7 @@ extension Core.BookmarkManagedObject: UIActivityItemSource {
     }
 }
 
-extension Core.Link: UIActivityItemSource {
+extension AppStatistics.Link: UIActivityItemSource {
 
     public func activityViewControllerPlaceholderItem(_ activityViewController: UIActivityViewController) -> Any {
         if let localFileURL = localFileURL {

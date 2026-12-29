@@ -990,18 +990,14 @@ final class PixelKitTests: XCTestCase {
         var firedPixelNames = [String]()
 
         let pixelKit = makePixelKit { pixelName, _, _, _, _, completion in
-            namesLock.lock()
-            firedPixelNames.append(pixelName)
-            namesLock.unlock()
+            namesLock.withLock { firedPixelNames.append(pixelName) }
             completion(true, nil)
         }
 
         let result = try await pixelKit.fireAsync(TestEventV2.dailyEvent, frequency: .dailyAndCount)
 
         XCTAssertEqual(result, .sent)
-        namesLock.lock()
-        let names = firedPixelNames
-        namesLock.unlock()
+        let names = namesLock.withLock { firedPixelNames }
         XCTAssertTrue(names.contains { $0.hasSuffix("_daily") },
                       "the _daily leg must have fired before fireAsync resumed")
         XCTAssertTrue(names.contains { $0.hasSuffix("_count") },

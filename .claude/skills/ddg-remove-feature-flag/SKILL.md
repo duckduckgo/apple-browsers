@@ -19,8 +19,8 @@ If you weren't told which, ask. Don't infer it from the flag's default value.
 
 1. **Find every use** on the target platform. Search for the flag's case name ignoring case
    (`git grep -i`): it can appear as `.flag`, `FeatureFlag.flag.rawValue`, in test stubs, launch
-   arguments and doc comments. Search `.agents/skills/` too: the verify skills pin flags by name
-   (step 7). The other platform can have its own flag with the same name; leave it alone.
+   arguments and doc comments. The other platform can have its own flag with the same name; leave
+   it alone.
 2. **Remove the flag case** from `FeatureFlag.swift` in
    `iOS/LocalPackages/FeatureFlags-iOS/Sources/FeatureFlags/` or
    `macOS/LocalPackages/FeatureFlags-macOS/Sources/FeatureFlags/`: the case, its `///` comment, its
@@ -44,38 +44,20 @@ If you weren't told which, ask. Don't infer it from the flag's default value.
    string in `SharedPackages`: both platforms read that catalog, so search `iOS`, `macOS` and
    `SharedPackages`. A key that is the English text itself can also be reached through interpolation
    (`"Select \(name) Folder…"` resolves `Select %@ Folder…`), so search for its fixed parts too.
-   - **String catalog** (`Localizable.xcstrings`, e.g. `macOS/DuckDuckGo/Localization/`, a package's
-     `Resources/` or a `SharedPackages` package): delete the key's entry, translations included.
-     Builds never remove catalog entries and CI doesn't flag the leftovers.
-   - **Legacy `.strings`/`.stringsdict`** (most of iOS): `iOS/scripts/loc_update.sh` regenerates
-     only the English `Localizable.strings` of the trees it lists, so run it for those, check it deleted
-     only the keys you removed (a package can read the app's table through `Bundle.main`), and
-     delete the English entry by hand everywhere else, including every `.stringsdict`. Then delete
-     the same keys from every other `<lang>.lproj` file next to each English one (`.strings` and
-     `.stringsdict`). Then run
-     `python3 scripts/translation-pr-checks/check_deleted_string_translations.py --platform iOS` (or
-     `macOS`): it diffs against `origin/main`, CI runs it as "Check for orphaned translations", and it
-     must print "No orphaned translations found".
+   - **String catalog** (`Localizable.xcstrings`, e.g. `macOS/DuckDuckGo/Localization/`,
+     `iOS/DuckDuckGo/UserInterfaceResources/`, a package's `Resources/` or a `SharedPackages`
+     package): delete the key's entry, translations included. Builds never remove catalog entries
+     and CI doesn't flag the leftovers.
 5. **Pixels:** if the deleted path fired pixels or experiment metrics, remove their definitions with
    the `ddg-add-pixel` skill, but only those no remaining code fires (search for each first: both
    paths often fire the same pixel).
 6. **Update the tests.** Delete the flag's stubs (`featuresStub[...]` on macOS,
    `enabledFeatureFlags` on iOS). Delete tests that only cover the removed path. A test that compared
    both states becomes a test of the kept behaviour. Don't weaken assertions about the kept path.
-7. **Update the verify skills.** `check` rejects a flag the app doesn't know, so a proof that still
-   pins a removed flag fails. Remove the flag from proofs' `FLAGS`, from shared constants such as
-   `SYNC_FLAGS` in `.agents/skills/verify-ios/lib/verify_ios/steps.py`, from the default pins in
-   `.agents/skills/verify-ios/lib/verify_ios/env.py` (`PINNED_FLAGS`, merged into every launch), and from
-   the feature docs under `features/` of `.agents/skills/verify-ios` or `.agents/skills/verify-macos-browser`.
-   A proof can also exercise the removed path without pinning it (e.g. a shortcut a rejected flag
-   added): change or drop those steps and keep the ones that test other behaviour. Where a doc
-   explained what the flag switched, say instead that the kept behaviour is the only one. Run
-   `check` on every proof you changed, and `prove` on those whose steps or assertions changed (or
-   that use a changed shared step) and when you changed `PINNED_FLAGS`.
-8. **Leave the remote configuration alone.** The embedded privacy configuration JSON files are
+7. **Leave the remote configuration alone.** The embedded privacy configuration JSON files are
    generated copies, and the subfeature is removed from `duckduckgo/privacy-configuration`
    separately, once no supported app version reads it.
-9. **Update the snapshots.** Deleting a view, or changing a kept one, changes its reference images.
+8. **Update the snapshots.** Deleting a view, or changing a kept one, changes its reference images.
    - Run `git submodule update --init SnapshotReferences` first: in a fresh worktree the tests would
      otherwise record into an empty folder.
    - Find the snapshot tests of every view you touched: search all test targets for the view and its
@@ -94,14 +76,13 @@ If you weren't told which, ask. Don't infer it from the flag's default value.
      images instead (`SharedPackages/SnapshotTestingSupport/README.md`). It only adds and updates
      images, so publish deletions through the script, and copy the companion link it comments into
      the PR description.
-10. **Verify:** build every platform the change touches (both when `SharedPackages` changed), run the
-    tests you changed and the tests of the code you simplified, and lint the changed files.
+9. **Verify:** build every platform the change touches (both when `SharedPackages` changed), run the
+   tests you changed and the tests of the code you simplified, and lint the changed files.
 
 Title the PR `iOS: Remove <flag> feature flag` or `macOS: Remove <flag> feature flag`, and describe it
 in one line: the flag was approved (or rejected) and its conditional code is removed.
 
-Done when the flag no longer appears in the target platform's code and tests or in the verify skills
-(the embedded configuration JSON and the other platform's own flags don't count), no string catalog or
-`.strings`/`.stringsdict` file in any language keeps a key that nothing in its target uses any more,
-the snapshot references match the kept UI, every touched platform builds, and the tests cover only the
-kept behaviour.
+Done when the flag no longer appears in the target platform's code and tests (the embedded
+configuration JSON and the other platform's own flags don't count), no string catalog keeps a key
+that nothing in its target uses any more, the snapshot references match the kept UI, every touched
+platform builds, and the tests cover only the kept behaviour.

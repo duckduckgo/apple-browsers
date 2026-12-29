@@ -156,7 +156,7 @@ final class AnimatableTypingTextModelTests: XCTestCase {
         timerMock.fire() // Simulate timer firing after whole text shown
 
         // THEN
-        waitForExpectations(timeout: 2.0)
+        wait(for: [expectation], timeout: 2.0)
     }
 
 }

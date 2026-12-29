@@ -21,7 +21,6 @@ import Foundation
 import PrivacyConfig
 import Testing
 import FeatureFlags_iOS
-@testable import Core
 @testable import DuckDuckGo
 
 @Suite("Monthly Free Trial Experiment – purchase URL cohort parameter")

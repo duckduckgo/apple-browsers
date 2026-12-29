@@ -44,7 +44,8 @@ let package = Package(
             ],
             resources: [
                 .process("Resources/Assets.xcassets")
-            ]
+            ],
+            swiftSettings: [.enableExperimentalFeature("StrictConcurrency", .when(platforms: [.iOS]))]
         ),
         .testTarget(
             name: "UIComponentsTests",

@@ -17,8 +17,9 @@
 //  limitations under the License.
 //
 
+import AppEnvironment
 import SwiftUI
-import Core
+import BrowserData
 import FaviconCache
 
 final class FaviconViewModel: ObservableObject {

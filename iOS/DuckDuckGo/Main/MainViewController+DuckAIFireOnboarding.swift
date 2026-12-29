@@ -19,7 +19,6 @@
 
 import AIChat
 import Combine
-import Core
 import DesignResourcesKit
 import UIKit
 import FeatureFlags_iOS
@@ -180,6 +179,9 @@ extension MainViewController {
         viewCoordinator.toolbarTabSwitcherView.alpha = locked ? 0.5 : 1
         viewCoordinator.toolbarTabSwitcherView.isUserInteractionEnabled = !locked
         swipeTabsCoordinator?.isEnabled = !locked
+        // iPad: lock the tab bar (tabs, New Tab, tab switcher, Duck.ai) and the Duck.ai Chats list, if shown.
+        tabsBarController?.setOnboardingControlsLocked(locked)
+        setIPadChatListSidebarLocked(locked)
         viewCoordinator.omniBar.barView.isUserInteractionEnabled = !locked
         viewCoordinator.omniBar.barView.menuButton.isUserInteractionEnabled = !locked
         viewCoordinator.omniBar.barView.alpha = locked ? 0.5 : 1
@@ -386,7 +388,7 @@ extension MainViewController {
             } else {
                 self.runLegacyOnboardingTransition(snapshot: snapshot)
             }
-            self.newTabPageViewController?.onboardingCompleted()
+            self.completeNewTabPageOnboarding()
         }
     }
 

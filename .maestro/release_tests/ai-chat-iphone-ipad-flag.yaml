@@ -52,7 +52,8 @@ tags:
 - tapOn:
     id: "Settings.AIFeatures.Picker.SearchAndDuckAI"
 - tapOn: "Settings"
-- tapOn: "Done"
+- tapOn:
+    id: "Settings.Button.Done"
 # The address bar shows the switcher while editing on either New Tab Page
 - tapOn:
     id: "searchEntry"
@@ -75,7 +76,8 @@ tags:
 - tapOn:
     id: "Settings.AIFeatures.Picker.SearchOnly"
 - tapOn: "Settings"
-- tapOn: "Done"
+- tapOn:
+    id: "Settings.Button.Done"
 - assertVisible:
     id: "Browser.OmniBar.Button.AIChat"
 - assertNotVisible:

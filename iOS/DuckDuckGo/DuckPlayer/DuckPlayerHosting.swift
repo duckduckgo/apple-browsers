@@ -19,7 +19,6 @@
 
 import WebKit
 import BrowserServicesKit
-import Core
 import UIKit
 
 /// A protocol that defines the requirements for view controllers that can host DuckPlayer UI

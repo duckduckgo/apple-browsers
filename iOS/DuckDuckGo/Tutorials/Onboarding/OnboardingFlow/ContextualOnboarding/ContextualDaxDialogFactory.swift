@@ -18,7 +18,7 @@
 //
 
 import SwiftUI
-import Core
+import AppTelemetry
 import Onboarding
 
 // MARK: - ContextualOnboardingEventDelegate

@@ -522,6 +522,45 @@ final class UTIAttachmentPolicyTests: XCTestCase {
         XCTAssertNil(policy.fileValidationError(for: file))
     }
 
+    // MARK: - Model picker notice
+
+    func testWhenModelCannotTakeAttachedPDFThenNoticeNamesPDFs() {
+        let notice = UTIAttachmentPolicy.unsupportedAttachmentsNotice(
+            for: makeModel(supportedFileTypes: []), attachments: [makeFileAttachment(), makeInvalidFileAttachment()])
+
+        XCTAssertEqual(notice, UserText.aiChatModelPDFsNotSupported)
+    }
+
+    func testWhenModelCannotTakeAttachedImageThenNoticeNamesImages() {
+        let notice = UTIAttachmentPolicy.unsupportedAttachmentsNotice(
+            for: makeModel(supportsImageUpload: false), attachments: [makeImage(), makeFileAttachment()])
+
+        XCTAssertEqual(notice, UserText.aiChatModelImagesNotSupported)
+    }
+
+    func testWhenModelCannotTakeAttachedNonPDFFileThenNoticeNamesFiles() {
+        let notice = UTIAttachmentPolicy.unsupportedAttachmentsNotice(
+            for: makeModel(), attachments: [makeFileAttachment(mimeType: "text/plain", pageCount: nil)])
+
+        XCTAssertEqual(notice, UserText.aiChatModelFilesNotSupported)
+    }
+
+    func testWhenModelCannotTakeSeveralAttachedKindsThenNoticeIsGeneric() {
+        let notice = UTIAttachmentPolicy.unsupportedAttachmentsNotice(
+            for: makeModel(supportsImageUpload: false, supportedFileTypes: []), attachments: [makeFileAttachment(), makeImage()])
+
+        XCTAssertEqual(notice, UserText.aiChatModelAttachmentsNotSupported)
+    }
+
+    func testWhenModelTakesEverythingAttachedOrOnlyTabsAndTextAreAttachedThenThereIsNoNotice() {
+        let tab = UnifiedToggleInputAttachment.tab(UnifiedToggleInputTabAttachment(tabId: "tab", title: "Tab", url: URL(string: "https://example.com")!, source: .recentTabs))
+        let pastedText = UnifiedToggleInputAttachment.pastedText(AIChatPastedText(content: "text"))
+
+        XCTAssertNil(UTIAttachmentPolicy.unsupportedAttachmentsNotice(for: makeModel(), attachments: [makeFileAttachment(), makeImage()]))
+        XCTAssertNil(UTIAttachmentPolicy.unsupportedAttachmentsNotice(
+            for: makeModel(supportsImageUpload: false, supportedFileTypes: []), attachments: [tab, pastedText]))
+    }
+
     private func makePolicy(
         attachmentLimits: AIChatAttachmentTierLimits? = nil,
         includeAttachmentLimits: Bool = true,

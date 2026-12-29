@@ -21,7 +21,6 @@ import Foundation
 import MaliciousSiteProtection
 import Common
 import FoundationExtensions
-import Core
 import PixelKit
 import UIKit
 

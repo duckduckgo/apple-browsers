@@ -21,7 +21,9 @@ import BrowserServicesKit
 import Common
 import FoundationExtensions
 import Configuration
-import Core
+import AppEnvironment
+import BrowserDataMigration
+import EmbeddedPrivacyConfiguration
 import Crashes
 import DDGSync
 import Kingfisher

@@ -15,6 +15,9 @@ outputs:
   ios-version:
     description: 'Selected iOS version'
     value: ${{ steps.select-version.outputs.ios-version }}
+  runtime-version:
+    description: 'Exact installed iOS runtime version'
+    value: ${{ steps.select-version.outputs.runtime-version }}
 runs:
   using: 'composite'
   steps:
@@ -46,6 +49,7 @@ runs:
               echo "✅ Selected iOS $version (exact: $exact_version)"
               echo "destination=$destination" >> $GITHUB_OUTPUT
               echo "ios-version=$version" >> $GITHUB_OUTPUT
+              echo "runtime-version=$exact_version" >> $GITHUB_OUTPUT
               exit 0
             fi
           fi
@@ -55,3 +59,4 @@ runs:
         destination="platform=iOS Simulator,name=iPhone 17,OS=26.5"
         echo "destination=$destination" >> $GITHUB_OUTPUT
         echo "ios-version=26.5" >> $GITHUB_OUTPUT
+        echo "runtime-version=26.5" >> $GITHUB_OUTPUT

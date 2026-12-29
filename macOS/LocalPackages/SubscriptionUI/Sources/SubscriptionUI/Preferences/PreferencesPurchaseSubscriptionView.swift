@@ -40,6 +40,10 @@ public struct PreferencesPurchaseSubscriptionView: View {
                     SubscriptionAccessView(model: model.sheetModel)
                 }
 
+            if let simulatedState = model.simulatedState {
+                SimulatedSubscriptionStateNotice(state: simulatedState)
+            }
+
             purchaseSection
 
             featuresSection

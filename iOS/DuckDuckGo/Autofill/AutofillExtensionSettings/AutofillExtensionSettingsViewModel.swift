@@ -20,7 +20,6 @@
 import Foundation
 import AuthenticationServices
 import BrowserServicesKit
-import Core
 
 @available(iOS 18.0, *)
 protocol AutofillExtensionSettingsViewModelDelegate: AnyObject {

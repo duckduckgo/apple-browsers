@@ -52,7 +52,7 @@ final class IPadDuckAIBarControlsUITests: UITestCase {
         aiFeaturesList.swipeUpToReveal(searchAndDuckAI, timeout: UITestTimeouts.navigation)
         searchAndDuckAI.tapWhenHittable(in: app)
         aiFeatures.buttons["Settings"].tapWhenHittable(in: app)
-        settings.buttons["Done"].tapWhenHittable(in: app)
+        settings.buttons["Settings.Button.Done"].tapWhenHittable(in: app)
 
         app.searchEntry.tapWhenHittable(in: app)
         let buttons = app.browserWindow.buttons

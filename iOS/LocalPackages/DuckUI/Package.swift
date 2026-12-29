@@ -44,6 +44,7 @@ let package = Package(
                 "UIComponents",
             ],
             swiftSettings: [
+                .enableExperimentalFeature("StrictConcurrency"),
                 .define("DEBUG", .when(configuration: .debug))
             ]
         )

@@ -17,8 +17,9 @@
 //  limitations under the License.
 //
 
+import DuckUI
 import UIKit
-import Core
+import BrowserUtilities
 import DesignResourcesKit
 import MetricBuilder
 
@@ -103,6 +104,8 @@ class ActionMessageView: UIView, ActionMessagePresenting {
         labelToLeading.constant = 16
         buttonToTrailing.constant = 16
         applySystemFonts()
+
+        accessibilityIdentifier = "Browser.ActionMessage"
     }
 
     private func applySystemFonts() {
@@ -161,6 +164,7 @@ class ActionMessageView: UIView, ActionMessagePresenting {
     /// without affecting unrelated messages.
     @discardableResult
     static func presentTracked(message: String,
+                               messageAccessibilityIdentifier: String? = nil,
                                actionTitle: String? = nil,
                                presentationLocation: PresentationLocation = .withBottomBar(andAddressBarBottom: false),
                                duration: TimeInterval = Constants.duration,
@@ -168,6 +172,7 @@ class ActionMessageView: UIView, ActionMessagePresenting {
                                onDidDismiss: @escaping () -> Void = {}) -> ActionMessageView? {
         let messageView = loadFromXib()
         messageView.message.setAttributedTextString(message)
+        messageView.message.accessibilityIdentifier = messageAccessibilityIdentifier
         return present(messageView: messageView,
                        message: message,
                        actionTitle: actionTitle,

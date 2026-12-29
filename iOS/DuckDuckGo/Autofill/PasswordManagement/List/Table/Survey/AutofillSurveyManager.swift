@@ -19,7 +19,9 @@
 
 import Foundation
 import BrowserServicesKit
-import Core
+import AppEnvironment
+import AppStatistics
+import InstallStatistics
 import PrivacyConfig
 import RemoteMessaging
 

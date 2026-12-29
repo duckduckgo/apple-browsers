@@ -33,7 +33,7 @@ import os.log
 public final class AIChatLocalModelDownloader: AIChatLocalModelInstalling {
 
     /// Waits between attempts after a network error. Once they run out, setup fails with `network`.
-    public static let defaultRetryDelays: [TimeInterval] = [5, 30, 120, 600, 1_800]
+    public nonisolated static let defaultRetryDelays: [TimeInterval] = [5, 30, 120, 600, 1_800]
 
     /// Room to leave free beyond the model itself, so the download doesn't fill the disk.
     static let freeSpaceMargin: Int64 = 500_000_000

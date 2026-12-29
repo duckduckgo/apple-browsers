@@ -34,7 +34,7 @@ import WebKitExtensions
 @Suite("The selection's Duck.ai actions in a page's context menu")
 struct SelectionContextMenuManagerTests {
 
-    private static let page = URL(string: "https://example.com/article")!
+    private nonisolated static let page = URL(string: "https://example.com/article")!
     private static let ask = UserText.selectionToolbarAsk
     private static let separator = "-"
 

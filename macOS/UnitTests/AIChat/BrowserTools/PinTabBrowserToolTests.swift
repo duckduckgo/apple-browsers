@@ -110,6 +110,17 @@ final class PinTabBrowserToolTests: XCTestCase {
         XCTAssertEqual(collection.pinnedTabsCollection?.tabs.count, 0)
     }
 
+    func testWhenTheChatsWindowIsGoneThenCallIsUnavailableAsNoWindow() async {
+        let collection = collection(urls: ["https://a.example"])
+        let tool = PinTabBrowserTool(windowControllersManager: manager(with: [collection]))
+        let context = BrowserToolCallContext(ownerTabID: collection.tabCollection.tabs[0].uuid, ownerWindowToken: "not-a-window", isBurner: false)
+
+        let result = await tool.execute(arguments: nil, context: context)
+
+        XCTAssertEqual(result, .failure(.unavailableBecause(.noWindow)))
+        XCTAssertEqual(collection.pinnedTabsCollection?.tabs.count, 0)
+    }
+
     func testWhenCalledInAFireWindowThenCallIsUnavailable() async {
         let collection = collection(urls: ["https://a.example"])
         let tool = PinTabBrowserTool(windowControllersManager: manager(with: [collection]))

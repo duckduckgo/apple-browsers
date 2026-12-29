@@ -75,5 +75,42 @@
                 "enum": ["partial", "all"]
             }
         ]
+    },
+    "aichat_unified_input_page_context_error_shown": {
+        "description": "Fires when the Duck.ai input's footer shows an error for a page or tab the user chose to attach: Ask About Page in the contextual sheet or iPad sidebar, or a tab the user added to the input whose read failed. Not fired for automatic attaches, for PDF file-limit errors on a tab document, or while the footer errors are off. Values match the desktop address bar pixel.",
+        "owners": ["Bunn"],
+        "triggers": ["exception"],
+        "suffixes": ["daily_count", "platform", "form_factor"],
+        "parameters": [
+            "appVersion",
+            "unified_input_surface",
+            {
+                "key": "error",
+                "description": "The page couldn't be read, or its document is over the 30 MB read limit.",
+                "type": "string",
+                "enum": ["cant_read_page", "file_too_large"]
+            },
+            {
+                "key": "reason",
+                "description": "Why the read failed. A tab whose web view is gone or never loaded is no_webview; failures outside this list are deserialize_failed.",
+                "type": "string",
+                "enum": [
+                    "timeout",
+                    "empty_content",
+                    "deserialize_failed",
+                    "no_webview",
+                    "tab_evicted",
+                    "document_unavailable",
+                    "navigation_failed",
+                    "document_too_large"
+                ]
+            },
+            {
+                "key": "tab_count",
+                "description": "Tabs attached to the prompt, counting the failed one and the contextual sheet's attached page: one is 1, some is 2–3, many is 4 or more.",
+                "type": "string",
+                "enum": ["one", "some", "many"]
+            }
+        ]
     }
 }

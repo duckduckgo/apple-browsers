@@ -72,15 +72,17 @@ public enum AIChatLocalModelAutoOptIn {
 
     /// Whether the network is neither expensive, like cellular or a hotspot, nor in Low Data Mode.
     /// The monitor starts on subscription, stops when it's cancelled, and reports on its own queue.
+    /// The subject keeps the latest report, because the monitor's first one can arrive before the
+    /// subscriber is attached, and a device that stays on one network sends no second.
     public static func unmeteredNetworkPublisher() -> AnyPublisher<Bool, Never> {
         Deferred {
-            let subject = PassthroughSubject<Bool, Never>()
+            let subject = CurrentValueSubject<Bool?, Never>(nil)
             let monitor = NWPathMonitor()
             monitor.pathUpdateHandler = { path in
                 subject.send(path.status == .satisfied && !path.isExpensive && !path.isConstrained)
             }
             monitor.start(queue: DispatchQueue(label: "com.duckduckgo.aiChat.localModel.autoOptInNetwork"))
-            return subject.handleEvents(receiveCancel: { monitor.cancel() })
+            return subject.compactMap { $0 }.handleEvents(receiveCancel: { monitor.cancel() })
         }
         .removeDuplicates()
         .eraseToAnyPublisher()

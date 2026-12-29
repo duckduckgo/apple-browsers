@@ -123,6 +123,8 @@ public final class AIChatLocalModelService: AIChatLocalModelServing {
     private let engineOverrideUpdates: AnyPublisher<Void, Never>
     private let runQueue: AIChatLocalRunQueue
     private let instrumentation: AIChatLocalModelInstrumentation?
+    private let isAutoOptInFlagOn: () -> Bool
+    private let autoOptInDefaults: UserDefaults?
     /// In the order they registered, so the newest script for a page is the last one.
     private var pushers: [WeakPusher] = []
     private var lastPushed: PushedState?
@@ -137,6 +139,8 @@ public final class AIChatLocalModelService: AIChatLocalModelServing {
     ///   - engine: Apple Intelligence.
     ///   - downloadableModel: The model for devices without Apple Intelligence, or nil to offer none.
     ///   - engineOverride: Forces an engine, from the debug menu. Nil picks one as described above.
+    ///   - autoOptInDefaults: Where the one-time automatic opt-in remembers that it ran, or that the user
+    ///     chose. Nil remembers nothing, so it never runs.
     public init(isFeatureFlagOn: @escaping () -> Bool,
                 featureFlagUpdates: AnyPublisher<Void, Never>,
                 storage: AIChatPageSummariesModelStoring,
@@ -146,8 +150,12 @@ public final class AIChatLocalModelService: AIChatLocalModelServing {
                 engineOverrideUpdates: AnyPublisher<Void, Never> = Empty().eraseToAnyPublisher(),
                 runQueue: AIChatLocalRunQueue? = nil,
                 notificationCenter: NotificationCenter = .default,
-                instrumentation: AIChatLocalModelInstrumentation? = nil) {
+                instrumentation: AIChatLocalModelInstrumentation? = nil,
+                isAutoOptInFlagOn: @escaping () -> Bool = { false },
+                autoOptInDefaults: UserDefaults? = nil) {
         self.isFeatureFlagOn = isFeatureFlagOn
+        self.isAutoOptInFlagOn = isAutoOptInFlagOn
+        self.autoOptInDefaults = autoOptInDefaults
         self.featureFlagUpdates = featureFlagUpdates
         self.storage = storage
         self.engine = engine
@@ -380,6 +388,9 @@ public final class AIChatLocalModelService: AIChatLocalModelServing {
     /// Sends `selected` only when the action changes who writes summaries, so the prompt and
     /// Settings count a change once even when both happen.
     private func reportSelectionChange(source: AIChatLocalModelPixel.SelectionSource, during action: () -> Void) {
+        if source != .auto {
+            recordAutoOptIn(.userChose)
+        }
         let before = selection
         action()
         let after = selection
@@ -480,12 +491,46 @@ public final class AIChatLocalModelService: AIChatLocalModelServing {
         }
     }
 
+    // MARK: - Automatic opt-in
+
+    /// Runs at launch, on every return to the app and on flag updates, so a flag that turns on
+    /// mid-session or an engine that becomes available later still gets its turn.
+    private func autoOptInIfNeeded() {
+        guard let autoOptInDefaults else { return }
+        let decision = AIChatLocalModelAutoOptIn.decide(isEnabled: isFeatureEnabled && isAutoOptInFlagOn(),
+                                                        outcome: autoOptInDefaults.localModelAutoOptInOutcome,
+                                                        hasSavedPageSummariesModel: storage.hasSavedPageSummariesModel,
+                                                        installState: downloadableModel?.installer.state ?? .notInstalled,
+                                                        activeEngine: activeEngineKind,
+                                                        state: currentState)
+        switch decision {
+        case .nothing:
+            return
+        case .recordUserChoice:
+            recordAutoOptIn(.userChose)
+        case .turnOn(let engine):
+            // Saved first, so the turn-on below doesn't count as the user's choice.
+            recordAutoOptIn(.optedIn)
+            switch engine {
+            case .appleIntelligence: select(.appleIntelligence, source: .auto)
+            case .llama: installDownloadableModel(source: .auto)
+            }
+        }
+    }
+
+    /// Only the first outcome counts.
+    private func recordAutoOptIn(_ outcome: AIChatLocalModelAutoOptIn.Outcome) {
+        guard let autoOptInDefaults, autoOptInDefaults.localModelAutoOptInOutcome == nil else { return }
+        autoOptInDefaults.localModelAutoOptInOutcome = outcome
+    }
+
     // MARK: - Pixels
 
     /// The state pixel is daily, so sending it at launch, on every return to the app and on flag
     /// updates counts each person once a day, including one whose flag turns on mid-session.
     private func refreshAvailabilityAndReportState() {
         refreshAvailability()
+        autoOptInIfNeeded()
         reportState()
     }
 

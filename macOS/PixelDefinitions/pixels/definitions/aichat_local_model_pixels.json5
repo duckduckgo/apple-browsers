@@ -99,9 +99,9 @@
         ]
     },
     "aichat_local_model_selected_macos": {
-        "description": "The user changed who writes page summaries: turned Apple Intelligence on, installed the downloaded model, or went back to the cloud by turning it off, stopping the download or uninstalling. When Apple Intelligence was turned on before and writes summaries again, stopping the download or uninstalling sends engine system instead. Try Again after a failed download is not a change.",
+        "description": "The user, or the app's one-time automatic opt-in (source auto), changed who writes page summaries: turned Apple Intelligence on, installed the downloaded model, or went back to the cloud by turning it off, stopping the download or uninstalling. When Apple Intelligence was turned on before and writes summaries again, stopping the download or uninstalling sends engine system instead. Try Again after a failed download is not a change.",
         "owners": ["tomasstrba"],
-        "triggers": ["user_interaction"],
+        "triggers": ["user_interaction", "feature_lifecycle"],
         "parameters": [
             "appVersion",
             "channel",
@@ -113,9 +113,9 @@
             },
             {
                 "key": "source",
-                "description": "Where it was chosen: duckai_promo is Turn On or Install in the pop-up Duck.ai asks for, settings is Settings > AI Features.",
+                "description": "Where it was chosen: duckai_promo is Turn On or Install in the pop-up Duck.ai asks for, settings is Settings > AI Features, auto is the app turning it on once for someone who never chose (internal users only for now).",
                 "type": "string",
-                "enum": ["duckai_promo", "settings"]
+                "enum": ["duckai_promo", "settings", "auto"]
             }
         ]
     },

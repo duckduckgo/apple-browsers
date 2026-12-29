@@ -198,7 +198,8 @@ struct Launching: LaunchingHandling {
             : nil
         let localModelService = AIChatLocalModelService(featureFlagger: featureFlagger,
                                                         storage: AIChatSettings(featureFlagger: featureFlagger),
-                                                        downloadableModel: downloadableModel?.model)
+                                                        downloadableModel: downloadableModel?.model,
+                                                        autoOptInDefaults: .standard)
         let aiChatLocalModel = AIChatLocalModelDependencies(service: localModelService,
                                                             accessPrompt: LocalModelAccessPrompt(),
                                                             downloadableModelLifecycle: downloadableModel?.lifecycle)

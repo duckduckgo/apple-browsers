@@ -112,16 +112,18 @@ struct AIChatLocalModelPixelTests {
     }
 
     @available(iOS 16, macOS 13, *)
-    @Test("Selecting a model sends the engine and where it was chosen", .timeLimit(.minutes(1)))
+    @Test("Selecting a model sends the engine and where it was chosen, auto for the automatic opt-in", .timeLimit(.minutes(1)))
     func selected() {
         let turnedOn = AIChatLocalModelPixel.selected(.local(.appleIntelligence), source: .duckAIPromo)
         let installed = AIChatLocalModelPixel.selected(.local(.llama), source: .settings)
         let turnedOff = AIChatLocalModelPixel.selected(.cloud, source: .settings)
+        let automatic = AIChatLocalModelPixel.selected(.local(.llama), source: .auto)
 
         #expect(turnedOn.name == "aichat_local_model_selected")
         #expect(turnedOn.parameters == ["engine": "system", "source": "duckai_promo"])
         #expect(installed.parameters == ["engine": "downloaded", "source": "settings"])
         #expect(turnedOff.parameters == ["engine": "cloud", "source": "settings"])
+        #expect(automatic.parameters == ["engine": "downloaded", "source": "auto"])
         #expect(turnedOn.frequency == .standard)
     }
 

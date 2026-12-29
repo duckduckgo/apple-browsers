@@ -184,6 +184,10 @@ public struct DefaultAIChatPreferencesStorage: AIChatPreferencesStorage {
         set { userDefaults.pageSummariesModel = newValue.rawValue }
     }
 
+    public var hasSavedPageSummariesModel: Bool {
+        userDefaults.hasSavedPageSummariesModel
+    }
+
     public func reset() {
         userDefaults.isAIFeaturesEnabled = UserDefaults.isAIFeaturesEnabledDefaultValue
         userDefaults.showAIChatShortcutOnNewTabPage = UserDefaults.showAIChatShortcutOnNewTabPageDefaultValue
@@ -365,6 +369,10 @@ private extension UserDefaults {
             guard newValue != pageSummariesModel else { return }
             set(newValue, forKey: Keys.pageSummariesModel)
         }
+    }
+
+    var hasSavedPageSummariesModel: Bool {
+        object(forKey: Keys.pageSummariesModel) != nil
     }
 
     var pageSummariesModelPublisher: AnyPublisher<AIChatPageSummariesModel, Never> {

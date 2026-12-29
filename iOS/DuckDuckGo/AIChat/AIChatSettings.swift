@@ -343,6 +343,10 @@ extension AIChatSettings: AIChatPageSummariesModelStoring {
         }
     }
 
+    var hasSavedPageSummariesModel: Bool {
+        keyValueStore.object(forKey: .pageSummariesModelKey) != nil
+    }
+
     /// Other `AIChatSettings` instances write to the same store, so this follows the shared notification.
     var pageSummariesModelPublisher: AnyPublisher<AIChatPageSummariesModel, Never> {
         notificationCenter.publisher(for: .aiChatSettingsChanged)

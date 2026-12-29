@@ -27,5 +27,7 @@ public enum AIChatPageSummariesModel: String, CaseIterable, Sendable {
 /// Each platform keeps the choice in its own settings store.
 public protocol AIChatPageSummariesModelStoring {
     var pageSummariesModel: AIChatPageSummariesModel { get set }
+    /// The choice was ever saved, either way. Before that `pageSummariesModel` is `duckAI` by default.
+    var hasSavedPageSummariesModel: Bool { get }
     var pageSummariesModelPublisher: AnyPublisher<AIChatPageSummariesModel, Never> { get }
 }

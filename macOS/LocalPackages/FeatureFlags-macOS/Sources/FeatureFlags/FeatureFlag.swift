@@ -605,7 +605,7 @@ public enum FeatureFlag: String, CaseIterable {
 
     /// Turns on page summaries on the device once, for people who never chose a model: Apple Intelligence,
     /// or the downloadable model where it can't run. Needs `aiChatLocalModels`. Internal-only.
-    /// https://app.asana.com/1/137249556945/project/1214078308121841/task/1221012742177285
+    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1221909665278126
     case aiChatLocalModelsAutoOptIn
 
     /// Parent kill switch for the Duck.ai browser tools bridge — with it off there are no tools.

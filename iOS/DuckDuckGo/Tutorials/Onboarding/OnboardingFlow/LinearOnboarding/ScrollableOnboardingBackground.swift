@@ -217,7 +217,7 @@ private extension OnboardingIntroViewState.Intro.IntroType {
         switch self {
         case .startOnboardingDialog:
             return OnboardingRebrandingImages.Linear.introBackground
-        case .downloadReasonDialog, .setDefaultBrowserDialog, .aiIntroDialog:
+        case .downloadReasonDialog, .setDefaultBrowserDialog, .aiIntroDialog, .quickSetupDialog:
             return OnboardingRebrandingImages.Linear.browsersComparisonBackground
         case .aiSearchSettingsDialog, .aiModelDialog, .adBlockingDialog, .tryVPNDialog, .vpnActivationDialog, .subscriptionReminderDialog:
             return OnboardingRebrandingImages.Linear.addToDockBackground
@@ -244,7 +244,7 @@ private extension OnboardingIntroViewState.Intro.IntroType {
         switch self {
         case .startOnboardingDialog:
             return 404
-        case .downloadReasonDialog, .setDefaultBrowserDialog, .aiIntroDialog:
+        case .downloadReasonDialog, .setDefaultBrowserDialog, .aiIntroDialog, .quickSetupDialog:
             return 216
         case .addToDockPromoDialog, .aiSearchSettingsDialog, .aiModelDialog, .adBlockingDialog, .tryVPNDialog, .vpnActivationDialog, .subscriptionReminderDialog:
             return 286
@@ -277,7 +277,7 @@ private extension OnboardingIntroViewState.Intro.IntroType {
         case .downloadReasonDialog,
              .aiSearchSettingsDialog, .aiModelDialog,
              .toggleInputModeDialog, .keepDuckAIDialog, .adBlockingDialog, .tryVPNDialog, .vpnActivationDialog, .subscriptionReminderDialog,
-             .setDefaultBrowserDialog, .aiIntroDialog:
+             .setDefaultBrowserDialog, .aiIntroDialog, .quickSetupDialog:
             return 380
         case .addToDockPromoDialog:
             return 194

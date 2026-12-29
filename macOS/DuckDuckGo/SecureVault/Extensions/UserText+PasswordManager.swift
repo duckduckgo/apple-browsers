@@ -48,7 +48,7 @@ extension UserText {
                                                                              value: "Passwords and credit cards are encrypted.",
                                                                              comment: "Label for default empty state description when the autolock feature is off")
     static let pmEmptyStateLearnMoreLink = NSLocalizedString("pm.empty.learn.more.link", value: "Learn more", comment: "Text for link to learn more about DuckDuckGo password manager")
-    static let pmEmptyStateDefaultButtonTitle = NSLocalizedString("pm.empty.default.button.title", value: "Import Passwords", comment: "Import passwords button title for default empty state")
+    static let pmEmptyStateDefaultButtonTitle = NSLocalizedString("pm.empty.default.button.passwords.title", value: "Import Passwords", comment: "Import passwords button title for the passwords empty state")
     static let pmEmptyStateSecondaryButtonTitlePasswords = NSLocalizedString("pm.empty.secondary.button.passwords.title", value: "Sync Passwords", comment: "Sync passwords button title for default empty state")
     static let pmEmptyStateSecondaryButtonTitleCreditCards = NSLocalizedString("pm.empty.secondary.button.credit-cards.title", value: "Sync Credit Cards", comment: "Sync credit cards button title for default empty state")
     static let pmEmptyStateSecondaryButtonTitleIdentities = NSLocalizedString("pm.empty.secondary.button.identities.title", value: "Sync Identities", comment: "Sync identities button title for default empty state")

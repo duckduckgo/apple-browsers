@@ -18,7 +18,7 @@
 //
 
 import UIKit
-import Core
+import AppTelemetry
 import PixelKit
 
 protocol TabPreviewsSource: AnyObject {
@@ -40,7 +40,7 @@ class DefaultTabPreviewsSource: TabPreviewsSource {
     struct Constants {
         static let previewsDirectoryName = "Previews"
         static let fullScreenSubdirectoryName = "FullScreen"
-        static let fullScreenJPEGQuality: CGFloat = 0.85
+        static let jpegQuality: CGFloat = 0.85
         // buffer so quick back-and-forth swipes don't hit disk on every traversal.
         static let fullScreenCacheCountLimit = 8
     }
@@ -216,7 +216,8 @@ class DefaultTabPreviewsSource: TabPreviewsSource {
         guard let url = previewLocation(for: tab) else { return }
         
         DispatchQueue.global(qos: .utility).async {
-            guard let data = preview.pngData() else { return }
+            // JPEG is ~3x smaller than PNG here; `UIImage(data:)` reads it whatever the file's extension.
+            guard let data = preview.jpegData(compressionQuality: Constants.jpegQuality) else { return }
             try? data.write(to: url)
         }
     }
@@ -300,7 +301,7 @@ class DefaultTabPreviewsSource: TabPreviewsSource {
     private func storeFullScreenSnapshot(_ snapshot: UIImage, forTabUID uid: String) {
         guard let url = fullScreenSnapshotLocation(forTabUID: uid) else { return }
         DispatchQueue.global(qos: .utility).async {
-            guard let data = snapshot.jpegData(compressionQuality: Constants.fullScreenJPEGQuality) else { return }
+            guard let data = snapshot.jpegData(compressionQuality: Constants.jpegQuality) else { return }
             try? data.write(to: url)
         }
     }

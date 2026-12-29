@@ -60,6 +60,28 @@
             "onboardingVariantDownloadReason"
         ]
     },
+    "m_ios_onboarding_quick-setup": {
+        "description": "Fired when the Quick Setup screen is shown to a reinstaller during onboarding and again when the user taps the Start browsing CTA.",
+        "owners": ["rachelmcr"],
+        "triggers": ["impression", "user_interaction"],
+        "parameters": [
+            "appVersion",
+            "pixelSource",
+            "onboardingEventType",
+            {
+                "key": "value",
+                "type": "string",
+                "description": "Only with event=clicked. The settings at Start Browsing. set_as_default is on or off only when the user tapped the row and the default browser check answered, otherwise unknown. add_to_dock is whether the user opened the Add to Dock sheet. address_bar is the address bar position. input_type is search, or search_and_duckai when the Duck.ai toggle is on",
+                "pattern": "^set_as_default:(on|off|unknown),add_to_dock:(tapped|not_tapped),address_bar:(top|bottom),input_type:(search|search_and_duckai)$"
+            },
+            "onboardingInstallType",
+            "onboardingDaysSinceInstall",
+            "onboardingSource",
+            "onboardingFlow",
+            "onboardingVariantSearchExperience",
+            "onboardingVariantDownloadReason"
+        ]
+    },
     "m_ios_onboarding_set-default": {
         "description": "Fired during linear onboarding on the Set Default Browser step.",
         "owners": ["rachelmcr"],

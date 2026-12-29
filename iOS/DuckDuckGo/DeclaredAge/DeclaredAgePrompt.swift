@@ -30,7 +30,7 @@ final class DeclaredAgePrompt {
     private let requester: DeclaredAgeRequester
     private let featureFlagger: FeatureFlagger
     private var isRequestNeeded = false
-    private var isPresenting = false
+    private(set) var isPresenting = false
     private var pendingActions: [() -> Void] = []
     private weak var requestAnchor: UIViewController?
     private var cancellables = Set<AnyCancellable>()

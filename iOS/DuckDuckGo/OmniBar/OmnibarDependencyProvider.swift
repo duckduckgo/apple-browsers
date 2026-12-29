@@ -22,7 +22,6 @@ import AIChat
 import Bookmarks
 import Persistence
 import History
-import Core
 
 protocol OmnibarDependencyProvider {
     var voiceSearchHelper: VoiceSearchHelperProtocol { get }

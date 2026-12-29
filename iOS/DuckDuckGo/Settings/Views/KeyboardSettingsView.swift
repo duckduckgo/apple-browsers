@@ -19,7 +19,6 @@
 
 import SwiftUI
 import DesignResourcesKit
-import Core
 
 struct KeyboardSettingsView: View {
     // KeyboardSettings keeps its values in UserDefaults, so writing through it leaves a @State copy

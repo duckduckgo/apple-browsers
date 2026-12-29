@@ -18,7 +18,7 @@
 //
 
 import AIChat
-import Core
+import BrowserPrivacy
 import FeatureFlags_iOS
 import os.log
 import PixelKit
@@ -35,6 +35,13 @@ extension MainViewController {
             instrumentation.attachFailed(.contentUnavailable)
             store?.remove(contentID: sharedContentID)
             openAIChat(fromDeepLink: true, source: source)
+            return
+        }
+        if content.isSearchRedirect, !isEnabled || !aiChatSettings.isAIChatEnabled {
+            store.remove(contentID: content.id)
+            if let text = content.text {
+                loadQueryInNewTab(text, reuseExisting: .any, forceSearchQuery: true, entrance: .fromOutsideTheApp)
+            }
             return
         }
         instrumentation.shareReceived(content)

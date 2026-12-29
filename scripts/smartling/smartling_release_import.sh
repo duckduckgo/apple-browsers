@@ -28,14 +28,9 @@ done
 case "$PLATFORM" in
 	iOS)
 		PLATFORM_SLUG="ios"
-		EXPORT_FILES=(
-			"./iOS/scripts/assets/loc/en.xcloc/Localized Contents/en.xliff"
-			"./iOS/DuckDuckGo/UserInterfaceResources/en.lproj/Localizable.stringsdict"
-		)
 		;;
 	macOS)
 		PLATFORM_SLUG="macos"
-		EXPORT_FILES=("./macOS/scripts/assets/loc/en.xliff")
 		;;
 	*)
 		usage
@@ -64,10 +59,16 @@ fi
 JOB_NAME="Release $PLATFORM $VERSION"
 IMPORT_BRANCH="smartling/release-$PLATFORM_SLUG-$VERSION"
 REFRESH_PREFIX="$RELEASE_BRANCH/current"
+EXPORT_DIR="./$PLATFORM/scripts/assets/loc/catalogs"
+EXPORT_FILES=()
 FILE_URIS=()
-for export_file in "${EXPORT_FILES[@]}"; do
-	FILE_URIS+=("$REFRESH_PREFIX/$(basename "$export_file")")
-done
+
+set_file_uris() {
+	FILE_URIS=()
+	for export_file in "${EXPORT_FILES[@]}"; do
+		FILE_URIS+=("$REFRESH_PREFIX/$(basename "$export_file")")
+	done
+}
 
 OUTCOME=""
 REASON=""
@@ -140,7 +141,6 @@ finish() {
 trap 'finish error "Failed at line $LINENO: $BASH_COMMAND"' ERR
 
 echo "Release branch: $RELEASE_BRANCH"
-echo "Smartling files: ${FILE_URIS[*]}"
 
 OPEN_PR_URL=""
 if [ "$REIMPORT" = "true" ]; then
@@ -158,17 +158,19 @@ if [ -n "$(git status --porcelain)" ]; then
 	finish error "The working tree has uncommitted changes"
 fi
 
-for export_file in "${EXPORT_FILES[@]}"; do
-	git ls-files --error-unmatch -- "$export_file" > /dev/null 2>&1 || rm -f "$export_file"
-done
+rm -rf "$EXPORT_DIR"
 
 echo "Exporting the release branch's strings..."
-"./$PLATFORM/scripts/loc_export.sh" | xcbeautify
+"./$PLATFORM/scripts/loc_export.sh" --complete | xcbeautify
 git restore --staged --worktree -- .
 
-for export_file in "${EXPORT_FILES[@]}"; do
-	[ -f "$export_file" ] || finish error "The export did not produce $export_file"
-done
+shopt -s nullglob
+EXPORT_FILES=("$EXPORT_DIR"/*.xcstrings)
+shopt -u nullglob
+[ ${#EXPORT_FILES[@]} -gt 0 ] || finish error "The export did not produce any catalog in $EXPORT_DIR"
+
+set_file_uris
+echo "Smartling files: ${FILE_URIS[*]}"
 
 if ! ./scripts/smartling/loc_tool.sh refresh-files --file-uri-prefix "$REFRESH_PREFIX" --files "${EXPORT_FILES[@]}"; then
 	finish status_error "Could not refresh the release files in Smartling"
@@ -202,13 +204,19 @@ esac
 DOWNLOAD_DIR="$(mktemp -d)/smartling_downloads"
 mkdir -p "$DOWNLOAD_DIR"
 ./scripts/smartling/loc_tool.sh download --file-uris "${FILE_URIS[@]}" --out-dir "$DOWNLOAD_DIR"
-./scripts/smartling/smartling_import.sh "$DOWNLOAD_DIR" "$PLATFORM"
+import_status=0
+./scripts/smartling/smartling_import.sh "$DOWNLOAD_DIR" "$PLATFORM" --require-complete || import_status=$?
 rm -rf "$DOWNLOAD_DIR"
+case "$import_status" in
+	0) ;;
+	3) finish error "Smartling returned translations without every plural form their language uses, or with a form not translated, so the release can't take them" ;;
+	*) finish error "Could not import the downloaded translations (exit $import_status)" ;;
+esac
 
 echo "Cleaning non-localization files from working tree..."
-git restore --staged --worktree -- . ':(exclude)**/*.strings' ':(exclude)**/*.stringsdict' ':(exclude)**/*.xcstrings'
+git restore --staged --worktree -- . ':(exclude)**/*.xcstrings'
 
-if [ -z "$(git status --porcelain -- ':(glob)**/*.strings' ':(glob)**/*.stringsdict' ':(glob)**/*.xcstrings')" ]; then
+if [ -z "$(git status --porcelain -- ':(glob)**/*.xcstrings')" ]; then
 	if [ -n "$OPEN_PR_URL" ]; then
 		PR_URL="$OPEN_PR_URL"
 		if [ "$DRY_RUN" = "true" ]; then
@@ -229,7 +237,7 @@ fi
 git config user.name "Dax the Duck"
 git config user.email "dax@duckduckgo.com"
 git checkout -B "$IMPORT_BRANCH"
-git add -A -- ':(glob)**/*.strings' ':(glob)**/*.stringsdict' ':(glob)**/*.xcstrings'
+git add -A -- ':(glob)**/*.xcstrings'
 git commit -m "Import $PLATFORM $VERSION translations from Smartling"
 git push --force origin "HEAD:refs/heads/$IMPORT_BRANCH"
 

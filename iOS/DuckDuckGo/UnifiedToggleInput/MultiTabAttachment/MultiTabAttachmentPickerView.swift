@@ -17,7 +17,6 @@
 //  limitations under the License.
 //
 
-import Core
 import DesignResourcesKit
 import DesignResourcesKitIcons
 import DuckUI

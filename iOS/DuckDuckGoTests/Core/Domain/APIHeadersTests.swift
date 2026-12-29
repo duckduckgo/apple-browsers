@@ -17,11 +17,12 @@
 //  limitations under the License.
 //
 
+import UIKit
 import Foundation
 import XCTest
 import Networking
 @testable import Common
-@testable import Core
+@testable import BrowserPrivacy
 
 class APIHeadersTests: XCTestCase {
 

@@ -125,8 +125,7 @@ final class AIChatTabExtension {
         self.attachmentPrivacyDisclosureProvider = {
             AttachmentPrivacyDisclosure(
                 store: NSApp.delegateTyped.attachmentPrivacyDisclosureStore,
-                webKeySource: duckAiNativeStorageHandler,
-                featureFlagger: featureFlagger
+                webKeySource: duckAiNativeStorageHandler
             )
         }
         self.bootstrapRefresher = Self.makeBootstrapRefresher(

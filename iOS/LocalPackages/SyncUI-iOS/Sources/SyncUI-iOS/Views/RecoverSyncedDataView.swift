@@ -59,6 +59,7 @@ public struct RecoverSyncedDataView: View {
                     Text(UserText.recoverSyncedDataButton)
                 }
                 .buttonStyle(PrimaryButtonStyle())
+                .accessibilityIdentifier("Sync.Recovery.Continue")
                 .frame(maxWidth: 360)
                 .padding(.horizontal, 30)
                 .padding(.bottom, max(24 - bottomSafeArea, 0))

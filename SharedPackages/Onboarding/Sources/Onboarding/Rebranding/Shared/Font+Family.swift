@@ -23,10 +23,10 @@ import SwiftUI
 public extension Font {
 
     /// Font family selector used by app typography tokens.
-    enum Family: Equatable {
+    enum Family: Equatable, Sendable {
 
         /// Custom app font families.
-        public enum Custom {
+        public enum Custom: Sendable {
             /// DuckSans Display family.
             case duckSansDisplay
             /// DuckSans Product family.

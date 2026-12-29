@@ -41,6 +41,9 @@ protocol WebNotificationService {
     /// Returns the current notification authorization status.
     func authorizationStatus() async -> UNAuthorizationStatus
 
+    /// Returns whether the system lets the app play notification sounds.
+    func soundSetting() async -> UNNotificationSetting
+
     /// Schedules a notification request.
     /// - Parameter request: The notification request to schedule.
     func add(_ request: UNNotificationRequest) async throws
@@ -49,6 +52,10 @@ protocol WebNotificationService {
 extension UNUserNotificationCenter: WebNotificationService {
     func authorizationStatus() async -> UNAuthorizationStatus {
         await notificationSettings().authorizationStatus
+    }
+
+    func soundSetting() async -> UNNotificationSetting {
+        await notificationSettings().soundSetting
     }
 }
 
@@ -142,13 +149,6 @@ final class WebNotificationsHandler: NSObject, Subfeature {
 
     // MARK: - System Authorization
 
-    /// Checks if system notification authorization is granted (without prompting).
-    /// - Returns: `true` if already authorized, `false` otherwise.
-    private func isSystemAuthorized() async -> Bool {
-        let status = await notificationService.authorizationStatus()
-        return status == .authorized || status == .provisional
-    }
-
     /// Checks system notification authorization, requesting permission if not yet determined.
     /// - Returns: `true` if authorized to show notifications, `false` otherwise.
     private func ensureSystemAuthorization() async -> Bool {
@@ -175,6 +175,22 @@ final class WebNotificationsHandler: NSObject, Subfeature {
             return false
         @unknown default:
             return false
+        }
+    }
+
+    /// Registers the sound option when authorization was first granted without it.
+    ///
+    /// macOS keeps the options from the first authorization request, so an alert-only request elsewhere in the app
+    /// leaves sound unsupported and hides the sound toggle in System Settings. Asking again with `.sound` adds it.
+    /// Provisional authorization is skipped: a request without `.provisional` there can show the system prompt.
+    private func registerSoundIfUnsupported(status: UNAuthorizationStatus) async {
+        guard status == .authorized,
+              await notificationService.soundSetting() == .notSupported else { return }
+        do {
+            let granted = try await notificationService.requestAuthorization(options: [.alert, .sound])
+            Logger.general.debug("WebNotificationsHandler: Sound registration requested (granted: \(granted))")
+        } catch {
+            Logger.general.error("WebNotificationsHandler: Sound registration failed - \(error.localizedDescription)")
         }
     }
 
@@ -276,11 +292,14 @@ final class WebNotificationsHandler: NSObject, Subfeature {
             return
         }
 
-        guard await isSystemAuthorized() else {
+        let status = await notificationService.authorizationStatus()
+        guard status == .authorized || status == .provisional else {
             Logger.general.debug("WebNotificationsHandler: Blocked - not authorized (ID: \(payload.id))")
             await sendErrorEvent(id: payload.id, to: original.webView)
             return
         }
+
+        await registerSoundIfUnsupported(status: status)
 
         let originURL = await original.webView?.url?.absoluteString ?? ""
         let content = await buildNotificationContent(from: payload, originURL: originURL)

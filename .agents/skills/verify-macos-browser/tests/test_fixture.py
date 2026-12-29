@@ -114,6 +114,8 @@ class FixtureTests(unittest.TestCase):
         with urllib.request.urlopen(f"http://127.0.0.1:{port}/target.html", timeout=5) as r:
             self.assertIn(b"target page", r.read())
         self.assertIs(mac.fixture_url("x") and mac._fixture.port, port)   # one server per run
+        with urllib.request.urlopen(mac.fixture_url("x", page="permissions.html"), timeout=5) as r:
+            self.assertIn(b'aria-label="request location"', r.read())
         harness._finish(mac, rec, mac.evidence)
         self.assertFalse(listening(port))
         self.assertEqual(rec.problems, [])

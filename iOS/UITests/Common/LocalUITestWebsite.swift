@@ -23,6 +23,7 @@ import XCTest
 
 final class LocalUITestWebsite {
     static let childLinkTitle = "Open child test page"
+    static let externalLinkTitle = "Open mail"
     static let refreshedHeading = "Refreshed browsing test page"
 
     struct Page {
@@ -35,6 +36,8 @@ final class LocalUITestWebsite {
         static let browsing = Page(path: "/browsing-test", title: "Browsing test page")
         static let autoRefresh = Page(path: "/features/auto-refresh.html", title: "Website that refreshes every 3 seconds.")
 
+        static let storage = Page(path: "/storage-test", title: "Storage test page")
+
         static func bookmark(_ index: Int) -> Page {
             Page(path: "/bookmark-\(index)", title: "Bookmark test page \(index)")
         }
@@ -44,7 +47,7 @@ final class LocalUITestWebsite {
     private let state: PageState
     let hostAndPort: String
 
-    init() throws {
+    init(hostname: String = "127.0.0.1") throws {
         let server = HttpServer()
         let state = PageState()
         let pages: [Page] = [.first, .second, .child] + (0..<4).map(Page.bookmark)
@@ -53,7 +56,10 @@ final class LocalUITestWebsite {
             let childLink = page.path == Page.first.path
                 ? "<a href=\"\(Page.child.path)\" onclick=\"event.preventDefault()\">\(Self.childLinkTitle)</a>"
                 : ""
-            let html = "<title>\(page.title)</title><h1>\(page.title)</h1>\(childLink)"
+            let mailLink = page.path == Page.child.path
+                ? "<a href=\"mailto:test@example.com\">\(Self.externalLinkTitle)</a>"
+                : ""
+            let html = "<title>\(page.title)</title><h1>\(page.title)</h1>\(childLink)\(mailLink)"
             server[page.path] = { _ in
                 state.receivedRequest(for: page.path)
                 return .ok(.htmlBody(html))
@@ -97,6 +103,44 @@ final class LocalUITestWebsite {
                 "Content-Length": "\(body.count)",
             ]) { try $0.write(body) }
         }
+        // Cookies are shared across ports. Give each fixture server its own counter cookie.
+        let storageKey = "storageCounter-\(UUID().uuidString)"
+        let storageHTML = """
+            <!doctype html>
+            <meta name="viewport" content="width=device-width, initial-scale=1">
+            <title>\(Page.storage.title)</title>
+            <h1>\(Page.storage.title)</h1>
+            <button id="increment" type="button">Manual Increment</button>
+            <p id="storage-counter"></p>
+            <p id="cookie-counter"></p>
+            <script>
+              const storageKey = '\(storageKey)';
+              const cookiePrefix = storageKey + '=';
+              function showCounters() {
+                const cookie = document.cookie.split('; ').find(value => value.startsWith(cookiePrefix));
+                document.getElementById('storage-counter').textContent =
+                  'Storage Counter: ' + (localStorage.getItem(storageKey) ?? 'undefined');
+                document.getElementById('cookie-counter').textContent =
+                  'Cookie Counter: ' + (cookie?.slice(cookiePrefix.length) ?? '');
+              }
+              document.getElementById('increment').addEventListener('click', () => {
+                const count = Number(localStorage.getItem(storageKey)) + 1;
+                localStorage.setItem(storageKey, count);
+                document.cookie = cookiePrefix + count + '; Path=/';
+                showCounters();
+              });
+              showCounters();
+            </script>
+            """
+        let storageBody = Array(storageHTML.utf8)
+        server[Page.storage.path] = { _ in
+            state.receivedRequest(for: Page.storage.path)
+            return .raw(200, "OK", [
+                "Cache-Control": "no-store",
+                "Content-Type": "text/html; charset=utf-8",
+                "Content-Length": String(storageBody.count),
+            ]) { try $0.write(storageBody) }
+        }
         for download in Download.all {
             server[download.path] = { request in
                 state.receivedRequest(for: download.path)
@@ -126,7 +170,7 @@ final class LocalUITestWebsite {
         server.listenAddressIPv4 = "127.0.0.1"
         try server.start(0, forceIPv4: true, priority: .userInitiated)
         do {
-            hostAndPort = "127.0.0.1:\(try server.port())"
+            hostAndPort = "\(hostname):\(try server.port())"
         } catch {
             server.stop()
             throw error

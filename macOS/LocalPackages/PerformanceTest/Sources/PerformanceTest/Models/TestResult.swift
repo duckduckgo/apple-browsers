@@ -18,7 +18,7 @@
 
 import Foundation
 
-public struct TestResult: Codable, Equatable {
+public struct TestResult: Codable, Equatable, Sendable {
     public let url: URL
 
     public let metrics: PerformanceMetrics?

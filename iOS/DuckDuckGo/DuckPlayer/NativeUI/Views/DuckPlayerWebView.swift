@@ -19,7 +19,9 @@
 
 @preconcurrency import WebKit
 import SwiftUI
-import Core
+import AppEnvironment
+import AppTelemetry
+import BrowserPrivacy
 import os.log
 import Combine
 import UserScript
@@ -72,7 +74,6 @@ struct DuckPlayerWebView: UIViewRepresentable {
         segmentSkipSegmentsProvider: SegmentSkipSegmentsProvider = AppDependencyProvider.shared.segmentSkipSegmentsProvider,
         duckPlayerUserScript: DuckPlayerUserScriptPlayer? = nil,
         featureFlagger: FeatureFlagger = AppDependencyProvider.shared.featureFlagger,
-        privacyConfigurationJSONGenerator: ContentScopePrivacyConfigurationJSONGenerator? = nil,
         contentScopeUserScripts: ContentScopeUserScript? = nil) {
        
        self.viewModel = viewModel
@@ -86,23 +87,7 @@ struct DuckPlayerWebView: UIViewRepresentable {
                                                             isFeatureFlagOn: { featureFlagger.isFeatureOn(.segmentSkip) },
                                                             mayHaveSegments: scriptSourceProviderDependencies.segmentSkipPrefixList.mayHaveSegments(videoID:))
 
-       let jsonGenerator = privacyConfigurationJSONGenerator ??
-            ContentScopePrivacyConfigurationJSONGenerator(featureFlagger: featureFlagger,
-                                                          privacyConfigurationManager: scriptSourceProvider.privacyConfigurationManager)
-
-       do {
-           self.contentScopeUserScripts = try contentScopeUserScripts ??
-           ContentScopeUserScript(scriptSourceProvider.privacyConfigurationManager,
-                                  properties: scriptSourceProvider.contentScopeProperties,
-                                  scriptContext: .contentScopeIsolated,
-                                  privacyConfigurationJSONGenerator: jsonGenerator
-           )
-       } catch {
-           if let error = error as? UserScriptError {
-               error.fireLoadJSFailedPixelIfNeeded()
-           }
-           fatalError("Failed to initialize ContentScopeUserScript: \(error.localizedDescription)")
-       }
+       self.contentScopeUserScripts = contentScopeUserScripts ?? ContentScopeUserScript(source: scriptSourceProvider.contentScopeIsolatedSource)
 
        self.coordinator = Coordinator(viewModel: viewModel)
    }

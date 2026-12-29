@@ -47,6 +47,8 @@ final class SubscriptionEventsWakeTests: XCTestCase {
     }
 
     func testWhenBackgroundIsUnloadedThenPerformingTheEventCommandWakesItToPullEvents() async throws {
+        try XCTSkipUnless(ProcessInfo.processInfo.environment["RUN_SLOW_TESTS"] == "1",
+                          "Waits ~40 s for WebKit's idle unload; runs on main and scheduled CI only")
         let outbox = WebExtensionEventOutbox()
         let host = TestNativeHost(outbox: outbox)
         nativeHost = host

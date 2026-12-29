@@ -22,6 +22,7 @@ extension OnboardingUserScript {
 
     enum TelemetryEvent: Equatable {
         case rowShown(OnboardingRow)
+        case rowCompleted(OnboardingRow)
         case rowSkipped(OnboardingRow)
         case dockInstructionsShown
         case duckPlayerToggled
@@ -39,6 +40,9 @@ extension OnboardingUserScript.TelemetryEvent: Decodable {
         case .rowShown:
             let row = try Self.decodeOnboardingRow(from: payload)
             self = .rowShown(row)
+        case .rowCompleted:
+            let row = try Self.decodeOnboardingRow(from: payload)
+            self = .rowCompleted(row)
         case .rowSkipped:
             let row = try Self.decodeOnboardingRow(from: payload)
             self = .rowSkipped(row)
@@ -60,6 +64,7 @@ private extension OnboardingUserScript.TelemetryEvent {
 
     enum EventName: String, Decodable {
         case rowShown = "row_shown"
+        case rowCompleted = "row_completed"
         case rowSkipped = "row_skipped"
         case dockInstructionsShown = "dock_instructions_shown"
         case duckPlayerToggled = "duck_player_toggled"

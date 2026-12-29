@@ -30,7 +30,7 @@ final class CloseTabsBrowserToolTests: XCTestCase {
 
         let result = await tool.execute(arguments: ["tabIds": [.string(ids[1]), .string(ids[0])]], context: context)
 
-        XCTAssertEqual(result, .failure(.unavailable))
+        XCTAssertEqual(result, .failure(.unavailableBecause(.ownTab)))
         XCTAssertEqual(collection.tabCollection.tabs.map(\.uuid), ids)
     }
 
@@ -105,6 +105,18 @@ final class CloseTabsBrowserToolTests: XCTestCase {
             XCTAssertEqual(result, .failure(.invalidArguments), "\(tabIDs)")
         }
         XCTAssertEqual(collection.tabCollection.tabs.count, 1)
+    }
+
+    func testWhenTheChatsWindowIsGoneThenCallIsUnavailableAsNoWindow() async {
+        let collection = collection(urls: ["https://a.example", "https://b.example"])
+        let ids = collection.tabCollection.tabs.map(\.uuid)
+        let tool = CloseTabsBrowserTool(windowControllersManager: manager(with: [collection]))
+        let context = BrowserToolCallContext(ownerTabID: ids[0], ownerWindowToken: "not-a-window", isBurner: false)
+
+        let result = await tool.execute(arguments: ["tabIds": [.string(ids[1])]], context: context)
+
+        XCTAssertEqual(result, .failure(.unavailableBecause(.noWindow)))
+        XCTAssertEqual(collection.tabCollection.tabs.count, 2)
     }
 
     func testWhenCalledInAFireWindowThenCallIsUnavailable() async {

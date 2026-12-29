@@ -23,7 +23,6 @@ import CoreGraphics
 import struct SwiftUI.AnyView
 import struct SwiftUI.Text
 import Testing
-import Core
 import PrivacyConfig
 @_spi(Testing) import Persistence
 @testable import DuckDuckGo

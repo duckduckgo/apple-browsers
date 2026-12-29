@@ -48,7 +48,7 @@ public final class OpenTabBrowserTool: BrowserTool {
         guard !context.isBurner else { return .failure(.unavailable) }
         guard let url = Self.webURL(from: arguments?["url"]) else { return .failure(.invalidArguments) }
         guard !Task.isCancelled else { return .failure(.cancelled) }
-        guard let tabID = openTab(url, context) else { return .failure(.unavailable) }
+        guard let tabID = openTab(url, context) else { return .failure(.unavailableBecause(.openFailed)) }
         return .success(["tabId": .string(tabID)])
     }
 

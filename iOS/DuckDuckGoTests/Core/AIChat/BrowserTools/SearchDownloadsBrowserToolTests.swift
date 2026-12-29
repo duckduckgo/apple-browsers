@@ -59,7 +59,7 @@ final class SearchDownloadsBrowserToolTests: XCTestCase {
 
         let result = await tool.execute(arguments: [:], context: callContext(for: scope))
 
-        XCTAssertEqual(result, .failure(.unavailable))
+        XCTAssertEqual(result, .failure(.unavailableBecause(.storeUnavailable)))
     }
 
     func testSearchDiscardsResultsWhenScopeIsLostBeforeReturning() async {
@@ -72,7 +72,7 @@ final class SearchDownloadsBrowserToolTests: XCTestCase {
 
         let result = await tool.execute(arguments: [:], context: callContext(for: scope))
 
-        XCTAssertEqual(result, .failure(.unavailable))
+        XCTAssertEqual(result, .failure(.unavailableBecause(.storeUnavailable)))
     }
 
     func testCatalogUsesIndependentSearchDownloadsFlag() {

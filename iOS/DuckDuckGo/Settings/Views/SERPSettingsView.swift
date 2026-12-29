@@ -18,7 +18,7 @@
 //
 
 
-import Core
+import AppStatistics
 import SwiftUI
 import DesignResourcesKit
 import PrivacyConfig

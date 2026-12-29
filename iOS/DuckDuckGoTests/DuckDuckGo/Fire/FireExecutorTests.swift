@@ -20,7 +20,9 @@
 import XCTest
 @_spi(Testing) import PixelKit
 @testable import DuckDuckGo
-@testable import Core
+@testable import AppEnvironment
+@testable import AppStatistics
+@testable import AppTelemetry
 import AIChat
 import AIChatTestingUtilities
 import BrowserServicesKit
@@ -201,7 +203,8 @@ final class FireExecutorTests: XCTestCase {
         dataStoreWarmUp: @escaping DataStoreWarmupWorker.WarmUp = { _, _ in true },
         backgroundTask: FireBackgroundTasking = MockFireBackgroundTask(),
         clearAppSwitcherSnapshots: @escaping @MainActor () async -> Void = {},
-        sharedContentClearing: AIChatSharedContentClearing = SpyAIChatSharedContentClearing()
+        sharedContentClearing: AIChatSharedContentClearing = SpyAIChatSharedContentClearing(),
+        favicons: FaviconManaging = Favicons()
     ) -> FireExecutor {
         let executor = FireExecutor(
             tabManager: mockTabManager,
@@ -212,7 +215,7 @@ final class FireExecutorTests: XCTestCase {
             syncService: syncService ?? mockSyncService,
             bookmarksDatabaseCleaner: bookmarksDatabaseCleaner ?? mockBookmarkDatabaseCleaner,
             fireproofing: fireproofing ?? mockFireproofing,
-            favicons: Favicons(),
+            favicons: favicons,
             textZoomCoordinatorProvider: mockTextZoomCoordinatorProvider,
             autoconsentManagementProvider: mockAutoconsentManagementProvider,
             historyManager: mockHistoryManager,
@@ -396,8 +399,7 @@ final class FireExecutorTests: XCTestCase {
     }
 
     func testWhenOnlyFireModeAIChatsAreBurnedThenTheFireModeStoreIsWarmedBeforeChatsAreCleared() async {
-        mockFeatureFlagger.enabledFeatureFlags.append(.fireMode)
-        FireModeCapability.resolve(using: mockFeatureFlagger)
+        FireModeCapability.resolve()
         var steps: [String] = []
         mockHistoryCleaner.onCleanAIChatHistory = { steps.append("clear chats") }
         let executor = makeFireExecutor(dataStoreWarmUp: { _, fireMode in
@@ -624,8 +626,7 @@ final class FireExecutorTests: XCTestCase {
     }
 
     func testGeneralBurnBlocksBrowserToolsDuringActualHistoryDeletionAndSnapshotCleanup() async {
-        mockFeatureFlagger.enabledFeatureFlags = []
-        FireModeCapability.resolve(using: mockFeatureFlagger)
+        UserDefaults.app.set(false, forKey: FireModeCapability.isFireModeEnabledKey)
         let scopes: [FireRequest.Scope] = [.normalMode, .all]
         for scope in scopes {
             let fixture = BrowserToolsBridgeFixture()
@@ -683,8 +684,7 @@ final class FireExecutorTests: XCTestCase {
         let fixture = BrowserToolsBridgeFixture()
         defer { fixture.cleanUp() }
         fixture.flags.enabledFeatureFlags = [.aiChatBrowserToolListOpenTabs]
-        mockFeatureFlagger.enabledFeatureFlags = []
-        FireModeCapability.resolve(using: mockFeatureFlagger)
+        UserDefaults.app.set(false, forKey: FireModeCapability.isFireModeEnabledKey)
         mockTabManager.browserToolsService = fixture.service
         fixture.owner.link = Link(title: "Chat", url: URL.duckAi.withChatID("chat"))
         let scope = try XCTUnwrap(fixture.makeScope())
@@ -707,8 +707,7 @@ final class FireExecutorTests: XCTestCase {
     }
 
     func testDirectFireModeChatBurnsKeepNormalBrowserToolsAvailableDuringSnapshotCleanup() async {
-        mockFeatureFlagger.enabledFeatureFlags.append(.fireMode)
-        FireModeCapability.resolve(using: mockFeatureFlagger)
+        FireModeCapability.resolve()
         for operation in ["single", "multiple", "all"] {
             let fixture = BrowserToolsBridgeFixture()
             defer { fixture.cleanUp() }
@@ -736,8 +735,7 @@ final class FireExecutorTests: XCTestCase {
     }
 
     func testGeneralFireModeBurnsKeepNormalBrowserToolsAvailableDuringSnapshotCleanup() async {
-        mockFeatureFlagger.enabledFeatureFlags.append(.fireMode)
-        FireModeCapability.resolve(using: mockFeatureFlagger)
+        FireModeCapability.resolve()
         let scopes: [FireRequest.Scope] = [.fireMode, .tab(viewModel: makeTabViewModel(chatID: "chat", fireTab: true))]
         for scope in scopes {
             let fixture = BrowserToolsBridgeFixture()
@@ -936,11 +934,8 @@ final class FireExecutorTests: XCTestCase {
         XCTAssertEqual(mockTabManager.closeTabAndNavigateToHomepageClearTabHistory, false)
     }
 
-    func testWhenRefinementsEnabledAndAITabBurnedThenOpensNewChat() async {
+    func testWhenAITabBurnedThenOpensNewChat() async {
         // Given
-        mockFeatureFlagger.enabledFeatureFlags.append(.fireMode)
-        mockFeatureFlagger.enabledFeatureFlags.append(.fireButtonRefinements)
-        FireModeCapability.resolve(using: mockFeatureFlagger)
         let executor = makeFireExecutor()
         let tabViewModel = makeAITabViewModel(chatID: "chat-to-burn")
 
@@ -953,25 +948,8 @@ final class FireExecutorTests: XCTestCase {
         XCTAssertFalse(mockTabManager.closeTabAndNavigateToHomepageCalled)
     }
 
-    func testWhenRefinementsDisabledAndAITabBurnedThenNavigatesToHomepage() async {
-        // Given
-        let executor = makeFireExecutor()
-        let tabViewModel = makeAITabViewModel(chatID: "chat-to-burn")
-
-        // When
-        await executor.burn(request: makeFireRequest(options: .tabs, scope: .tab(viewModel: tabViewModel)), applicationState: .unknown)
-
-        // Then - Without refinements, AI tab still navigates to homepage
-        XCTAssertTrue(mockTabManager.closeTabAndNavigateToHomepageCalled)
-        XCTAssertFalse(mockTabManager.closeTabAndOpenNewChatCalled)
-    }
-
-    func testWhenSourceIsEscapeHatchAndAITabBurnedWithRefinementsThenNavigatesToHomepage() async {
-        // Given - the conditions that would normally trigger open-new-chat:
-        // refinements on + AI tab. Escape hatch must override that.
-        mockFeatureFlagger.enabledFeatureFlags.append(.fireMode)
-        mockFeatureFlagger.enabledFeatureFlags.append(.fireButtonRefinements)
-        FireModeCapability.resolve(using: mockFeatureFlagger)
+    func testWhenSourceIsEscapeHatchAndAITabBurnedThenNavigatesToHomepage() async {
+        // Given - an AI tab would normally open a new chat. Escape hatch must override that.
         let executor = makeFireExecutor()
         let tabViewModel = makeAITabViewModel(chatID: "chat-to-burn-from-hatch")
 
@@ -983,7 +961,7 @@ final class FireExecutorTests: XCTestCase {
             applicationState: .unknown
         )
 
-        // Then - Escape hatch short-circuits the AI+refinements path; no new chat.
+        // Then - Escape hatch short-circuits the AI tab path; no new chat.
         XCTAssertTrue(mockTabManager.closeTabAndNavigateToHomepageCalled)
         XCTAssertEqual(mockTabManager.closeTabAndNavigateToHomepageCalledWith, tabViewModel.tab)
         XCTAssertEqual(mockTabManager.closeTabAndNavigateToHomepageClearTabHistory, false)
@@ -1098,8 +1076,7 @@ final class FireExecutorTests: XCTestCase {
 
     func testBurnFireModeDataKeepsRegularDownloadMetadata() async throws {
         let (store, _) = try await makeDownloadMetadataFixture()
-        mockFeatureFlagger.enabledFeatureFlags.append(.fireMode)
-        FireModeCapability.resolve(using: mockFeatureFlagger)
+        FireModeCapability.resolve()
         let executor = makeFireExecutor(downloadMetadataStore: store)
 
         await executor.burn(request: makeFireRequest(options: .data, scope: .fireMode), applicationState: .unknown)
@@ -1349,8 +1326,7 @@ final class FireExecutorTests: XCTestCase {
         sitePermissionsStore.resetDecision(for: .location, at: makeSitePermissionKey("preserved.example"))
         let original = sitePermissionsStore.permissions(for: makeSitePermissionKey("preserved.example"))
         sitePermissionsStore.setGlobalDefault(.deny, for: .microphone)
-        mockFeatureFlagger.enabledFeatureFlags.append(.fireMode)
-        FireModeCapability.resolve(using: mockFeatureFlagger)
+        FireModeCapability.resolve()
         let executor = makeFireExecutor()
 
         await executor.burn(request: makeFireRequest(options: .data, scope: .fireMode), applicationState: .unknown)
@@ -1374,8 +1350,7 @@ final class FireExecutorTests: XCTestCase {
     }
 
     func testWhenBurningFireModeDataThenMemoryCacheCleanupIsCancelled() async {
-        mockFeatureFlagger.enabledFeatureFlags.append(.fireMode)
-        FireModeCapability.resolve(using: mockFeatureFlagger)
+        FireModeCapability.resolve()
         let executor = makeFireExecutor()
 
         await executor.burn(request: makeFireRequest(options: .data, scope: .fireMode), applicationState: .unknown)
@@ -1610,8 +1585,7 @@ final class FireExecutorTests: XCTestCase {
     
     func testBurnAIHistoryBothModesCallsCleanerOnSuccess() async {
         // Given
-        mockFeatureFlagger.enabledFeatureFlags.append(.fireMode)
-        FireModeCapability.resolve(using: mockFeatureFlagger)
+        FireModeCapability.resolve()
         let executor = makeFireExecutor()
         mockHistoryCleaner.cleanAIChatHistoryResult = .success(())
         
@@ -1624,8 +1598,7 @@ final class FireExecutorTests: XCTestCase {
     
     func testBurnAIHistoryBothModesCallsCleanerOnFailure() async {
         // Given
-        mockFeatureFlagger.enabledFeatureFlags.append(.fireMode)
-        FireModeCapability.resolve(using: mockFeatureFlagger)
+        FireModeCapability.resolve()
         let executor = makeFireExecutor()
         mockHistoryCleaner.cleanAIChatHistoryResult = .failure(NSError(domain: "test", code: 1))
         
@@ -1792,11 +1765,28 @@ final class FireExecutorTests: XCTestCase {
         XCTAssertEqual(mockTabManager.removeAllBrowsingMode, .fire)
     }
 
+    func testWhenFireTabsAreBurnedThenFailedFaviconLoadsAreForgotten() async {
+        let favicons = SpyFavicons()
+        let executor = makeFireExecutor(favicons: favicons)
+
+        await executor.burn(request: makeFireRequest(options: .tabs, scope: .fireMode), applicationState: .unknown)
+
+        XCTAssertEqual(favicons.forgetFailedFaviconLoadsCallCount, 1)
+    }
+
+    func testWhenAllTabsAreBurnedThenFailedFaviconLoadsAreForgotten() async {
+        let favicons = SpyFavicons()
+        let executor = makeFireExecutor(favicons: favicons)
+
+        await executor.burn(request: makeFireRequest(options: .tabs, scope: .all), applicationState: .unknown)
+
+        XCTAssertEqual(favicons.forgetFailedFaviconLoadsCallCount, 1)
+    }
+
     // MARK: - Fire Mode AI History Tests
 
     func testWhenBurningAIHistoryWithFireModeScope_ThenCleanerIsCalledAndSyncIsNotRecorded() async {
-        mockFeatureFlagger.enabledFeatureFlags.append(.fireMode)
-        FireModeCapability.resolve(using: mockFeatureFlagger)
+        FireModeCapability.resolve()
         let executor = makeFireExecutor()
 
         await executor.burn(request: makeFireRequest(options: .aiChats, scope: .fireMode), applicationState: .unknown)
@@ -1816,8 +1806,7 @@ final class FireExecutorTests: XCTestCase {
     }
 
     func testWhenBurningAIHistoryWithAllScope_ThenBothNormalAndFireModeAreBurned() async {
-        mockFeatureFlagger.enabledFeatureFlags.append(.fireMode)
-        FireModeCapability.resolve(using: mockFeatureFlagger)
+        FireModeCapability.resolve()
         let executor = makeFireExecutor()
 
         await executor.burn(request: makeFireRequest(options: .aiChats, scope: .all), applicationState: .unknown)
@@ -1898,5 +1887,14 @@ private final class SpyAIChatSharedContentClearing: AIChatSharedContentClearing 
 
     func clear(for trigger: FireRequest.Trigger) {
         clearedTriggers.append(trigger)
+    }
+}
+
+private final class SpyFavicons: Favicons {
+    private(set) var forgetFailedFaviconLoadsCallCount = 0
+
+    override func forgetFailedFaviconLoads() {
+        forgetFailedFaviconLoadsCallCount += 1
+        super.forgetFailedFaviconLoads()
     }
 }

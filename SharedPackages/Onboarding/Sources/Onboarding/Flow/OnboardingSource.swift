@@ -19,7 +19,7 @@
 import Foundation
 
 /// Represents the source context that initiated onboarding flow evaluation.
-public enum OnboardingSource: String, Equatable {
+public enum OnboardingSource: String, Equatable, Sendable {
 
     /// Standard onboarding entry with no custom source context
     /// (for example, regular app launch not tied to a custom product page).

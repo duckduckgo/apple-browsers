@@ -20,7 +20,8 @@
 import SwiftUI
 import DesignResourcesKit
 import DesignResourcesKitIcons
-import Core
+import BrowserDataMigration
+import BrowserUtilities
 import DuckUI
 import MetricBuilder
 

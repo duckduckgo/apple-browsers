@@ -19,7 +19,6 @@
 
 import UIKit
 import Bookmarks
-import Core
 
 class BookmarksDataSource: NSObject, UITableViewDataSource {
 

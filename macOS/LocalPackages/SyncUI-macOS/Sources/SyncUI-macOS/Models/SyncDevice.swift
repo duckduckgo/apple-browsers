@@ -18,9 +18,9 @@
 
 import Foundation
 
-public struct SyncDevice: Identifiable, Equatable {
+public struct SyncDevice: Identifiable, Equatable, Sendable {
 
-    public enum Kind: Equatable {
+    public enum Kind: Equatable, Sendable {
         case current, desktop, mobile, tablet, thirdParty
         /// The device's metadata could not be decrypted, so its real type is not known.
         case unknown

@@ -18,7 +18,6 @@
 //
 
 import UIKit
-import Core
 import Configuration
 import DesignResourcesKit
 import DesignResourcesKitIcons

@@ -162,6 +162,15 @@ struct ClassifierTests {
         #expect(try Classifier.classify(input: "safari-web-extension://sample-extension") == .navigate(url: URL(string: "safari-web-extension://sample-extension")!))
     }
 
+#if os(macOS)
+    @available(iOS 16, macOS 13, *)
+    @Test("Classifies Mac App Store links as URL on macOS", .timeLimit(.minutes(1)))
+    func classifiesMacAppStoreSchemeAsURL() throws {
+        let link = "macappstores://apps.apple.com/app/id663592361"
+        #expect(try Classifier.classify(input: link) == .navigate(url: URL(string: link)!))
+    }
+#endif
+
     @Test("Classifies x-safari-https scheme as search", .timeLimit(.minutes(1)))
     func classifiesXSafariSchemeAsSearch() async throws {
         #expect(try Classifier.classify(input: "x-safari-https://example.com") == .search(query: "x-safari-https://example.com"))

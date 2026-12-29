@@ -106,6 +106,7 @@ extension AIChatRecentChatsMenuViewModel {
             let openDuckAISection = UIMenu(options: .displayInline, children: [openDuckAI])
             return showsNewChat ? [openDuckAISection, UIMenu(options: .displayInline, children: [newChat])] : [openDuckAISection]
         case .compact:
+            newChat.accessibilityIdentifier = "TabSwitcher.DuckAI.Menu.NewChat"
             return [UIMenu(options: .displayInline, children: [newChat])]
         }
     }

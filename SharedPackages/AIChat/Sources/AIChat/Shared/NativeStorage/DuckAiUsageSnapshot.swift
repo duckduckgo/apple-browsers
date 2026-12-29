@@ -120,6 +120,12 @@ public struct DuckAiUsageCta: Equatable {
         guard let modelId, let retarget = byModelId[modelId] else { return target }
         return retarget
     }
+
+    /// Every model a `switchToFree` offers, whichever model the picker is on.
+    var freeModelIds: Set<String> {
+        guard id == .switchToFree else { return [] }
+        return Set(([target] + byModelId.values).flatMap(\.candidateModelIds))
+    }
 }
 
 /// The `daily` / `weekly` windows web still writes are deliberately not read: they are for older
@@ -136,6 +142,12 @@ public struct DuckAiUsageSnapshot: Equatable {
     public static let noData = DuckAiUsageSnapshot(notice: nil, cta: nil, signature: nil)
 
     public var hasNotice: Bool { notice != nil }
+
+    /// Over the limit, web still allows its free models and the new-chat default it names.
+    public func allowsOverLimit(modelId: String?) -> Bool {
+        guard let modelId, notice?.reached == true else { return false }
+        return overLimitNewChatDefault.newChatDefault.modelId == modelId || cta?.freeModelIds.contains(modelId) == true
+    }
 
     public init(notice: DuckAiUsageNotice?,
                 cta: DuckAiUsageCta?,

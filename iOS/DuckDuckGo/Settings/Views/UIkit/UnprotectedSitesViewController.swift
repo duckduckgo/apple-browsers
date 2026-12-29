@@ -19,7 +19,8 @@
 
 import UIKit
 import BrowserServicesKit
-import Core
+import BrowserPrivacy
+import EmbeddedPrivacyConfiguration
 import PrivacyConfig
 import DesignResourcesKit
 import DesignResourcesKitIcons

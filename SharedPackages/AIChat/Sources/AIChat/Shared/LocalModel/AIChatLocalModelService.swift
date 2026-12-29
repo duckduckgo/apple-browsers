@@ -130,6 +130,8 @@ public final class AIChatLocalModelService: AIChatLocalModelServing {
     /// Watched only while the automatic opt-in waits for it.
     private var unmeteredNetworkWatch: AnyCancellable?
     private var isNetworkUnmetered: Bool?
+    /// A count, since Duck.ai can ask from two tabs at once.
+    private var accessPromptsAwaitingAnswer = 0
     /// In the order they registered, so the newest script for a page is the last one.
     private var pushers: [WeakPusher] = []
     private var lastPushed: PushedState?
@@ -487,13 +489,10 @@ public final class AIChatLocalModelService: AIChatLocalModelServing {
         switch activeEngineKind {
         case .appleIntelligence:
             if state == .ready { return .allowed }
-            guard let result = await ask(.connect(model)) else { return .declined }
-            if result == .allowed {
+            return await askForAccess(.connect(model), ask: ask) {
                 select(.appleIntelligence, source: .duckAIPromo)
-            } else {
-                recordAutoOptIn(.userChose)
+                return .allowed
             }
-            return result
         case .llama:
             switch state {
             case .ready: return .allowed
@@ -501,22 +500,43 @@ public final class AIChatLocalModelService: AIChatLocalModelServing {
             case .notSetUp, .unsupported: break
             }
             guard let downloadableModel else { throw AIChatLocalModelRequestError.unavailable }
-            guard let result = await ask(.install(model, bytes: downloadableModel.installer.spec.bytes)) else { return .declined }
-            guard result == .allowed else {
-                recordAutoOptIn(.userChose)
-                return result
+            return await askForAccess(.install(model, bytes: downloadableModel.installer.spec.bytes), ask: ask) {
+                installDownloadableModel(source: .duckAIPromo)
+                return .installing
             }
-            installDownloadableModel(source: .duckAIPromo)
-            return .installing
+        }
+    }
+
+    /// The automatic opt-in waits while the prompt is up, so it can't turn the model on just before
+    /// a No Thanks. It gets its turn once the answer is handled.
+    private func askForAccess(_ request: AIChatLocalModelAccessRequest,
+                              ask: @MainActor (AIChatLocalModelAccessRequest) async -> AIChatLocalModelAccessReply.Result?,
+                              allow: () -> AIChatLocalModelAccessReply.Result) async -> AIChatLocalModelAccessReply.Result {
+        defer { autoOptInIfNeeded() }
+        let result: AIChatLocalModelAccessReply.Result?
+        do {
+            accessPromptsAwaitingAnswer += 1
+            defer { accessPromptsAwaitingAnswer -= 1 }
+            result = await ask(request)
+        }
+        switch result {
+        case nil:
+            return .declined
+        case .allowed?:
+            return allow()
+        case let result?:
+            recordAutoOptIn(.userChose)
+            return result
         }
     }
 
     // MARK: - Automatic opt-in
 
     /// Runs at launch, on every return to the app, on flag updates, when Duck.ai is turned on in
-    /// Settings and when the network stops being metered, so each of those still gets its turn.
+    /// Settings, when the network stops being metered and after Duck.ai's prompt is answered, so each
+    /// of those still gets its turn.
     private func autoOptInIfNeeded() {
-        guard let autoOptInDefaults else { return }
+        guard let autoOptInDefaults, accessPromptsAwaitingAnswer == 0 else { return }
         let decision = AIChatLocalModelAutoOptIn.decide(isEnabled: isFeatureEnabled && isAutoOptInFlagOn(),
                                                         isAIFeaturesOn: isAIFeaturesOn(),
                                                         isNetworkUnmetered: isNetworkUnmetered,

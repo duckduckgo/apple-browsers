@@ -231,13 +231,13 @@ final class LocalModelAccessSettingsViewModelTests {
     // MARK: - Prompt
 
     @available(iOS 16, macOS 13, *)
-    @Test("The prompt answers No Thanks when there's no window to show it in, and counts no offer", .timeLimit(.minutes(1)))
-    func promptWithoutWindowDeclines() async {
+    @Test("The prompt gives no answer when there's no window to show it in, and counts no offer", .timeLimit(.minutes(1)))
+    func promptWithoutWindowGivesNoAnswer() async {
         let prompt = LocalModelAccessPrompt(instrumentation: LocalModelPixelInstrumentation(pixelFiring: pixelFiring))
 
         let answer = await prompt.ask(in: nil, request: .connect(AIChatLocalModelInfo(id: "apple", name: "Apple Intelligence")))
 
-        #expect(answer == .declined)
+        #expect(answer == nil)
         #expect(pixelFiring.actualFireCalls.isEmpty)
     }
 
@@ -344,8 +344,14 @@ private final class InMemoryPageSummariesModelStore: AIChatPageSummariesModelSto
 
     var pageSummariesModel: AIChatPageSummariesModel {
         get { subject.value }
-        set { subject.send(newValue) }
+        set {
+            hasSavedPageSummariesModel = true
+            subject.send(newValue)
+        }
     }
+
+    var hasSavedPageSummariesModel = false
+    func removeSavedPageSummariesModel() { hasSavedPageSummariesModel = false }
 
     var pageSummariesModelPublisher: AnyPublisher<AIChatPageSummariesModel, Never> {
         subject.eraseToAnyPublisher()

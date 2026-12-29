@@ -7161,7 +7161,7 @@ extension MainViewController: OmniBarDelegate {
     }
 
     func omnibarTabAttachmentSource(for tab: Tab) -> MultiTabAttachmentSource? {
-        guard tab.isHomeTab, tabManager.currentTabsModel.currentTab === tab else { return nil }
+        guard tabManager.currentTabsModel.currentTab === tab else { return nil }
         return tabManager.makeTabAttachmentSource(for: tab)
     }
 
@@ -9537,11 +9537,10 @@ extension MainViewController: TabDelegate {
     }
 
     func openChatWithLongPressImage(from tab: TabViewController,
-                                    isImageDocument: Bool,
                                     isCurrentDocument: @escaping @MainActor () -> Bool,
                                     load: @escaping @MainActor (AIChatAttachmentFileLimits?) async -> UIImage?) {
         guard tab === currentTab, !clearInProgress, isCurrentDocument() else { return }
-        guard isImageDocument, UIDevice.current.userInterfaceIdiom == .phone, aiChatContextualModeFeature.isAvailable else {
+        guard aiChatContextualModeFeature.isAvailable else {
             openLongPressImageInNewChat(from: tab, load: load)
             return
         }

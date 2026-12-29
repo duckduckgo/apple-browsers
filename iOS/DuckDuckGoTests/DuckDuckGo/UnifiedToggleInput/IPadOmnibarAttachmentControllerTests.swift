@@ -423,6 +423,85 @@ final class IPadOmnibarAttachmentControllerTests: XCTestCase {
         XCTAssertNotNil(sut.takeTabAttachmentRequest())
     }
 
+    func testRecentTabsReportsOnlySuccessfulAttachmentsFromTheAddressBar() throws {
+        guard #available(iOS 16, *) else { throw XCTSkip("UIAction.performWithSender requires iOS 16") }
+        let pixels = PixelKitMock()
+        let sut = makeTabController(tabs: [makeTab(id: "one"), makeTab(id: "two")], limit: 1, pixelFiring: pixels)
+        sut.pageTypeProvider = { .website }
+        let actions = try recentTabActions(in: sut)
+        let first = try XCTUnwrap(actions.first { $0.title == "one" })
+        let second = try XCTUnwrap(actions.first { $0.title == "two" })
+
+        first.performWithSender(nil, target: nil)
+        first.performWithSender(nil, target: nil)
+        second.performWithSender(nil, target: nil)
+
+        let attachedCalls = pixels.actualFireCalls.filter { $0.pixel.name == "aichat_unified_input_tab_attached" }
+        XCTAssertEqual(attachedCalls.map(\.pixel.parameters), [["surface": "address_bar", "page_type": "website", "source": "recent_tabs"]])
+        XCTAssertEqual(attachedCalls.map(\.frequency), [.dailyAndCount])
+    }
+
+    func testRemovingARecentTabReportsThePageBehindTheAddressBar() throws {
+        guard #available(iOS 16, *) else { throw XCTSkip("UIAction.performWithSender requires iOS 16") }
+        let pixels = PixelKitMock()
+        let sut = makeTabController(tabs: [makeTab(id: "one")], pixelFiring: pixels)
+        sut.pageTypeProvider = { .ntp }
+
+        try recentTabActions(in: sut)[0].performWithSender(nil, target: nil)
+        try recentTabActions(in: sut)[0].performWithSender(nil, target: nil)
+
+        let removedCalls = pixels.actualFireCalls.filter { $0.pixel.name == "aichat_unified_input_tab_removed" }
+        XCTAssertEqual(removedCalls.map(\.pixel.parameters), [["surface": "address_bar", "page_type": "ntp", "source": "recent_tabs"]])
+        XCTAssertEqual(removedCalls.map(\.frequency), [.dailyAndCount])
+    }
+
+    func testOnlyASuccessfulTabAttachmentIsRecordedForThePromotion() throws {
+        guard #available(iOS 16, *) else { throw XCTSkip("UIAction.performWithSender requires iOS 16") }
+        var recordedAttachments = 0
+        let sut = makeTabController(tabs: [makeTab(id: "one"), makeTab(id: "two")], limit: 1,
+                                    onTabAttachmentRecorded: { recordedAttachments += 1 })
+        let actions = try recentTabActions(in: sut)
+        let first = try XCTUnwrap(actions.first { $0.title == "one" })
+        let second = try XCTUnwrap(actions.first { $0.title == "two" })
+        XCTAssertEqual(recordedAttachments, 0)
+
+        first.performWithSender(nil, target: nil)
+        second.performWithSender(nil, target: nil)
+
+        XCTAssertEqual(recordedAttachments, 1)
+    }
+
+    func testRecentTabsPrioritizeTheCurrentPageAndSendItWithOtherSelectedTabs() async throws {
+        guard #available(iOS 16, *) else { throw XCTSkip("UIAction.performWithSender requires iOS 16") }
+        let current = makeTab(id: "current", lastViewed: Date(timeIntervalSince1970: 1))
+        let older = makeTab(id: "older", lastViewed: Date(timeIntervalSince1970: 2))
+        let recent = makeTab(id: "recent", lastViewed: Date(timeIntervalSince1970: 3))
+        let navigation = UUID()
+        let sut = makeTabController(tabs: [older, current, recent], currentTabID: current.uid) { tab in
+            guard let link = tab.link else { return nil }
+            let identity = MultiTabAttachmentPage.Identity(webView: ObjectIdentifier(tab), navigation: navigation)
+            return MultiTabAttachmentPage(state: {
+                .init(identity: identity, url: link.url, isLoading: false, isLoaded: true, isAttachable: true)
+            }, changes: Empty().eraseToAnyPublisher(), collect: { url, _ in
+                let content = "Page content"
+                return .collected(AIChatPageContextData(title: link.displayTitle, favicon: [], url: url.absoluteString,
+                                                       content: content, truncated: false, fullContentLength: content.count))
+            })
+        }
+
+        let actions = try recentTabActions(in: sut)
+        XCTAssertEqual(actions.map(\.title), ["current", "recent", "older"])
+        try XCTUnwrap(actions.first { $0.title == "current" }).performWithSender(nil, target: nil)
+        try XCTUnwrap(actions.first { $0.title == "recent" }).performWithSender(nil, target: nil)
+
+        XCTAssertEqual(strip.attachments.compactMap(\.tabAttachment?.tabId), ["current", "recent"])
+        let request = try XCTUnwrap(sut.takeTabAttachmentRequest())
+        defer { request.didConsume() }
+        let contexts = await request.contexts()
+        XCTAssertEqual(contexts.map(\.title), ["current", "recent"])
+        XCTAssertEqual(contexts.map(\.tabId), [nil, "recent"])
+    }
+
     func testRecentTabsStayInTheBrowsingModeOfTheNewTab() throws {
         let tabs = [makeTab(id: "normal"), makeTab(id: "fire", fire: true)]
 
@@ -453,18 +532,23 @@ final class IPadOmnibarAttachmentControllerTests: XCTestCase {
 
     // MARK: - Helpers
 
-    private func makeTabController(tabs: [Tab], mode: BrowsingMode = .normal, limit: Int? = 3) -> IPadOmnibarAttachmentController {
-        let controller = IPadOmnibarAttachmentController(store: store, pixelFiring: nil, tabAttachmentFeature: StubTabAttachmentFeature(limit: limit))
+    private func makeTabController(tabs: [Tab], mode: BrowsingMode = .normal, limit: Int? = 3, currentTabID: TabUID = "new-tab",
+                                   pixelFiring: PixelFiring? = nil,
+                                   onTabAttachmentRecorded: @escaping () -> Void = {},
+                                   pageProvider: @escaping (Tab) -> MultiTabAttachmentPage? = { _ in nil }) -> IPadOmnibarAttachmentController {
+        let feature = StubTabAttachmentFeature(limit: limit, onTabAttachmentRecorded: onTabAttachmentRecorded)
+        let controller = IPadOmnibarAttachmentController(store: store, pixelFiring: pixelFiring, tabAttachmentFeature: feature)
         controller.attachmentsStripView = strip
         controller.isTabSelectionAllowed = { true }
         tabDraft = IPadOmnibarDraft()
-        controller.bindDraft(tabDraft, tabAttachmentSource: .init(currentTabID: "new-tab", mode: mode, tabsProvider: { tabs }))
+        controller.bindDraft(tabDraft, tabAttachmentSource: .init(currentTabID: currentTabID, mode: mode,
+                                                                  tabsProvider: { tabs }, pageProvider: pageProvider))
         sut = controller
         return controller
     }
 
-    private func makeTab(id: TabUID, fire: Bool = false) -> Tab {
-        Tab(uid: id, link: Link(title: id, url: URL(string: "https://example.com/\(id)")!), fireTab: fire)
+    private func makeTab(id: TabUID, fire: Bool = false, lastViewed: Date? = nil) -> Tab {
+        Tab(uid: id, link: Link(title: id, url: URL(string: "https://example.com/\(id)")!), lastViewedDate: lastViewed, fireTab: fire)
     }
 
     private func recentTabActions(in controller: IPadOmnibarAttachmentController) throws -> [UIAction] {
@@ -1554,11 +1638,12 @@ private struct DraftIPadIdiomProvider: UserInterfaceIdiomProviding {
 
 private struct StubTabAttachmentFeature: AIChatContextualAttachMoreTabsFeatureProviding {
     let limit: Int?
+    let onTabAttachmentRecorded: () -> Void
     var state: AIChatContextualAttachMoreTabsState { limit.map { .available(maximumTabAttachmentCount: $0) } ?? .unavailable }
     func isDrawerPromoAvailable(isCurrentDisplay: Bool) -> Bool { false }
     func recordDrawerPromoDisplay() {}
     func dismissDrawerPromo() {}
-    func recordTabAttachment() {}
+    func recordTabAttachment() { onTabAttachmentRecorded() }
 }
 
 private final class StubAttachmentPreferences: AIChatPreferencesPersisting {

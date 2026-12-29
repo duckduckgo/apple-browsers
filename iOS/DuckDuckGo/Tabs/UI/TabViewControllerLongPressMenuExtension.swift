@@ -39,8 +39,8 @@ extension TabViewController {
         UIAction(title: UserText.actionAskAIChat, image: DesignSystemImages.Glyphs.Size16.aiChat) { _ in action() }
     }
 
-    func buildLinkPreviewMenu(for url: URL, withProvided providedElements: [UIMenuElement],
-                              askDuckAIAction: UIAction? = nil) -> UIMenu {
+    private func buildLinkPreviewMenu(for url: URL, withProvided providedElements: [UIMenuElement],
+                                      askDuckAIAction: UIAction?) -> UIMenu {
         let isFireTab = tabModel.fireTab
         let browsingModeParam = [PixelParameters.browsingMode: tabModel.pixelParamValue]
         PixelKit.fire(Pixel.Event.linkLongPressMenuShown, options: .parameters(browsingModeParam))
@@ -61,6 +61,9 @@ extension TabViewController {
             self?.onBackgroundTabAction(url: url)
         })
 
+        if let askDuckAIAction {
+            tabActions.append(askDuckAIAction)
+        }
         sections.append(UIMenu(title: "", options: .displayInline, children: tabActions))
 
         let fireModeCapability = FireModeCapability.create()
@@ -72,7 +75,7 @@ extension TabViewController {
             sections.append(UIMenu(title: "", options: .displayInline, children: [fireTabAction]))
         }
 
-        var utilityActions = [
+        let utilityActions = [
             UIAction(title: UserText.actionCopy,
                      image: DesignSystemImages.Glyphs.Size16.copy) { [weak self] _ in
                 self?.onCopyAction(forUrl: url)
@@ -84,10 +87,6 @@ extension TabViewController {
                 self?.onShareAction(forUrl: url, atPoint: shareSheetOrigin)
             }
         ]
-        if let askDuckAIAction {
-            utilityActions.insert(askDuckAIAction, at: 1)
-            imageLongPressMenu?.reportLinkedImageMenuShown(for: askDuckAIAction)
-        }
         sections.append(UIMenu(title: "", options: .displayInline, children: utilityActions))
 
         return UIMenu(title: url.host?.droppingWwwPrefix() ?? "", children: sections + providedElements)
@@ -167,7 +166,11 @@ extension TabViewController {
                 }
             }
             // We don't use provided elements as they are not built with correct URL in case of AMP links.
-            return self.buildLinkPreviewMenu(for: url, withProvided: [], askDuckAIAction: askDuckAIAction)
+            let menu = self.buildLinkPreviewMenu(for: url, withProvided: [], askDuckAIAction: askDuckAIAction)
+            if let imageAction {
+                self.imageLongPressMenu?.reportLinkedImageMenuShown(for: imageAction)
+            }
+            return menu
         })
     }
 

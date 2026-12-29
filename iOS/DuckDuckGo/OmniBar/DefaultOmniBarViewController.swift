@@ -866,8 +866,9 @@ extension DefaultOmniBarViewController {
         attachmentController = attachmentControllerInstance
         attachmentControllerInstance.attachmentsStripView = omniBarView.attachmentsStripView
         attachmentControllerInstance.isTabSelectionAllowed = { [weak self] in
-            self?.iPadDraftTab?.isHomeTab == true && self?.selectedTextEntryMode == .aiChat
+            self?.selectedTextEntryMode == .aiChat
         }
+        attachmentControllerInstance.pageTypeProvider = { [weak self] in self?.iPadDraftTab?.promptPageType }
         attachmentControllerInstance.onTabCandidatesChanged = { [weak self] in
             self?.refreshAttachButton()
             self?.tabMentionController?.refresh()

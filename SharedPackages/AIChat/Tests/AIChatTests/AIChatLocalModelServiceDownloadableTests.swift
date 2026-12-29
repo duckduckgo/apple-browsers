@@ -542,6 +542,7 @@ private final class SummariesModelStore: AIChatPageSummariesModelStoring {
     }
 
     var hasSavedPageSummariesModel = false
+    func removeSavedPageSummariesModel() { hasSavedPageSummariesModel = false }
 
     var pageSummariesModelPublisher: AnyPublisher<AIChatPageSummariesModel, Never> {
         subject.eraseToAnyPublisher()

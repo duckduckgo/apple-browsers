@@ -379,6 +379,14 @@ public final class AIChatLocalModelService: AIChatLocalModelServing {
         downloadableModel.installer.uninstall()
     }
 
+    /// Back to a device that never set up local summaries: no downloaded model, no saved choice, and the
+    /// automatic opt-in not yet run, so it runs again at the next launch or return to the app. Sends no pixels, for the debug menus.
+    public func resetLocalSummaries() {
+        uninstallDownloadableModel()
+        storage.removeSavedPageSummariesModel()
+        autoOptInDefaults?.localModelAutoOptInOutcome = nil
+    }
+
     /// Ends runs and frees the downloadable model's memory before the app quits. The model stays loaded
     /// for minutes after a run, and llama.cpp aborts the app in `exit()` while a model still holds GPU memory.
     public func prepareForTermination() async {

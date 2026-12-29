@@ -19,7 +19,6 @@
 
 import UIKit
 import os.log
-import Core
 import PrivacyConfig
 import FeatureFlags_iOS
 

@@ -39,6 +39,28 @@ final class UnifiedToggleInputAttachmentsStripView: UIView {
     var onPageContextTap: (() -> Void)?
     var onSelectionContextRemove: ((String) -> Void)?
 
+    private var longPressImageLoadingChip: AIChatContextChipView?
+
+    var showsLongPressImageLoading: Bool { longPressImageLoadingChip != nil }
+
+    func setLongPressImageLoading(_ isLoading: Bool) {
+        guard isLoading != showsLongPressImageLoading else { return }
+        if isLoading {
+            let chip = AIChatContextChipView(
+                style: contextChipStyle,
+                loadingAccessibility: (label: UserText.imageMenuLoading, identifier: "AIChat.LongPressImage.Loading")
+            )
+            chip.configure(state: .loading)
+            stackView.insertArrangedSubview(chip, at: 0)
+            longPressImageLoadingChip = chip
+        } else {
+            longPressImageLoadingChip?.removeFromSuperview()
+            longPressImageLoadingChip = nil
+        }
+        setNeedsLayout()
+        onAttachmentsChanged?()
+    }
+
     private(set) var hasVisiblePageContext = false
     private(set) var hasVisibleSelectionContext = false
 

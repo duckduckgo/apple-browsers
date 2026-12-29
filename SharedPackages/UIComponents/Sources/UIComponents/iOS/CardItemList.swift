@@ -29,7 +29,7 @@ public struct CardItemList: View {
     /// Per-row content padding — insets each row's content horizontally and vertically so the padding
     /// becomes part of the row's tap target (and the vertical inset sets the gap between adjacent rows).
     /// `.zero` (the default) leaves rows unpadded and flush.
-    public struct ContentInset {
+    public struct ContentInset: Sendable {
         public let horizontal: CGFloat
         public let vertical: CGFloat
 

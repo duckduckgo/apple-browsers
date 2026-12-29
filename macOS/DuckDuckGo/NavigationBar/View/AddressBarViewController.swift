@@ -284,7 +284,8 @@ final class AddressBarViewController: NSViewController {
          aiChatMenuConfig: AIChatMenuVisibilityConfigurable,
          aiChatCoordinator: AIChatCoordinating,
          featureFlagger: FeatureFlagger,
-         adBlockingAvailability: AdBlockingAvailabilityProviding) {
+         adBlockingAvailability: AdBlockingAvailabilityProviding,
+         extensionsPromo: ExtensionsPromoDelegate? = nil) {
         self.tabCollectionViewModel = tabCollectionViewModel
         self.bookmarkManager = bookmarkManager
         self.privacyConfigurationManager = privacyConfigurationManager
@@ -301,7 +302,9 @@ final class AddressBarViewController: NSViewController {
             ),
             searchPreferences: searchPreferences,
             themeManager: themeManager,
-            featureFlagger: featureFlagger
+            featureFlagger: featureFlagger,
+            extensionsPromo: burnerMode.isBurner ? nil : extensionsPromo ?? NSApp.delegateTyped.extensionsAddressBarPromoDelegate,
+            passwordManagerMatcher: PasswordManagerSuggestionMatcher(webExtensionManager: { NSApp.delegateTyped.webExtensionManager })
         )
         self.isBurner = burnerMode.isBurner
         self.onboardingPixelReporter = onboardingPixelReporter
@@ -947,7 +950,6 @@ final class AddressBarViewController: NSViewController {
     /// https://app.asana.com/1/137249556945/project/414235014887631/task/1211448334620171?focus=true
     @available(macOS 26.0, *)
     private func setInternalTextFieldLabelsAlpha(_ alpha: CGFloat, in textField: NSTextField) {
-        guard featureFlagger.isFeatureOn(.blurryAddressBarTahoeFix) else { return }
         for subview in textField.subviews where NSStringFromClass(type(of: subview)).contains("NSTextFieldSimpleLabel") {
             subview.alphaValue = alpha
         }
@@ -987,7 +989,7 @@ final class AddressBarViewController: NSViewController {
         // Workaround for macOS 26.0 NSTextFieldSimpleLabel rendering bug.
         // The internal labels get `alpha = 0` when the text field is hidden; un-hiding the field (e.g. transitioning
         // out of `.activeWithAIChat` into `.inactiveWithAIChat`) must restore them or the text won't render.
-        if #available(macOS 26.0, *), featureFlagger.isFeatureOn(.blurryAddressBarTahoeFix) {
+        if #available(macOS 26.0, *) {
             if addressBarTextField.isHidden {
                 forceHideInternalTextFieldLabels(in: addressBarTextField)
             } else {
@@ -1362,7 +1364,7 @@ final class AddressBarViewController: NSViewController {
             addressBarTextField.refreshStyle()
 
             // Restore internal text field labels when address bar loses focus
-            if #available(macOS 26.0, *), featureFlagger.isFeatureOn(.blurryAddressBarTahoeFix) {
+            if #available(macOS 26.0, *) {
                 restoreInternalTextFieldLabels(in: addressBarTextField)
             }
 
@@ -1915,7 +1917,7 @@ extension AddressBarViewController: AddressBarTextFieldFocusDelegate {
         addressBarButtonsViewController?.setupButtonPaddings(isFocused: false)
 
         // Restore internal text field labels when address bar loses focus
-        if #available(macOS 26.0, *), featureFlagger.isFeatureOn(.blurryAddressBarTahoeFix) {
+        if #available(macOS 26.0, *) {
             restoreInternalTextFieldLabels(in: addressBarTextField)
         }
     }

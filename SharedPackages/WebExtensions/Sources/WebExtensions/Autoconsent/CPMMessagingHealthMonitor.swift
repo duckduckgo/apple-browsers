@@ -140,7 +140,7 @@ public final class CPMMessagingHealthMonitor: CPMMessagingHealthMonitoring {
     }
 
     /// A clock that a wall-clock change cannot move: time since boot.
-    public static func uptimeDate() -> Date {
+    public nonisolated static func uptimeDate() -> Date {
         Date(timeIntervalSinceReferenceDate: ProcessInfo.processInfo.systemUptime)
     }
 

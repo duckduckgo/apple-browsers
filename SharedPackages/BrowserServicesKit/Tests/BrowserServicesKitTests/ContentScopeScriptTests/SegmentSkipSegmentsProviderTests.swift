@@ -72,10 +72,15 @@ final class SegmentSkipSegmentsProviderTests: XCTestCase {
         XCTAssertEqual(Provider.hashPrefix(for: videoID), "5f6b")
     }
 
-    func testURLEncodesListsAsPercentEncodedJSON() throws {
+    func testURLSendsOnlyPlatformAndHashPrefix() throws {
+#if os(iOS)
+        let platform = "ios"
+#else
+        let platform = "macos"
+#endif
         let query = try Provider.Query(videoID: videoID, categories: ["sponsor", "selfpromo"], actionTypes: ["skip"])
         XCTAssertEqual(try Provider.url(for: query).absoluteString,
-                       "https://duckduckgo.com/sponsorblock/v1/segments/5f6b?categories=%5B%22sponsor%22%2C%22selfpromo%22%5D&actionTypes=%5B%22skip%22%5D")
+                       "https://protection.duckduckgo.com/api/protection/segmentSkip/v1/\(platform)/matches?hashPrefix=5f6b")
     }
 
     func testSessionSendsNoCookiesAndCachesNothing() {
@@ -119,6 +124,19 @@ final class SegmentSkipSegmentsProviderTests: XCTestCase {
         XCTAssertThrowsError(try Provider.parseSegments(from: Data(#"{"error": "x"}"#.utf8), videoID: videoID))
     }
 
+    func testKeepsOnlyRequestedCategoriesAndActionTypes() async throws {
+        let body = """
+        [{"videoID": "\(videoID)", "segments": [
+          {"segment": [1, 2], "UUID": "sponsorSkip", "category": "sponsor", "actionType": "skip"},
+          {"segment": [3, 4], "UUID": "selfpromoSkip", "category": "selfpromo", "actionType": "skip"},
+          {"segment": [5, 6], "UUID": "sponsorMute", "category": "sponsor", "actionType": "mute"}
+        ]}]
+        """
+        let provider = Provider(load: { request in (Data(body.utf8), Self.response(200, for: request)) })
+        let segments = try await provider.segments(for: validQuery)
+        XCTAssertEqual(segments.map(\.uuid), ["sponsorSkip"])
+    }
+
     func testNotFoundReturnsEmptySegments() async throws {
         let provider = Provider(load: { request in (Data("Not Found".utf8), Self.response(404, for: request)) })
         let segments = try await provider.segments(for: validQuery)
@@ -131,7 +149,7 @@ final class SegmentSkipSegmentsProviderTests: XCTestCase {
             _ = try await provider.segments(for: validQuery)
             XCTFail("Expected an error")
         } catch {
-            XCTAssertEqual(error.localizedDescription, "SponsorBlock request failed with HTTP status 500")
+            XCTAssertEqual(error.localizedDescription, "Segment Skip request failed with HTTP status 500")
         }
     }
 

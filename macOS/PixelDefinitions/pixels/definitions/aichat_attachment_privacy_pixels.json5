@@ -1,5 +1,5 @@
 // Duck.ai file-upload privacy disclosure pixels - the message under the Duck.ai input while an
-// image or a file is staged, gated by the `aiChatAttachmentPrivacyDisclosure` feature flag.
+// image or a file is staged.
 //
 // What was attached is in the pixel name, so image and file are separate series; `surface` says
 // which native input reported it. The disclosure is shown once per install across every surface,

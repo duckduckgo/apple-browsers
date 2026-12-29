@@ -41,7 +41,7 @@ final class CapturingActionsHandler: ActionsHandling {
     }
 
     var showDeleteDialogForQueryCalls: [DataModel.HistoryQueryKind] = []
-    var showDeleteDialogForQuery: (DataModel.HistoryQueryKind) async -> DataModel.DeleteDialogResponse = { _ in .delete }
+    var showDeleteDialogForQuery: @MainActor (DataModel.HistoryQueryKind) async -> DataModel.DeleteDialogResponse = { _ in .delete }
 
     var showDeleteDialogForEntriesCalls: [[String]] = []
     var showDeleteDialogForEntries: ([String]) async -> DataModel.DeleteDialogResponse = { _ in .delete }

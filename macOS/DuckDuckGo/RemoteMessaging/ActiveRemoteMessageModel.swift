@@ -16,6 +16,7 @@
 //  limitations under the License.
 //
 
+import AppKit
 import BrowserServicesKit
 import Combine
 import Common
@@ -53,6 +54,12 @@ final class ActiveRemoteMessageModel: ObservableObject {
      * Handler for opening URLs for Remote Messages displayed on HTML New Tab Page
      */
     let openURLHandler: (URL) async -> Void
+
+    /**
+     * Handler for opening URLs whose scheme belongs to another app, such as `macappstores:`.
+     * They skip the tab so there's no blank tab or "Open in app?" prompt.
+     */
+    let openExternalAppURLHandler: (URL) async -> Void
 
     /**
      * Handler for refreshing usage-related survey parameters before opening the URL.
@@ -100,6 +107,7 @@ final class ActiveRemoteMessageModel: ObservableObject {
         remoteMessagingStore: @escaping @autoclosure () -> RemoteMessagingStoring?,
         remoteMessagingAvailabilityProvider: RemoteMessagingAvailabilityProviding?,
         openURLHandler: @escaping (URL) async -> Void,
+        openExternalAppURLHandler: @escaping (URL) async -> Void = { _ = NSWorkspace.shared.open($0) },
         surveyURLRefresher: @escaping (String) -> String = ActiveRemoteMessageModel.defaultSurveyURLRefresher,
         navigateToFeedbackHandler: @escaping () async -> Void,
         navigateToPIRHandler: @escaping () async -> Void,
@@ -108,6 +116,7 @@ final class ActiveRemoteMessageModel: ObservableObject {
     ) {
         self.store = remoteMessagingStore
         self.openURLHandler = openURLHandler
+        self.openExternalAppURLHandler = openExternalAppURLHandler
         self.surveyURLRefresher = surveyURLRefresher
         self.navigateToFeedbackHandler = navigateToFeedbackHandler
         self.navigateToPIRHandler = navigateToPIRHandler

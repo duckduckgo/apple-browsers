@@ -17,6 +17,7 @@
 //  limitations under the License.
 //
 
+import FeatureFlags_iOS
 import PixelKit
 import PrivacyConfig
 import PrivacyConfigTestsUtils
@@ -77,7 +78,7 @@ final class TabTerminationErrorPageTests: XCTestCase {
             supportedFormFactors: [.tablet],
             formFactor: .tablet)
 
-        XCTAssertTrue(detector.shouldShowErrorPage(forTabID: "tab"))
+        XCTAssertEqual(detector.recordTermination(forTabID: "tab").action, .errorPage)
     }
 
     func testWhenFormFactorIsNotSupportedThenErrorPageIsNotShown() {
@@ -86,51 +87,112 @@ final class TabTerminationErrorPageTests: XCTestCase {
             supportedFormFactors: [.phone],
             formFactor: .tablet)
 
-        XCTAssertFalse(detector.shouldShowErrorPage(forTabID: "tab"))
+        XCTAssertEqual(detector.recordTermination(forTabID: "tab").action, .reload)
     }
 
     func testWhenThresholdIsReachedWithinWindowThenErrorPageIsShown() {
         let detector = makeDetector()
 
-        XCTAssertFalse(detector.shouldShowErrorPage(forTabID: "tab"))
+        XCTAssertEqual(detector.recordTermination(forTabID: "tab").action, .reload)
         date.addTimeInterval(30)
-        XCTAssertFalse(detector.shouldShowErrorPage(forTabID: "tab"))
+        XCTAssertEqual(detector.recordTermination(forTabID: "tab").action, .reload)
         date.addTimeInterval(30)
-        XCTAssertTrue(detector.shouldShowErrorPage(forTabID: "tab"))
+        XCTAssertEqual(detector.recordTermination(forTabID: "tab").action, .errorPage)
     }
 
     func testWhenTerminationFallsOutsideWindowThenItIsPruned() {
         let detector = makeDetector()
 
-        XCTAssertFalse(detector.shouldShowErrorPage(forTabID: "tab"))
+        XCTAssertEqual(detector.recordTermination(forTabID: "tab").action, .reload)
         date.addTimeInterval(61)
-        XCTAssertFalse(detector.shouldShowErrorPage(forTabID: "tab"))
-        XCTAssertFalse(detector.shouldShowErrorPage(forTabID: "tab"))
+        XCTAssertEqual(detector.recordTermination(forTabID: "tab").action, .reload)
+        XCTAssertEqual(detector.recordTermination(forTabID: "tab").action, .reload)
     }
 
     func testWhenDifferentTabsTerminateThenHistoriesRemainIndependent() {
         let detector = makeDetector()
 
-        XCTAssertFalse(detector.shouldShowErrorPage(forTabID: "first"))
-        XCTAssertFalse(detector.shouldShowErrorPage(forTabID: "first"))
-        XCTAssertFalse(detector.shouldShowErrorPage(forTabID: "second"))
-        XCTAssertTrue(detector.shouldShowErrorPage(forTabID: "first"))
-        XCTAssertFalse(detector.shouldShowErrorPage(forTabID: "second"))
+        XCTAssertEqual(detector.recordTermination(forTabID: "first").action, .reload)
+        XCTAssertEqual(detector.recordTermination(forTabID: "first").action, .reload)
+        XCTAssertEqual(detector.recordTermination(forTabID: "second").action, .reload)
+        XCTAssertEqual(detector.recordTermination(forTabID: "first").action, .errorPage)
+        XCTAssertEqual(detector.recordTermination(forTabID: "second").action, .reload)
     }
 
     func testWhenHistoryIsRemovedThenTabStartsFresh() {
         let detector = makeDetector()
-        XCTAssertFalse(detector.shouldShowErrorPage(forTabID: "tab"))
-        XCTAssertFalse(detector.shouldShowErrorPage(forTabID: "tab"))
+        XCTAssertEqual(detector.recordTermination(forTabID: "tab").action, .reload)
+        XCTAssertEqual(detector.recordTermination(forTabID: "tab").action, .reload)
 
         detector.removeHistory(forTabID: "tab")
 
-        XCTAssertFalse(detector.shouldShowErrorPage(forTabID: "tab"))
+        XCTAssertEqual(detector.recordTermination(forTabID: "tab").action, .reload)
+    }
+
+    func testWhenReducedReloadIsEnabledThenTheThresholdTerminationGetsAReducedReloadBeforeTheErrorPage() {
+        let detector = makeDetector(isReducedReloadEnabled: { true })
+
+        XCTAssertEqual(detector.recordTermination(forTabID: "tab").action, .reload)
+        XCTAssertEqual(detector.recordTermination(forTabID: "tab").action, .reload)
+        XCTAssertEqual(detector.recordTermination(forTabID: "tab").action, .reducedReload)
+        XCTAssertEqual(detector.recordTermination(forTabID: "tab").action, .errorPage)
+    }
+
+    func testWhenReducedReloadTurnsOnBetweenTerminationsThenTheNextThresholdTerminationGetsIt() {
+        var isEnabled = false
+        let detector = makeDetector(terminationCount: 2, isReducedReloadEnabled: { isEnabled })
+
+        XCTAssertEqual(detector.recordTermination(forTabID: "tab").action, .reload)
+        XCTAssertEqual(detector.recordTermination(forTabID: "tab").action, .errorPage)
+        isEnabled = true
+        XCTAssertEqual(detector.recordTermination(forTabID: "tab").action, .reducedReload)
+        XCTAssertEqual(detector.recordTermination(forTabID: "tab").action, .errorPage)
+    }
+
+    func testWhenTerminationsFallOutOfTheWindowThenTheTabCanGetAnotherReducedReload() {
+        let detector = makeDetector(terminationCount: 2, isReducedReloadEnabled: { true })
+
+        XCTAssertEqual(detector.recordTermination(forTabID: "tab").action, .reload)
+        XCTAssertEqual(detector.recordTermination(forTabID: "tab").action, .reducedReload)
+        date.addTimeInterval(61)
+        XCTAssertEqual(detector.recordTermination(forTabID: "tab").action, .reload)
+        XCTAssertEqual(detector.recordTermination(forTabID: "tab").action, .reducedReload)
+    }
+
+    func testWhenHistoryIsRemovedAfterAReducedReloadThenTheTabCanGetAnotherReducedReload() {
+        let detector = makeDetector(terminationCount: 2, isReducedReloadEnabled: { true })
+        XCTAssertEqual(detector.recordTermination(forTabID: "tab").action, .reload)
+        XCTAssertEqual(detector.recordTermination(forTabID: "tab").action, .reducedReload)
+
+        detector.removeHistory(forTabID: "tab")
+
+        XCTAssertEqual(detector.recordTermination(forTabID: "tab"), TabTerminationRecovery(action: .reload, terminationCount: 1))
+        XCTAssertEqual(detector.recordTermination(forTabID: "tab").action, .reducedReload)
+    }
+
+    func testWhenOneTabGotAReducedReloadThenAnotherTabStillGetsItsOwn() {
+        let detector = makeDetector(terminationCount: 2, isReducedReloadEnabled: { true })
+        XCTAssertEqual(detector.recordTermination(forTabID: "first").action, .reload)
+        XCTAssertEqual(detector.recordTermination(forTabID: "first").action, .reducedReload)
+
+        XCTAssertEqual(detector.recordTermination(forTabID: "second").action, .reload)
+        XCTAssertEqual(detector.recordTermination(forTabID: "second").action, .reducedReload)
+        XCTAssertEqual(detector.recordTermination(forTabID: "first").action, .errorPage)
+    }
+
+    func testWhenFormFactorIsNotSupportedThenReducedReloadIsNotUsed() {
+        let detector = makeDetector(supportedFormFactors: [.phone], formFactor: .tablet, isReducedReloadEnabled: { true })
+
+        for _ in 0..<4 {
+            XCTAssertEqual(detector.recordTermination(forTabID: "tab").action, .reload)
+        }
     }
 
     func testPixelNames() {
-        XCTAssertEqual(TabTerminationErrorPagePixel.shown.name, "tab-termination_error-page_shown")
-        XCTAssertEqual(TabTerminationErrorPagePixel.reload.name, "tab-termination_error-page_reload")
+        XCTAssertEqual(TabTerminationErrorPagePixel.shown(reducedReload: false, blankFrameOptimizations: .notEnrolled, lastReload: .none).name,
+                       "tab-termination_error-page_shown")
+        XCTAssertEqual(TabTerminationErrorPagePixel.reload(reducedReload: false).name, "tab-termination_error-page_reload")
+        XCTAssertEqual(TabTerminationErrorPagePixel.reloadWithoutProtections.name, "tab-termination_error-page_reload-without-protections")
         XCTAssertEqual(TabTerminationErrorPagePixel.sendFeedback.name, "tab-termination_error-page_send-feedback")
     }
 
@@ -138,16 +200,23 @@ final class TabTerminationErrorPageTests: XCTestCase {
         let pixelFiring = MockTabTerminationErrorPagePixelFiring()
         let instrumentation = DefaultTabTerminationErrorPageInstrumentation(pixelFiring: pixelFiring)
 
-        instrumentation.errorPageShown()
-        instrumentation.reloadSelected()
+        instrumentation.errorPageShown(reducedReload: true, blankFrameOptimizations: .treatment, lastReload: .mainFrameOnly)
+        instrumentation.reloadSelected(reducedReload: false)
+        instrumentation.reloadWithoutProtectionsSelected()
         instrumentation.sendFeedbackSelected()
 
         XCTAssertEqual(pixelFiring.calls.map(\.event.name), [
             "tab-termination_error-page_shown",
             "tab-termination_error-page_reload",
+            "tab-termination_error-page_reload-without-protections",
             "tab-termination_error-page_send-feedback"
         ])
         XCTAssertTrue(pixelFiring.calls.allSatisfy { $0.frequency == .dailyAndCount })
+        XCTAssertEqual(pixelFiring.calls.first?.event.parameters, ["reduced_reload": "true",
+                                                                   "blank_frame_optimizations": "treatment",
+                                                                   "mode": "main_frame_only"])
+        XCTAssertEqual(pixelFiring.calls[1].event.parameters, ["reduced_reload": "false"])
+        XCTAssertTrue(pixelFiring.calls.dropFirst(2).allSatisfy { $0.event.parameters == nil })
     }
 
     private func makeSettings(json: String?) -> TabTerminationErrorPageSettings {
@@ -158,16 +227,50 @@ final class TabTerminationErrorPageTests: XCTestCase {
         return TabTerminationErrorPageSettings(privacyConfigurationManager: manager)
     }
 
+    // MARK: - Termination count
+
+    func testTerminationCountFollowsTheTerminationsWithinTheWindow() {
+        let detector = makeDetector(terminationCount: 4)
+
+        XCTAssertEqual(detector.recordTermination(forTabID: "tab").terminationCount, 1)
+        XCTAssertEqual(detector.recordTermination(forTabID: "tab").terminationCount, 2)
+        date.addTimeInterval(61)
+        XCTAssertEqual(detector.recordTermination(forTabID: "tab").terminationCount, 1)
+    }
+
+    func testWhenFormFactorIsNotSupportedThenTerminationsAreStillCounted() {
+        let detector = makeDetector(supportedFormFactors: [.phone], formFactor: .tablet)
+
+        _ = detector.recordTermination(forTabID: "tab")
+
+        XCTAssertEqual(detector.recordTermination(forTabID: "tab"), TabTerminationRecovery(action: .reload, terminationCount: 2))
+    }
+
+    // MARK: - Blank frame optimizations cohort
+
+    func testBlankFrameOptimizationsCohortComesFromTheAssignedCohort() {
+        let featureFlagger = MockFeatureFlagger()
+        XCTAssertEqual(BlankFrameOptimizationsCohort(featureFlagger: featureFlagger), .notEnrolled)
+
+        featureFlagger.assignedCohorts = [.blankFrameOptimizations: FeatureFlag.BlankFrameOptimizationsCohort.control]
+        XCTAssertEqual(BlankFrameOptimizationsCohort(featureFlagger: featureFlagger), .control)
+
+        featureFlagger.assignedCohorts = [.blankFrameOptimizations: FeatureFlag.BlankFrameOptimizationsCohort.treatment]
+        XCTAssertEqual(BlankFrameOptimizationsCohort(featureFlagger: featureFlagger), .treatment)
+    }
+
     private func makeDetector(terminationCount: Int = 3,
                               timeWindow: TimeInterval = 60,
                               supportedFormFactors: Set<TabTerminationErrorPageSettings.FormFactor> = [.phone, .tablet],
-                              formFactor: TabTerminationErrorPageSettings.FormFactor = .phone) -> TabTerminationErrorPageDetector {
+                              formFactor: TabTerminationErrorPageSettings.FormFactor = .phone,
+                              isReducedReloadEnabled: @escaping () -> Bool = { false }) -> TabTerminationErrorPageDetector {
         return TabTerminationErrorPageDetector(
             settings: MockTabTerminationErrorPageSettings(
                 terminationCount: terminationCount,
                 timeWindow: timeWindow,
                 supportedFormFactors: supportedFormFactors),
             formFactor: formFactor,
+            isReducedReloadEnabled: isReducedReloadEnabled,
             date: { self.date })
     }
 }

@@ -91,9 +91,7 @@ def run(ios):
     ios.wait("id=deviceName", "visible", 10)
     ios.tap("id=deviceName")
     ios.key("cmd+a")
-    ios.type("-", "Renamed by verify-ios")
-    ios.key("return")
-    ios.tap("id=BackButton")
+    ios.type("-", "Renamed by verify-ios", submit=True)
     ios.eventually("the device list shows the new name",
                    lambda: ios.exists('label="Renamed by verify-ios, This Device"', 1), 15)
     ios.shot("renamed")

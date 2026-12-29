@@ -18,7 +18,8 @@
 //
 
 import Foundation
-import Core
+import AppTelemetry
+import BrowserDataMigration
 import PixelKit
 
 /// Deletes a browsing-history entry shown as a suggestion and fires the standard autocomplete

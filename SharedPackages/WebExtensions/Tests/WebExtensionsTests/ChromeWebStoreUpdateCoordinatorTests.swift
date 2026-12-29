@@ -29,7 +29,7 @@ final class ChromeWebStoreUpdateCoordinatorTests: XCTestCase {
                              scheduler: ChromeWebStorePeriodicSchedulerMock = ChromeWebStorePeriodicSchedulerMock(),
                              initialState: ChromeWebStoreUpdateState = .init(),
                              isEnabled: Bool = true,
-                             now: @escaping @Sendable () -> Date = Date.init,
+                             now: @escaping @Sendable () -> Date = { Date() },
                              persistState: ChromeWebStoreUpdateCoordinator.PersistState? = nil,
                              resultHandler: ChromeWebStoreUpdateCoordinator.ResultHandler? = nil,
                              identifiers: @escaping ChromeWebStoreUpdateCoordinator.IdentifiersProvider = { ["extension"] },

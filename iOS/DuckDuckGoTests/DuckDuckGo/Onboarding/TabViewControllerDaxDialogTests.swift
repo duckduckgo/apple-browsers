@@ -19,7 +19,7 @@
 
 import XCTest
 import Persistence
-import Core
+import AppStatistics
 import WebKit
 @testable import DuckDuckGo
 

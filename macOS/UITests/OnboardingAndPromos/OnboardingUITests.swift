@@ -30,13 +30,17 @@ final class OnboardingUITests: UITestCase {
         launchOnboarding()
     }
 
-    /// Launches the app into the onboarding flow.
-    private func launchOnboarding(featureFlags: [String: Bool] = [:]) {
+    private func launchOnboarding(searchOrChat: Bool = true) {
         app = XCUIApplication.setUp(
             environment: [
                 "UITEST_MODE_ONBOARDING": "1"
             ],
-            featureFlags: featureFlags
+            featureFlags: ["onboardingSearchOrChat": searchOrChat],
+            // Pin the standard flow even if a previous launch enrolled the app in treatment.
+            arguments: [
+                "-localOverrideOnboardingFavoritesStepExperiment_cohort", "control",
+                "-localOverrideOnboardingSegmentedExperiment_cohort", "control"
+            ]
         )
         app.enforceSingleWindow()
         welcomeWindow = app.windows["Welcome"]
@@ -50,7 +54,7 @@ final class OnboardingUITests: UITestCase {
     func testOnboardingToBrowsing() throws {
         // The flow without the search or AI chat step, which the remote config can still turn off.
         app.terminate()
-        launchOnboarding(featureFlags: ["onboardingSearchOrChat": false])
+        launchOnboarding(searchOrChat: false)
 
         goToAIChatStep()
 
@@ -148,52 +152,101 @@ final class OnboardingUITests: UITestCase {
         centerCoordinate.click()
 
         // Protections activated
-        XCTAssertTrue(welcomeWindow.webViews["Welcome"].staticTexts["Protections activated!"].waitForExistence(timeout: UITests.Timeouts.elementExistence))
+        let protectionsHeading = "Protections activated!"
+        XCTAssertTrue(welcomeWindow.webViews["Welcome"].staticTexts[protectionsHeading].waitForExistence(timeout: UITests.Timeouts.elementExistence))
 
         // Skip making DuckDuckGo the default browser
-        let skipButton = welcomeWindow.webViews["Welcome"].buttons
-            .matching(NSPredicate(format: "title ==[c] %@", "Skip"))
-            .firstMatch
-        XCTAssertTrue(skipButton.waitForExistence(timeout: UITests.Timeouts.elementExistence))
-        skipButton.click()
+        click("Skip", leaving: protectionsHeading, step: "Protections activated")
 
         // Let’s get you set up
-        XCTAssertTrue(welcomeWindow.webViews["Welcome"].staticTexts["Let’s get you set up!"].waitForExistence(timeout: UITests.Timeouts.elementExistence))
+        let setUpHeading = "Let’s get you set up!"
+        XCTAssertTrue(welcomeWindow.webViews["Welcome"].staticTexts[setUpHeading].waitForExistence(timeout: UITests.Timeouts.elementExistence))
 
         // Skip the dock and import rows
-        XCTAssertTrue(skipButton.waitForExistence(timeout: UITests.Timeouts.elementExistence))
-        skipButton.click()
-
-        XCTAssertTrue(skipButton.waitForExistence(timeout: UITests.Timeouts.elementExistence))
-        skipButton.click()
-
-        let nextButtonSetUp = welcomeWindow.webViews["Welcome"].buttons
-            .matching(NSPredicate(format: "title ==[c] %@", "Next"))
-            .firstMatch
-        XCTAssertTrue(nextButtonSetUp.waitForExistence(timeout: UITests.Timeouts.elementExistence))
-        nextButtonSetUp.click()
+        for index in 1...2 {
+            clickSkip(index, on: "Set up")
+        }
+        click("Next", leaving: setUpHeading, step: "Set up")
 
         // Customize Experience
-        XCTAssertTrue(welcomeWindow.webViews["Welcome"].staticTexts["Let’s customize a few things…"].waitForExistence(timeout: UITests.Timeouts.elementExistence))
+        let customizeHeading = "Let’s customize a few things…"
+        XCTAssertTrue(welcomeWindow.webViews["Welcome"].staticTexts[customizeHeading].waitForExistence(timeout: UITests.Timeouts.elementExistence))
 
         // Skip the bookmarks, session restore, and home shortcut rows
-        XCTAssertTrue(skipButton.waitForExistence(timeout: UITests.Timeouts.elementExistence))
-        skipButton.click()
-
-        XCTAssertTrue(skipButton.waitForExistence(timeout: UITests.Timeouts.elementExistence))
-        skipButton.click()
-
-        XCTAssertTrue(skipButton.waitForExistence(timeout: UITests.Timeouts.elementExistence))
-        skipButton.click()
-
-        let nextButtonCustomize = welcomeWindow.webViews["Welcome"].buttons
-            .matching(NSPredicate(format: "title ==[c] %@", "Next"))
-            .firstMatch
-        XCTAssertTrue(nextButtonCustomize.waitForExistence(timeout: UITests.Timeouts.elementExistence))
-        nextButtonCustomize.click()
+        for index in 1...3 {
+            clickSkip(index, on: "Customize")
+        }
+        click("Next", leaving: customizeHeading, step: "Customize")
 
         // AI Chat
-        XCTAssertTrue(welcomeWindow.webViews["Welcome"].staticTexts["Want easy access to private AI Chat?"].waitForExistence(timeout: UITests.Timeouts.elementExistence))
+        let aiChatHeading = welcomeWindow.webViews["Welcome"].staticTexts["Want easy access to private AI Chat?"]
+        if !aiChatHeading.waitForExistence(timeout: UITests.Timeouts.elementExistence) {
+            XCTFail("AI Chat step didn't appear. \(welcomePageState(named: "AI Chat step missing"))")
+        }
+    }
+
+    /// Skips the current settings row and waits for the page to react: the row's Skip button fades out and the next
+    /// row's appears below it, or the number of Skip buttons changes. A click that the page ignores fails here,
+    /// naming the step and row.
+    private func clickSkip(_ index: Int, on step: String, file: StaticString = #filePath, line: UInt = #line) {
+        let skipButtons = welcomeWindow.webViews["Welcome"].buttons.matching(NSPredicate(format: "title ==[c] %@", "Skip"))
+        let skipButton = skipButtons.firstMatch
+        guard waitUntilClickable(skipButton) else {
+            XCTFail("\(step) step: Skip \(index) isn't clickable. \(welcomePageState(named: "\(step) Skip \(index) not clickable"))",
+                    file: file, line: line)
+            return
+        }
+
+        let countBefore = skipButtons.count
+        let frameBefore = skipButton.frame
+        skipButton.click()
+
+        let pageReacted = NSPredicate { _, _ in
+            guard skipButtons.count == countBefore, let snapshot = try? skipButton.snapshot() else { return true }
+            return snapshot.frame != frameBefore
+        }
+        if !skipButton.wait(for: pageReacted, timeout: UITests.Timeouts.elementExistence) {
+            XCTFail("\(step) step: Skip \(index) had no effect. \(welcomePageState(named: "\(step) Skip \(index) no effect"))",
+                    file: file, line: line)
+        }
+    }
+
+    /// Clicks the button that ends a step and waits for the step's heading to go away, so a stuck step fails here
+    /// rather than as a missing next step.
+    private func click(_ title: String, leaving heading: String, step: String, file: StaticString = #filePath, line: UInt = #line) {
+        let button = welcomeWindow.webViews["Welcome"].buttons
+            .matching(NSPredicate(format: "title ==[c] %@", title))
+            .firstMatch
+        guard waitUntilClickable(button) else {
+            XCTFail("\(step) step: \(title) isn't clickable. \(welcomePageState(named: "\(step) \(title) not clickable"))", file: file, line: line)
+            return
+        }
+        button.click()
+
+        if !welcomeWindow.webViews["Welcome"].staticTexts[heading].waitForNonExistence(timeout: UITests.Timeouts.elementExistence) {
+            XCTFail("\(step) step still visible after \(title). \(welcomePageState(named: "\(step) step still visible"))", file: file, line: line)
+        }
+    }
+
+    /// The page disables every button on a step while a row's update is in flight, and ignores clicks then.
+    private func waitUntilClickable(_ element: XCUIElement) -> Bool {
+        element.waitForExistence(timeout: UITests.Timeouts.elementExistence)
+            && element.wait(for: \.isEnabled, equals: true, timeout: UITests.Timeouts.elementExistence)
+            && element.wait(for: \.isHittable, equals: true, timeout: UITests.Timeouts.elementExistence)
+    }
+
+    /// Attaches the app's accessibility hierarchy to the test result and returns the welcome page's visible texts,
+    /// so a failure message shows which step was on screen.
+    private func welcomePageState(named name: String) -> String {
+        let attachment = XCTAttachment(string: app.debugDescription)
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
+
+        let texts = welcomeWindow.webViews["Welcome"].staticTexts.allElementsBoundByIndex
+            .compactMap { $0.value as? String }
+            .filter { !$0.isEmpty }
+        return "Welcome page shows: \(texts.joined(separator: " | "))"
     }
 
     func testDuckAIIsUnavailableDuringOnboarding() throws {

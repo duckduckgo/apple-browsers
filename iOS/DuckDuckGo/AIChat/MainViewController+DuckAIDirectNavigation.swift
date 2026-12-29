@@ -17,8 +17,9 @@
 //  limitations under the License.
 //
 
+import Foundation
 import AIChat
-import Core
+import AppTelemetry
 import PixelKit
 
 /// How the user reached a duck.ai address without using a Duck.ai entry point, spelled as on macOS.

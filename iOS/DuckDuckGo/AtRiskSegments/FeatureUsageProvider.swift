@@ -19,7 +19,7 @@
 
 import Bookmarks
 import BrowserServicesKit
-import Core
+import AppEnvironment
 import CoreData
 import DataBrokerProtection_iOS
 import DDGSync

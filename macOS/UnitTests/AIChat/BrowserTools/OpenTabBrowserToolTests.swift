@@ -92,7 +92,7 @@ final class OpenTabBrowserToolTests: XCTestCase {
 
         let result = await tool.execute(arguments: ["url": "https://duckduckgo.com"], context: context)
 
-        XCTAssertEqual(result, .failure(.unavailable))
+        XCTAssertEqual(result, .failure(.unavailableBecause(.openFailed)))
     }
 
     private func make(collection: TabCollectionViewModel, isDetached: Bool = false) -> (OpenTabBrowserTool, BrowserToolCallContext) {

@@ -235,7 +235,7 @@ private extension MainViewController {
         // Measure the resting omnibar pill + placeholder text before ownership transfer detaches the
         // omnibar from the toolbar (bottom floating), so the collapsed UTI pose and its text can
         // align to them with no hand-off snap. Measured live first; once detached it reads `nil`.
-        let omnibarPillWindowFrame = coordinator.cardPosition.isBottom ? currentOmnibarPillWindowFrame() : nil
+        let omnibarPillWindowFrame = coordinator.placement == .bottom ? currentOmnibarPillWindowFrame() : nil
         coordinator.viewController.omnibarPillWindowFrame = omnibarPillWindowFrame
         let omnibarPlaceholderWindowX = currentOmnibarPlaceholderWindowX()
         // Cached so the symmetric dismiss can slide the text back onto the omnibar even though the
@@ -265,7 +265,7 @@ private extension MainViewController {
             ? .identity
             : CGAffineTransform(scaleX: 0.95, y: 0.95)
 
-        viewCoordinator.showUnifiedToggleInputOmnibar(expandedHeight: height)
+        viewCoordinator.showUnifiedToggleInputOmnibar(expandedHeight: height, placement: coordinator.placement)
         viewCoordinator.suggestionTrayContainer.isHidden = true
         updateUnifiedInputContentVisibility(for: coordinator)
         let duration = Constants.omnibarTransitionDuration(isBottom: isBottom, isFloatingUIEnabled: isFloatingUIEnabled)
@@ -314,7 +314,20 @@ private extension MainViewController {
         }
     }
 
+    /// The chat's own header takes the top bar's place; a Back left in the card joins it beside Chats.
+    private func handTopBarToChatHeader() {
+        let slot = viewCoordinator.focusedCardSlot
+        let bringsBackIntoHeader = slot.isTopBarShownWithoutBack
+        slot.hideTopBarInPlace()
+        if bringsBackIntoHeader {
+            aiChatTabChatHeaderView?.revealLeadingButtonBesideChats()
+        }
+    }
+
     func handleHideOmnibarEditingIntent(animated: Bool, reattachingOmnibar: Bool) {
+        if unifiedToggleInputCoordinator?.hasSubmittedPrompt == true {
+            handTopBarToChatHeader()
+        }
         if viewCoordinator.newTabPageInputPresentation.transition == .inlineInput,
            let coordinator = unifiedToggleInputCoordinator {
             dismissInlineNewTabPageInput(coordinator: coordinator, animated: animated)

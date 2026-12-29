@@ -40,6 +40,7 @@ final class NewTabPageOmnibarActionsHandler: NewTabPageOmnibarActionsHandling {
     /// Deletion-flow and suggested-prompt pixels fire at `.dailyAndCount`, matching the address-bar delete pixels.
     private let fireDailyCountPixel: (PixelKit.Event) -> Void
     private let presentDeleteConfirmation: @MainActor (String, NSWindow?) async -> Bool
+    private let isPageContextErrorsEnabled: () -> Bool
 
     /// Called after the Customize Responses modal closes or the toggle is set, so the NTP config
     /// (sub-label + toggle state) is re-pushed to open New Tab Pages.
@@ -63,7 +64,8 @@ final class NewTabPageOmnibarActionsHandler: NewTabPageOmnibarActionsHandling {
          isCommandPressed: @escaping () -> Bool = { NSApp?.isCommandPressed ?? false },
          firePixel: @escaping (PixelKit.Event) -> Void = { PixelKit.fire($0, frequency: .dailyAndStandard) },
          fireDailyCountPixel: @escaping (PixelKit.Event) -> Void = { PixelKit.fire($0, frequency: .dailyAndCount, includeAppVersionParameter: true) },
-         presentDeleteConfirmation: @escaping @MainActor (String, NSWindow?) async -> Bool = NewTabPageOmnibarActionsHandler.presentNativeDeleteConfirmation) {
+         presentDeleteConfirmation: @escaping @MainActor (String, NSWindow?) async -> Bool = NewTabPageOmnibarActionsHandler.presentNativeDeleteConfirmation,
+         isPageContextErrorsEnabled: @escaping () -> Bool) {
         self.promptHandler = promptHandler
         self.windowControllersManager = windowControllersManager
         self.tabsPreferences = tabsPreferences
@@ -73,6 +75,7 @@ final class NewTabPageOmnibarActionsHandler: NewTabPageOmnibarActionsHandling {
         self.isShiftPressed = isShiftPressed
         self.isCommandPressed = isCommandPressed
         self.firePixel = firePixel
+        self.isPageContextErrorsEnabled = isPageContextErrorsEnabled
         self.fireDailyCountPixel = fireDailyCountPixel
         self.presentDeleteConfirmation = presentDeleteConfirmation
     }
@@ -261,7 +264,9 @@ final class NewTabPageOmnibarActionsHandler: NewTabPageOmnibarActionsHandling {
             content: context.content ?? "",
             truncated: context.truncated ?? false,
             fullContentLength: context.fullContentLength ?? 0,
-            tabId: context.tabId
+            tabId: context.tabId,
+            mimeType: context.mimeType ?? AIChatPageContextData.htmlMIMEType,
+            data: context.data
         )
     }
 
@@ -311,6 +316,12 @@ final class NewTabPageOmnibarActionsHandler: NewTabPageOmnibarActionsHandling {
     func openAttachmentPrivacyLearnMore(kind: NewTabPageDataModel.OmnibarAttachmentPrivacyKind) {
         AttachmentPrivacyDisclosurePixelFirer(surface: .newTabPage).fireLearnMoreTapped(kind: .init(kind))
         windowControllersManager.show(url: .aiChatUploadFilesAndImagesPrivacy, tabId: nil, source: .ui, newTab: true, selected: true)
+    }
+
+    @MainActor
+    func attachmentErrorShown(error: String, reason: String) {
+        guard isPageContextErrorsEnabled() else { return }
+        fireDailyCountPixel(AIChatPixel.aiChatNtpAttachmentErrorShown(error: error, reason: reason))
     }
 
     @MainActor

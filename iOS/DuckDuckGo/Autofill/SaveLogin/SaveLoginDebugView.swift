@@ -19,7 +19,6 @@
 
 import SwiftUI
 import BrowserServicesKit
-import Core
 
 struct SaveLoginDebugView: View {
 

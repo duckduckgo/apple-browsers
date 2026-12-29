@@ -162,12 +162,6 @@ public protocol NewTabPageOmnibarConfigProviding: AnyObject {
     var isAttachTabsEnabled: Bool { get }
     var isAttachTabsEnabledPublisher: AnyPublisher<Bool, Never> { get }
 
-    /// Whether the 1-click voice-chat affordance is currently enabled. Published so the client
-    /// can push an `omnibar_onConfigUpdate` when the underlying feature flag flips at runtime,
-    /// keeping an open NTP in sync without a reload.
-    var isVoiceChatAccessEnabled: Bool { get }
-    var isVoiceChatAccessEnabledPublisher: AnyPublisher<Bool, Never> { get }
-
     /// Whether the inline "Ask Duck.ai: <query>" entry should be shown in the NTP omnibar's
     /// suggestions dropdown. Mirrors the user's "Autocomplete suggestions" preference so the
     /// dropdown matches the address bar. Published so the client can push an
@@ -221,6 +215,9 @@ public protocol NewTabPageOmnibarConfigProviding: AnyObject {
 
     /// Fires when `promptSuggestions` may have changed, so every open NTP re-reads the config.
     var promptSuggestionsPublisher: AnyPublisher<Void, Never> { get }
+
+    /// Whether the page may ask native to inspect picked PDFs (`enablePdfInspection`).
+    var isPdfInspectionEnabled: Bool { get }
 
     /// Whether the page turns long text pastes into pasted-text attachments (`enablePastedText`).
     var isPastedTextEnabled: Bool { get }

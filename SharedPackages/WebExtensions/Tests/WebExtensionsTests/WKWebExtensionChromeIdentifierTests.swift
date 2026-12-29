@@ -44,6 +44,11 @@ final class WKWebExtensionChromeIdentifierTests: XCTestCase {
         createdExtensionURLs.removeAll()
         super.tearDown()
     }
+}
+
+@available(macOS 15.4, iOS 18.4, *)
+@MainActor
+extension WKWebExtensionChromeIdentifierTests {
 
     // MARK: - chromeExtensionIdentifier
 

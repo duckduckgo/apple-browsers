@@ -17,11 +17,14 @@
 //  limitations under the License.
 //
 
+import UIKit
 import AppIntents
 import NetworkExtension
 import VPN
 import WidgetKit
-import Core
+import AppEnvironment
+import AppRouting
+import AppTelemetry
 import VPNWidgetSupport
 import PixelKit
 
@@ -107,6 +110,7 @@ struct EnableVPNIntent: ForegroundContinuableIntent {
 
                 let dialog = IntentDialog(stringLiteral: UserText.vpnNeedsToBeEnabledFromApp)
                 throw needsToContinueInForegroundError(dialog) {
+                    OpenedWithIntentSignal.send()
                     await UIApplication.shared.open(AppDeepLinkSchemes.openVPN.url)
                 }
             default:

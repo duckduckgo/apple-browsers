@@ -68,6 +68,9 @@ enum AIChatOpenTrigger {
     /// Duck.ai Settings at the default model picker, for the default model nudge. Always in a regular
     /// window the user can see, and in the current tab when that is a loaded Duck.ai page.
     case defaultModelSettings
+
+    /// Duck.ai Settings at the shared chat links manager, opened the same way as `defaultModelSettings`.
+    case sharedLinksSettings
 }
 
 /// Protocol defining the interface for opening AI chat tabs.
@@ -210,6 +213,9 @@ struct AIChatTabOpener: AIChatTabOpening {
 
         case .defaultModelSettings:
             target = aiChatTabManaging.showAIChatSettingsInRegularWindow(with: aiChatRemoteSettings.aiChatURL, params: .defaultModelPicker)
+
+        case .sharedLinksSettings:
+            target = aiChatTabManaging.showAIChatSettingsInRegularWindow(with: aiChatRemoteSettings.aiChatURL, params: .sharedLinks)
         }
         entryPointReporter.reportEntry(to: target)
     }

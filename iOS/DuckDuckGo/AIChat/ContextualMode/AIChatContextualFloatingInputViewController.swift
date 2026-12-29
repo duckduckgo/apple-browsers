@@ -21,6 +21,7 @@ import UIKit
 import WebKit
 import os.log
 
+@MainActor
 protocol AIChatContextualFloatingInputViewControllerDelegate: AnyObject {
     func aiChatContextualFloatingInputViewControllerDidRequestDismiss(_ viewController: AIChatContextualFloatingInputViewController)
 }

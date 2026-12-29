@@ -1,7 +1,7 @@
 // See https://app.asana.com/0/0/1213998825835555/f
 {
-    "m_mac_address-bar_render-perf": {
-        "description": "Fires at the end of an address-bar interaction (focus loss, navigation, AI-mode toggle, tab switch, window or app deactivate) when at least one render measurement was captured. Carries two 9-band basis-points histograms — one for char-render latencies, one for suggest-render latencies — plus a `stages` field naming which halves carry real data. A stage with no samples is sent as nine zeros and identified by the `stages` value.",
+    "m_mac_address-bar_render-perf_v2": {
+        "description": "Fires at the end of an address-bar interaction (focus loss, navigation, AI-mode toggle, tab switch, window or app deactivate) when at least one render measurement was captured. Character latency is measured from the keystroke to the first display frame target at or after the editor finishes drawing. Carries two 9-band basis-points histograms — one for char-render latencies, one for suggest-render latencies — plus a `stages` field naming which halves carry real data. A stage with no samples is sent as nine zeros and identified by the `stages` value.",
         "owners": ["diegoreymendez"],
         "triggers": ["other"],
         "suffixes": [],

@@ -97,6 +97,14 @@ final class DefaultOmniBarView: UIView, OmniBarView, ExpandableOmniBarView {
 
     // iPad elements
 
+    var isHomeButtonHidden: Bool {
+        get { homeButtonView.isHidden }
+        set {
+            homeButtonView.isHidden = newValue
+            homeButtonSeparatorView.isHidden = newValue
+        }
+    }
+
     var isBackButtonHidden: Bool {
         get { backButtonView.isHidden }
         set { backButtonView.isHidden = newValue }
@@ -317,6 +325,7 @@ final class DefaultOmniBarView: UIView, OmniBarView, ExpandableOmniBarView {
     var onCancelPressed: (() -> Void)?
     var onRefreshPressed: (() -> Void)?
     var onCustomizableButtonPressed: (() -> Void)?
+    var onHomePressed: (() -> Void)?
     var onBackPressed: (() -> Void)?
     var onForwardPressed: (() -> Void)?
     var onBookmarksPressed: (() -> Void)?
@@ -359,6 +368,8 @@ final class DefaultOmniBarView: UIView, OmniBarView, ExpandableOmniBarView {
     let menuButtonView = BrowserChromeButton()
     let forwardButtonView = BrowserChromeButton()
     let backButtonView = BrowserChromeButton()
+    let homeButtonView = BrowserChromeButton()
+    let homeButtonSeparatorView = URLSeparatorView()
     let externalRefreshButtonView = BrowserChromeButton()
     let fireButtonView = BrowserChromeButton()
     let tabSwitcherContainerView = UIView()
@@ -625,8 +636,8 @@ final class DefaultOmniBarView: UIView, OmniBarView, ExpandableOmniBarView {
         onSelectedToolClearTapped?()
     }
 
-    let attachButton: UIButton = {
-        let button = UIButton(type: .system)
+    let attachButton: FadingMenuButton = {
+        let button = FadingMenuButton(type: .system)
         button.translatesAutoresizingMaskIntoConstraints = false
         button.accessibilityIdentifier = "AIChat.Omnibar.iPad.Attach"
         button.accessibilityLabel = UserText.aiChatToolbarAttachButtonAccessibilityLabel
@@ -1147,6 +1158,8 @@ final class DefaultOmniBarView: UIView, OmniBarView, ExpandableOmniBarView {
         stackView.addArrangedSubview(searchAreaAlignmentView)
         stackView.addArrangedSubview(trailingButtonsContainer)
 
+        leadingButtonsContainer.addArrangedSubview(homeButtonView)
+        leadingButtonsContainer.addArrangedSubview(homeButtonSeparatorView)
         leadingButtonsContainer.addArrangedSubview(backButtonView)
         leadingButtonsContainer.addArrangedSubview(forwardButtonView)
         leadingButtonsContainer.addArrangedSubview(externalRefreshButtonView)
@@ -1278,6 +1291,7 @@ final class DefaultOmniBarView: UIView, OmniBarView, ExpandableOmniBarView {
             fieldContainerLayoutGuide.bottomAnchor.constraint(equalTo: chromeContentContainerView.bottomAnchor)
         ])
 
+        DefaultOmniBarView.activateItemSizeConstraints(for: homeButtonView)
         DefaultOmniBarView.activateItemSizeConstraints(for: backButtonView)
         DefaultOmniBarView.activateItemSizeConstraints(for: forwardButtonView)
         DefaultOmniBarView.activateItemSizeConstraints(for: externalRefreshButtonView)
@@ -1334,6 +1348,10 @@ final class DefaultOmniBarView: UIView, OmniBarView, ExpandableOmniBarView {
 
         leadingButtonsContainer.isHidden = true
 
+        homeButtonView.setImage(DesignSystemImages.Glyphs.Size24.home)
+        DefaultOmniBarView.setUpCommonProperties(for: homeButtonView)
+        homeButtonSeparatorView.isHidden = true
+
         backButtonView.setImage(DesignSystemImages.Glyphs.Size24.arrowLeft)
         DefaultOmniBarView.setUpCommonProperties(for: backButtonView)
 
@@ -1362,6 +1380,7 @@ final class DefaultOmniBarView: UIView, OmniBarView, ExpandableOmniBarView {
         fireButtonView.setImage(DesignSystemImages.Glyphs.Size24.fireSolid)
         DefaultOmniBarView.setUpCommonProperties(for: fireButtonView)
         fireButtonView.accessibilityIdentifier = "Browser.Toolbar.Button.Fire"
+        fireButtonView.accessibilityLabel = UserText.actionForgetAll
         fireButtonView.isHidden = true
 
         tabSwitcherContainerView.translatesAutoresizingMaskIntoConstraints = false
@@ -1385,6 +1404,7 @@ final class DefaultOmniBarView: UIView, OmniBarView, ExpandableOmniBarView {
     }
 
     private func setUpCallbacks() {
+        setUpAttachMenuDismissal()
         searchAreaView.dismissButtonView.addTarget(self, action: #selector(dismissButtonTap), for: .touchUpInside)
         searchAreaView.voiceSearchButton.addTarget(self, action: #selector(voiceSearchButtonTap), for: .touchUpInside)
         searchAreaView.reloadButton.addTarget(self, action: #selector(reloadButtonTap), for: .touchUpInside)
@@ -1394,6 +1414,7 @@ final class DefaultOmniBarView: UIView, OmniBarView, ExpandableOmniBarView {
         searchAreaView.aiChatButton.addTarget(self, action: #selector(aiChatButtonTap), for: .touchUpInside)
 
         forwardButtonView.addTarget(self, action: #selector(forwardButtonTap), for: .touchUpInside)
+        homeButtonView.addTarget(self, action: #selector(homeButtonTap), for: .touchUpInside)
         backButtonView.addTarget(self, action: #selector(backButtonTap), for: .touchUpInside)
         settingsButtonView.addTarget(self, action: #selector(settingsButtonTap), for: .touchUpInside)
         bookmarksButtonView.addTarget(self, action: #selector(bookmarksButtonTap), for: .touchUpInside)
@@ -1486,7 +1507,25 @@ final class DefaultOmniBarView: UIView, OmniBarView, ExpandableOmniBarView {
         }
     }
 
+    /// Attaching the first tab from the menu, or removing the last one, moves the button's row while the menu closes.
+    /// A morph would hold the button at its old position, so the menu fades then. Otherwise it morphs back as usual,
+    /// because a fade keeps the button hidden until it ends.
+    private func setUpAttachMenuDismissal() {
+        var hadAttachments = false
+        attachButton.menuWillOpen = { [weak self] in
+            hadAttachments = self?.attachmentsStripView.attachments.isEmpty == false
+        }
+        attachButton.fadesMenuOnDismissal = { [weak self] in
+            guard let self else { return false }
+            return attachmentsStripView.attachments.isEmpty == hadAttachments
+        }
+    }
+
     private func setUpAccessibility() {
+
+        homeButtonView.accessibilityLabel = "Home"
+        homeButtonView.accessibilityIdentifier = "\(Constant.accessibilityPrefix).Button.Home"
+        homeButtonView.accessibilityTraits = .button
 
         backButtonView.accessibilityLabel = "Browse back"
         backButtonView.accessibilityIdentifier = "\(Constant.accessibilityPrefix).Button.BrowseBack"
@@ -1701,6 +1740,10 @@ final class DefaultOmniBarView: UIView, OmniBarView, ExpandableOmniBarView {
 
     @objc private func forwardButtonTap() {
         onForwardPressed?()
+    }
+
+    @objc private func homeButtonTap() {
+        onHomePressed?()
     }
 
     @objc private func backButtonTap() {
@@ -2668,7 +2711,7 @@ extension DefaultOmniBarView {
         // stands in when the input is truly empty (no text and no attachments) and the Terms of Service
         // disclaimer isn't asking for Ask.
         let attachments = attachmentsStripView.attachments
-        let hasValidAttachment = attachments.contains { !$0.isInvalid }
+        let hasValidAttachment = attachments.contains { !$0.isInvalid && !$0.isTab }
         let hasInvalidAttachment = attachments.contains(where: \.isInvalid)
         let canSubmit = !isInputBlockedByUsageLimit && !hasInvalidAttachment && !isPromptOverLimit && (hasText || hasValidAttachment)
         let accentColor = fireMode ? UIColor(singleUseColor: .fireModeAccent) : UIColor(designSystemColor: .accentPrimary)

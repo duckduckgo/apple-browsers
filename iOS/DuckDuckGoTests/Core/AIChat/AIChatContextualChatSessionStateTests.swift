@@ -532,6 +532,93 @@ final class AIChatContextualChatSessionStateTests: XCTestCase {
         XCTAssertFalse(sessionState.shouldSuspendSuggestionsRefresh)
     }
 
+    func testAutoAttachmentResumesOnNavigationOnceTheImageDraftIsGone() {
+        mockSettings.isAutomaticContextAttachmentEnabled = true
+        let sourceURL = URL(string: "https://example.com/image")!
+        let destinationURL = URL(string: "https://example.com/other")!
+        var hasImageDraft = true
+        sessionState.inputHasImageDraft = { hasImageDraft }
+        _ = sessionState.beginLongPressImageDraft(sourceURL: sourceURL)
+
+        sessionState.notifyPageChanged(pageURL: sourceURL)
+        XCTAssertFalse(sessionState.shouldTriggerAutoCollect())
+
+        sessionState.markPendingSignalsOnlyCollection()
+        hasImageDraft = false
+        sessionState.notifyPageChanged(pageURL: sourceURL)
+        XCTAssertFalse(sessionState.shouldTriggerAutoCollect())
+
+        sessionState.notifyPageChanged(pageURL: destinationURL)
+        XCTAssertTrue(sessionState.shouldTriggerAutoCollect())
+        sessionState.updateContext(makeTestContext(title: "Next Page"))
+        XCTAssertEqual(sessionState.intendedAttachedContext?.title, "Next Page")
+    }
+
+    func testPageOfferResumesOnNavigationAfterSubmittingAnImageDraft() {
+        mockSettings.isAutomaticContextAttachmentEnabled = false
+        let sourceURL = URL(string: "https://example.com/image")!
+        sessionState.updateUnifiedToggleInputActive(true)
+        var hasImageDraft = true
+        sessionState.inputHasImageDraft = { hasImageDraft }
+        _ = sessionState.beginLongPressImageDraft(sourceURL: sourceURL)
+        sessionState.beginChatForUTISubmission()
+        sessionState.notifyPageChanged(pageURL: sourceURL)
+        XCTAssertFalse(sessionState.shouldOfferPageContext())
+
+        hasImageDraft = false
+        sessionState.notifyPageChanged(pageURL: URL(string: "https://example.com/other")!)
+        XCTAssertTrue(sessionState.shouldOfferPageContext())
+        sessionState.updateContext(makeTestContext(title: "Next Page"))
+        XCTAssertEqual(sessionState.visibleSuggestedContext?.title, "Next Page")
+    }
+
+    func testAutoAttachmentResumesOnReturnToTheSourceAfterRemovingTheImageOnAnotherPage() {
+        mockSettings.isAutomaticContextAttachmentEnabled = true
+        let sourceURL = URL(string: "https://example.com/image")!
+        let otherURL = URL(string: "https://example.com/other")!
+        var hasImageDraft = true
+        sessionState.inputHasImageDraft = { hasImageDraft }
+        _ = sessionState.beginLongPressImageDraft(sourceURL: sourceURL)
+
+        sessionState.notifyPageChanged(pageURL: otherURL)
+        XCTAssertFalse(sessionState.shouldTriggerAutoCollect(for: otherURL))
+
+        hasImageDraft = false
+        sessionState.notifyPageChanged(pageURL: sourceURL)
+        XCTAssertTrue(sessionState.shouldTriggerAutoCollect(for: sourceURL))
+    }
+
+    func testImageDraftKeepsManuallyAttachedPageOnlyOnSameDocumentReopen() {
+        mockSettings.isAutomaticContextAttachmentEnabled = true
+        let sourceURL = URL(string: "https://example.com/image")!
+        let destinationURL = URL(string: "https://example.com/other")!
+        sessionState.attachContextFromSuggestionTap(makeTestContext(url: sourceURL.absoluteString))
+        sessionState.inputHasImageDraft = { true }
+        _ = sessionState.beginLongPressImageDraft(sourceURL: sourceURL)
+
+        XCTAssertTrue(sessionState.shouldSuspendSuggestionsRefresh)
+        XCTAssertFalse(sessionState.clearManualContextIfStale(for: sourceURL))
+        XCTAssertNotNil(sessionState.intendedAttachedContext)
+
+        XCTAssertTrue(sessionState.clearManualContextIfStale(for: destinationURL))
+        XCTAssertNil(sessionState.intendedAttachedContext)
+        XCTAssertFalse(sessionState.shouldTriggerAutoCollect(for: destinationURL))
+    }
+
+    func testImageDraftKeepsManualAttachmentAfterAutomaticSameDocumentRefresh() {
+        mockSettings.isAutomaticContextAttachmentEnabled = true
+        let sourceURL = URL(string: "https://example.com/image")!
+        let anchorURL = URL(string: "https://example.com/image#details")!
+        sessionState.attachContextFromSuggestionTap(makeTestContext(url: sourceURL.absoluteString))
+        sessionState.updateContext(makeTestContext(url: anchorURL.absoluteString))
+        XCTAssertEqual(sessionState.intendedAttachedContext?.contextData.url, anchorURL.absoluteString)
+
+        let removedAutomaticAttachment = sessionState.beginLongPressImageDraft(sourceURL: anchorURL)
+
+        XCTAssertFalse(removedAutomaticAttachment)
+        XCTAssertEqual(sessionState.intendedAttachedContext?.contextData.url, anchorURL.absoluteString)
+    }
+
     func testManualAttachWithAutoAttachOffStaysStickyAcrossNavigationWhileSheetIsOpen() {
         mockSettings.isAutomaticContextAttachmentEnabled = false
         sessionState.beginManualAttach()
@@ -1987,6 +2074,74 @@ final class AIChatContextualChatSessionStateTests: XCTestCase {
         wait(for: [loaded], timeout: 1.0)
     }
 
+    func testStandaloneImageReplacesPageSuggestionsUntilRemoved() {
+        let pageSuggestions = makeSuggestedPrompts(ids: ["summarize-page"])
+        mockFeatureFlagger.enabledFeatureFlags = [.aiChatTabSwitcherMenus]
+        sessionState = AIChatContextualChatSessionState(
+            aiChatSettings: mockSettings,
+            pixelHandler: mockPixelHandler,
+            featureFlagger: mockFeatureFlagger,
+            suggestedPromptsProvider: MockContextualSuggestedPromptsProvider(suggestions: pageSuggestions)
+        )
+        let loaded = expectation(description: "page suggestions loaded")
+        sessionState.$viewState
+            .first { $0.suggestions == pageSuggestions }
+            .sink { _ in loaded.fulfill() }
+            .store(in: &cancellables)
+        sessionState.beginLoadingSuggestions()
+        sessionState.updateContext(makeTestContext())
+        wait(for: [loaded], timeout: 1.0)
+
+        var imageID: UUID? = UUID()
+        sessionState.inputAttachmentCount = { imageID == nil ? 0 : 1 }
+        sessionState.inputSingleImageAttachmentID = { imageID }
+        sessionState.refreshForAttachmentChange()
+
+        XCTAssertEqual(sessionState.viewState.suggestions.map(\.id), ["describe-image", "explain-simply"])
+
+        var canEditImage = true
+        sessionState.inputCanEditAttachedImage = { canEditImage }
+        sessionState.refreshForModelChange()
+
+        XCTAssertEqual(sessionState.viewState.suggestions.map(\.id), ["describe-image", "explain-simply", "edit-image"])
+        XCTAssertEqual(sessionState.viewState.suggestions.map(\.imageAttachmentID), [imageID, imageID, imageID])
+        if let imageID {
+            XCTAssertEqual(sessionState.viewState.suggestions.last?.action, .editImage(attachmentID: imageID))
+        } else {
+            XCTFail("Expected an attached image")
+        }
+        XCTAssertTrue(sessionState.viewState.quickActions.isEmpty)
+        XCTAssertEqual(sessionState.viewState.suggestionsScope, .image)
+
+        canEditImage = false
+        sessionState.refreshForModelChange()
+        XCTAssertEqual(sessionState.viewState.suggestions.map(\.id), ["describe-image", "explain-simply"])
+
+        mockFeatureFlagger.enabledFeatureFlags = []
+        sessionState.refreshForAttachmentChange()
+        XCTAssertEqual(sessionState.viewState.suggestions, pageSuggestions)
+
+        mockFeatureFlagger.enabledFeatureFlags = [.aiChatTabSwitcherMenus]
+        sessionState.attachContextFromSuggestionTap(makeTestContext())
+        XCTAssertTrue(sessionState.viewState.suggestions.isEmpty)
+
+        XCTAssertTrue(sessionState.handleChipRemoval())
+        XCTAssertEqual(sessionState.viewState.suggestionsScope, .image)
+
+        imageID = nil
+        sessionState.refreshForAttachmentChange()
+        XCTAssertEqual(sessionState.viewState.suggestions, pageSuggestions)
+    }
+
+    func testStandaloneImageUsesPageSuggestionsWhenFeatureIsDisabled() {
+        sessionState.inputAttachmentCount = { 1 }
+        sessionState.inputSingleImageAttachmentID = { UUID() }
+        sessionState.refreshForAttachmentChange()
+
+        XCTAssertEqual(sessionState.viewState.suggestionsScope, .page)
+        XCTAssertFalse(sessionState.viewState.suggestions.contains { $0.id == "describe-image" })
+    }
+
     func testSuggestionsFallBackToDefaultsOnNilContext() {
         // Given
         let defaults = [ContextualSuggestedPrompt(id: "summarize-page", label: "Summarize this page", prompt: "Summarize this page.", icon: "summary")]
@@ -2822,11 +2977,11 @@ private final class MockContextualModePixelHandler: AIChatContextualModePixelFir
     func fireViewAllChatsTapped() {}
     func fireFireButtonTapped() { fireButtonTappedFired = true }
     func fireFireButtonConfirmed() { fireButtonConfirmedFired = true }
-    func fireAddressBarMenuShown(source: DuckAIMenuSource) {}
-    func fireAddressBarMenuNewChatSelected(source: DuckAIMenuSource) {}
-    func fireAddressBarMenuAskAboutPageSelected(source: DuckAIMenuSource) {}
-    func fireAddressBarMenuAskAboutSearchSelected(source: DuckAIMenuSource) {}
-    func fireAddressBarMenuRecentChatsSelected(source: DuckAIMenuSource) {}
+    func fireAddressBarMenuShown(context: DuckAIMenuContext) {}
+    func fireAddressBarMenuNewChatSelected(context: DuckAIMenuContext) {}
+    func fireAddressBarMenuAskAboutPageSelected(context: DuckAIMenuContext) {}
+    func fireAddressBarMenuAskAboutSearchSelected(context: DuckAIMenuContext) {}
+    func fireAddressBarMenuRecentChatsSelected(context: DuckAIMenuContext) {}
     func fireFloatingInputDismissedWithoutSubmission(hadUnsubmittedSelections: Bool) {}
     func fireFloatingInputPromotedToSheet() {}
     func firePageContextAutoAttached() { pageContextAutoAttachedFired = true }

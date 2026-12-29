@@ -64,6 +64,10 @@ platform :ios do
           profile_name: "match AdHoc com.duckduckgo.mobile.ios.OpenAction2"
         },
         {
+          targets: ["AskDuckAiShareExtension"],
+          profile_name: "match AdHoc com.duckduckgo.mobile.ios.AskDuckAiShareExtension"
+        },
+        {
           targets: ["WidgetsExtension"],
           profile_name: "match AdHoc com.duckduckgo.mobile.ios.Widgets"
         },

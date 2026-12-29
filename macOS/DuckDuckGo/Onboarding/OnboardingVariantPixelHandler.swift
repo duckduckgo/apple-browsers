@@ -24,8 +24,9 @@ struct OnboardingPixelSettings: StoringKeys {
     let searchExperienceVariant = StorageKey<OnboardingPixelParameter.SearchExperienceVariant>(.onboardingSearchExperienceVariant)
 }
 
-/// Adds the search or chat choice to every onboarding shared pixel sent after it.
+/// Adds the search or chat choice to the contextual onboarding pixels sent after it.
 /// The choice is recorded from the step's own click pixel, and the first one is kept.
+/// Linear step pixels never carry it, even when the linear flow is shown again after the choice.
 final class OnboardingVariantPixelHandler: OnboardingSharedPixelHandling {
     private let handler: OnboardingSharedPixelHandling
     private let settings: any KeyedStoring<OnboardingPixelSettings>
@@ -41,11 +42,25 @@ final class OnboardingVariantPixelHandler: OnboardingSharedPixelHandling {
               flow: OnboardingPixelParameter.Flow?,
               variants: OnboardingPixelParameter.Variants) {
         var variants = variants
-        variants.searchExperience = variants.searchExperience ?? settings.searchExperienceVariant
+        if event.followsSearchChoice {
+            variants.searchExperience = variants.searchExperience ?? settings.searchExperienceVariant
+        }
         handler.fire(event, source: source, flow: flow, variants: variants)
 
         if case .searchChatToggle(.clicked(let value)) = event, settings.searchExperienceVariant == nil {
             settings.searchExperienceVariant = OnboardingPixelParameter.SearchExperienceVariant(value)
+        }
+    }
+}
+
+private extension OnboardingSharedPixelEvent {
+    var followsSearchChoice: Bool {
+        switch self {
+        case .searchChatToggle, .search, .searchResults, .visitSite, .trackersBlocked,
+             .fireButton, .end, .endTryDuckAI, .subscriptionPromo:
+            return true
+        default:
+            return false
         }
     }
 }

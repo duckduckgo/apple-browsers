@@ -19,7 +19,6 @@
 
 import AIChat
 import Combine
-import Core
 import FeatureFlags_iOS
 import XCTest
 @testable import DuckDuckGo

@@ -17,9 +17,11 @@
 //
 
 import Combine
+@_spi(Testing) import PixelKit
 import PrivacyConfig
 import SharedTestUtilities
 import Suggestions
+import WebExtensions
 import XCTest
 
 @testable import DuckDuckGo_Privacy_Browser
@@ -48,7 +50,6 @@ final class SuggestionContainerViewModelTests: XCTestCase {
                                                   suggestionLoading: suggestionLoadingMock,
                                                   historyProvider: historyProviderMock,
                                                   bookmarkProvider: bookmarkProviderMock,
-                                                  featureFlagger: featureFlagger,
                                                   burnerMode: .regular,
                                                   isUrlIgnored: { _ in false })
         suggestionContainerViewModel = SuggestionContainerViewModel(
@@ -112,7 +113,6 @@ final class SuggestionContainerViewModelTests: XCTestCase {
         let suggestionContainer = SuggestionContainer(
             historyProvider: HistoryProviderMock(),
             bookmarkProvider: SuggestionsBookmarkProvider(bookmarkManager: MockBookmarkManager()),
-            featureFlagger: featureFlagger,
             burnerMode: .regular,
             isUrlIgnored: { _ in false }
         )
@@ -154,7 +154,6 @@ final class SuggestionContainerViewModelTests: XCTestCase {
         let suggestionContainer = SuggestionContainer(
             historyProvider: HistoryProviderMock(),
             bookmarkProvider: SuggestionsBookmarkProvider(bookmarkManager: MockBookmarkManager()),
-            featureFlagger: featureFlagger,
             burnerMode: .regular,
             isUrlIgnored: { _ in false }
         )
@@ -410,7 +409,6 @@ final class SuggestionContainerViewModelTests: XCTestCase {
                                                   suggestionLoading: suggestionLoadingMock,
                                                   historyProvider: historyProviderMock,
                                                   bookmarkProvider: bookmarkProviderMock,
-                                                  featureFlagger: featureFlagger,
                                                   burnerMode: .regular,
                                                   isUrlIgnored: { _ in false })
         suggestionContainerViewModel = SuggestionContainerViewModel(
@@ -515,6 +513,213 @@ final class SuggestionContainerViewModelTests: XCTestCase {
         // Footer should no longer contain AI chat cell
         XCTAssertEqual(suggestionContainerViewModel.numberOfFooterRows, 0, "Footer should have no rows when AI features disabled")
     }
+}
+
+// MARK: - Password Manager Promo Tests
+
+@available(macOS 15.4, *)
+@MainActor
+extension SuggestionContainerViewModelTests {
+
+    func testWhenThePromoHasAnOffer_ThenThePromoRowIsFirst() async throws {
+        let promoRow = try await showPromoWithSuggestions().row
+
+        XCTAssertEqual(suggestionContainerViewModel.passwordManagerPromoRow, promoRow)
+        XCTAssertEqual(suggestionContainerViewModel.numberOfRows, 3)
+        XCTAssertEqual(suggestionContainerViewModel.rowContent(at: 0), promoRow)
+        XCTAssertEqual(suggestionContainerViewModel.rowContent(at: 1), .suggestion(index: 0))
+        XCTAssertEqual(suggestionContainerViewModel.rowContent(at: 2), .suggestion(index: 1))
+    }
+
+    func testWhenThePromoStartsShowingAfterTheSuggestionsLoaded_ThenThePromoRowAppearsAndTheSelectionFollows() async throws {
+        let (extensionsPromo, promoRow) = try setUpPromo()
+        loadSuggestions()
+        suggestionContainerViewModel.select(at: 1)
+        XCTAssertEqual(suggestionContainerViewModel.rowContent(at: 0), .suggestion(index: 0))
+
+        await show(extensionsPromo)
+
+        XCTAssertEqual(suggestionContainerViewModel.rowContent(at: 0), promoRow)
+        XCTAssertEqual(suggestionContainerViewModel.selectedRowIndex, 2)
+        XCTAssertEqual(suggestionContainerViewModel.selectionIndex, 1)
+    }
+
+    func testWhenThereAreNoSuggestions_ThenThereIsNoPromoRow() async throws {
+        let (promo, _) = try setUpPromo()
+        await show(promo)
+
+        loadSuggestions(.phrases())
+
+        XCTAssertEqual(suggestionContainerViewModel.numberOfRows, 0)
+        XCTAssertNil(suggestionContainerViewModel.rowContent(at: 0))
+    }
+
+    func testWhenThePromoRowIsShown_ThenSelectingTheFirstSuggestionSelectsTheSecondTableRow() async throws {
+        try await showPromoWithSuggestions()
+
+        suggestionContainerViewModel.select(at: 0)
+
+        XCTAssertEqual(suggestionContainerViewModel.selectedRowIndex, 1)
+        XCTAssertEqual(suggestionContainerViewModel.selectionIndex, 0)
+        XCTAssertEqual(suggestionContainerViewModel.selectedSuggestionViewModel, suggestionContainerViewModel.suggestionViewModel(at: 0))
+    }
+
+    func testWhenThePromoRowIsShown_ThenSelectingNextAndPreviousGoesThroughIt() async throws {
+        let promoRow = try await showPromoWithSuggestions().row
+        XCTAssertTrue(suggestionContainerViewModel.isSelectableRow(0))
+
+        suggestionContainerViewModel.selectNextIfPossible()
+        XCTAssertEqual(suggestionContainerViewModel.selectedRowContent, promoRow)
+        XCTAssertNil(suggestionContainerViewModel.selectedSuggestionViewModel)
+
+        suggestionContainerViewModel.selectNextIfPossible()
+        XCTAssertEqual(suggestionContainerViewModel.selectedRowIndex, 1)
+        XCTAssertEqual(suggestionContainerViewModel.selectionIndex, 0)
+
+        suggestionContainerViewModel.selectPreviousIfPossible()
+        XCTAssertEqual(suggestionContainerViewModel.selectedRowIndex, 0)
+        suggestionContainerViewModel.selectPreviousIfPossible()
+        XCTAssertNil(suggestionContainerViewModel.selectedRowIndex)
+    }
+
+    func testWhenThePromoIsDismissed_ThenThePromoRowGoesAndTheSelectedSuggestionStaysSelected() async throws {
+        let showing = try await showPromoWithSuggestions().showing
+        suggestionContainerViewModel.select(at: 1)
+        let selectedSuggestionViewModel = try XCTUnwrap(suggestionContainerViewModel.selectedSuggestionViewModel)
+        XCTAssertEqual(suggestionContainerViewModel.selectedRowIndex, 2)
+
+        suggestionContainerViewModel.dismissPasswordManagerPromo()
+
+        let result = await showing.value
+        XCTAssertEqual(result, .ignored())
+        XCTAssertNil(suggestionContainerViewModel.passwordManagerPromoRow)
+        XCTAssertEqual(suggestionContainerViewModel.numberOfRows, 2)
+        XCTAssertEqual(suggestionContainerViewModel.rowContent(at: 0), .suggestion(index: 0))
+        XCTAssertEqual(suggestionContainerViewModel.selectedRowIndex, 1)
+        XCTAssertEqual(suggestionContainerViewModel.selectionIndex, 1)
+        XCTAssertEqual(suggestionContainerViewModel.selectedSuggestionViewModel, selectedSuggestionViewModel)
+    }
+
+    func testWhenNoExtensionsPromoIsPassed_ThenThereIsNoPromoRow() throws {
+        try makeViewModel(extensionsPromo: nil)
+
+        loadSuggestions()
+
+        XCTAssertNil(suggestionContainerViewModel.passwordManagerPromoRow)
+        XCTAssertEqual(suggestionContainerViewModel.numberOfRows, 2)
+        XCTAssertEqual(suggestionContainerViewModel.rowContent(at: 0), .suggestion(index: 0))
+    }
+
+    func testWhenThePromoIsNotShowing_ThenThereIsNoPromoRow() throws {
+        try setUpPromo()
+
+        loadSuggestions()
+
+        XCTAssertNil(suggestionContainerViewModel.passwordManagerPromoRow)
+        XCTAssertEqual(suggestionContainerViewModel.rowContent(at: 0), .suggestion(index: 0))
+    }
+
+    func testWhenTheDetectedManagerChanges_ThenOnlyMatchingSuggestionsReportInstall() async throws {
+        let decider = MockPasswordManagerPromoOfferDecider()
+        let pixelKit = PixelKitMock()
+        let promo = ExtensionsPromoDelegate(decider: decider, offerChanges: Empty().eraseToAnyPublisher(),
+                                            source: .addressBarSuggestions, pixelFiring: pixelKit)
+        let onePassword = try makeViewModel(extensionsPromo: promo)
+        decider.offer = .install(onePassword, detectedIn: .chrome)
+        promo.refreshOffer()
+        await show(promo)
+        loadSuggestions()
+
+        let bitwarden = try MockPasswordManagerCatalog().add(.bitwarden, name: "Bitwarden")
+        decider.offer = .install(bitwarden, detectedIn: .chrome)
+        promo.refreshOffer()
+        suggestionContainerViewModel.reportPasswordManagerPromoClicked()
+        suggestionContainerViewModel.dismissPasswordManagerPromo()
+
+        let install = ["source": "address_bar_suggestions", "offer": "install", "extension": "onePassword"]
+        let discover = ["source": "address_bar_suggestions", "offer": "discover"]
+        XCTAssertEqual(pixelKit.actualFireCalls.map(\.pixel.parameters), [install, discover, discover])
+    }
+
+    func testWhenTheDetectedBrowserChanges_ThenTheSamePasswordManagerStaysSelected() async throws {
+        let decider = MockPasswordManagerPromoOfferDecider()
+        let extensionsPromo = ExtensionsPromoDelegate(decider: decider, offerChanges: Empty().eraseToAnyPublisher(), source: .addressBarSuggestions)
+        let onePassword = try makeViewModel(extensionsPromo: extensionsPromo)
+        decider.offer = .install(onePassword, detectedIn: .chrome)
+        extensionsPromo.refreshOffer()
+        await show(extensionsPromo)
+
+        loadSuggestions()
+
+        suggestionContainerViewModel.selectNextIfPossible()
+        XCTAssertEqual(suggestionContainerViewModel.selectedRowContent, .passwordManagerPromo(onePassword))
+
+        decider.offer = .install(onePassword, detectedIn: .firefox)
+        extensionsPromo.refreshOffer()
+
+        XCTAssertEqual(suggestionContainerViewModel.selectedRowContent, .passwordManagerPromo(onePassword))
+    }
+
+    private func loadSuggestions(_ result: SuggestionResult = .phrases("1password", "1password login")) {
+        suggestionContainerViewModel.setUserStringValue("1pass", userAppendedStringToTheEnd: false)
+        suggestionLoadingMock.completion?(result, nil)
+    }
+
+    /// Returns the only password manager the view model's matcher knows.
+    @discardableResult
+    private func makeViewModel(extensionsPromo: ExtensionsPromoDelegate?) throws -> ChromeWebStoreListing {
+        let catalog = MockPasswordManagerCatalog()
+        let onePassword = try catalog.add(.onePassword, name: "1Password")
+        let aiChatStorage = MockAIChatPreferencesStorage()
+        aiChatStorage.isAIFeaturesEnabled = false
+        suggestionContainerViewModel = SuggestionContainerViewModel(
+            isHomePage: false,
+            isBurner: false,
+            suggestionContainer: suggestionContainer,
+            searchPreferences: SearchPreferences(
+                persistor: searchPreferencesPersistorMock,
+                windowControllersManager: WindowControllersManagerMock()
+            ),
+            themeManager: MockThemeManager(),
+            featureFlagger: featureFlagger,
+            aiChatPreferencesStorage: aiChatStorage,
+            extensionsPromo: extensionsPromo,
+            passwordManagerMatcher: PasswordManagerSuggestionMatcher(webExtensionManager: { catalog })
+        )
+        return onePassword
+    }
+
+    @discardableResult
+    private func setUpPromo() throws -> (ExtensionsPromoDelegate, SuggestionRowContent) {
+        let promo = ExtensionsPromoDelegate(decider: MockPasswordManagerPromoOfferDecider(offer: .discover), offerChanges: Empty().eraseToAnyPublisher(), source: .addressBarSuggestions)
+        let listing = try makeViewModel(extensionsPromo: promo)
+        return (promo, .passwordManagerPromo(listing))
+    }
+
+    @discardableResult
+    private func showPromoWithSuggestions() async throws -> (row: SuggestionRowContent, showing: Task<PromoResult, Never>) {
+        let (promo, promoRow) = try setUpPromo()
+        let showing = await show(promo)
+        loadSuggestions()
+        return (promoRow, showing)
+    }
+
+    /// Returns once the promo queue is showing the promo.
+    @discardableResult
+    private func show(_ extensionsPromo: ExtensionsPromoDelegate) async -> Task<PromoResult, Never> {
+        let showingExpectation = expectation(description: "the promo is showing")
+        extensionsPromo.visibleOfferPublisher
+            .first(where: { $0 != nil })
+            .sink { _ in showingExpectation.fulfill() }
+            .store(in: &cancellables)
+        let task = Task { await extensionsPromo.show(history: PromoHistoryRecord(id: PromoServiceFactory.extensionsAddressBarPromoID), force: false) }
+        addTeardownBlock { @MainActor in
+            extensionsPromo.hide()
+            _ = await task.value
+        }
+        await fulfillment(of: [showingExpectation], timeout: 1)
+        return task
+    }
 
 }
 
@@ -527,6 +732,10 @@ extension SuggestionContainerViewModel {
 }
 
 extension SuggestionResult {
+
+    static func phrases(_ phrases: String...) -> SuggestionResult {
+        SuggestionResult(topHits: [], duckduckgoSuggestions: phrases.map { .phrase(phrase: $0) }, localSuggestions: [])
+    }
 
     static var aSuggestionResult: SuggestionResult {
         let topHits = [

@@ -32,6 +32,9 @@ extension UIViewController {
         navigationController?.navigationBar.titleTextAttributes = titleAttrs
         
         let appearance = UINavigationBarAppearance()
+        if #available(iOS 26, *), navigationBar == nil, navigationController is SettingsUINavigationController {
+            appearance.configureWithOpaqueBackground()
+        }
         appearance.shadowColor = .clear
         appearance.backgroundColor = theme.backgroundColor
         appearance.titleTextAttributes = titleAttrs

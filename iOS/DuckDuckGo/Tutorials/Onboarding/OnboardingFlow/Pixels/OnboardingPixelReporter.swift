@@ -17,9 +17,14 @@
 //  limitations under the License.
 //
 
+import AppExtensionTelemetry
 import Foundation
 import BrowserServicesKit
-import Core
+import AppEnvironment
+import AppStatistics
+import AppTelemetry
+import BrowserUtilities
+import InstallStatistics
 import PrivacyConfig
 import Onboarding
 import Persistence
@@ -63,6 +68,8 @@ protocol OnboardingIntroPixelReporting: OnboardingIntroImpressionReporting {
     func measureDuckAIQuerySubmission(selection: DuckAIQueryMode, promptSource: DuckAIQueryPromptSource)
     func measureSkipOnboardingScreenImpression()
     func measureSetDefaultBrowserSkipped()
+    func measureQuickSetupImpression()
+    func measureQuickSetupStartBrowsing(_ selection: OnboardingSharedPixelEvent.QuickSetupEvent.Selection)
 }
 
 
@@ -362,6 +369,14 @@ extension OnboardingPixelReporter: OnboardingIntroPixelReporting {
 
     func measureSkipOnboardingScreenImpression() {
         fireSharedPixel(.skipOnboarding(.shown))
+    }
+
+    func measureQuickSetupImpression() {
+        fireSharedPixel(.quickSetup(.shown))
+    }
+
+    func measureQuickSetupStartBrowsing(_ selection: OnboardingSharedPixelEvent.QuickSetupEvent.Selection) {
+        fireSharedPixel(.quickSetup(.clicked(selection)))
     }
 
     func measureSetDefaultBrowserSkipped() {

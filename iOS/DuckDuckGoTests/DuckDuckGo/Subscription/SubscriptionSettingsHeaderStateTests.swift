@@ -46,53 +46,44 @@ struct SubscriptionSettingsHeaderStateTests {
     }
 
     @available(iOS 16, macOS 13, *)
-    @Test("An inactive subscription maps to expired", .timeLimit(.minutes(1)), arguments: [
-        DuckDuckGoSubscription.Status.expired, .inactive
-    ])
-    func inactiveSubscriptionIsExpired(status: DuckDuckGoSubscription.Status) {
-        let subscription = SubscriptionMockFactory.subscription(status: status)
-
-        #expect(SubscriptionSettingsViewConfiguration(subscription: subscription) == .expired)
+    @Test("An inactive subscription is always expired", .timeLimit(.minutes(1)), arguments: [false, true], [false, true])
+    func inactiveSubscriptionIsExpired(hasEntitlements: Bool, isTrial: Bool) {
+        #expect(SubscriptionSettingsViewConfiguration(isActive: false, hasEntitlements: hasEntitlements, isTrial: isTrial) == .expired)
     }
 
     @available(iOS 16, macOS 13, *)
-    @Test("An active subscription maps to subscribed or trial", .timeLimit(.minutes(1)), arguments: [
-        DuckDuckGoSubscription.Status.autoRenewable, .notAutoRenewable, .gracePeriod, .unknown
-    ])
-    func activeSubscriptionIsSubscribedOrTrial(status: DuckDuckGoSubscription.Status) {
-        let subscription = SubscriptionMockFactory.subscription(status: status)
-        let trial = SubscriptionMockFactory.subscription(status: status, activeOffers: [DuckDuckGoSubscription.Offer(type: .trial)])
-
-        #expect(SubscriptionSettingsViewConfiguration(subscription: subscription) == .subscribed)
-        #expect(SubscriptionSettingsViewConfiguration(subscription: trial) == .trial)
+    @Test("An active subscription without entitlements is activating", .timeLimit(.minutes(1)), arguments: [false, true])
+    func activeSubscriptionWithoutEntitlementsIsActivating(isTrial: Bool) {
+        #expect(SubscriptionSettingsViewConfiguration(isActive: true, hasEntitlements: false, isTrial: isTrial) == .activating)
     }
 
     @available(iOS 16, macOS 13, *)
-    @Test("The screen keeps what it opened with until a subscription loads", .timeLimit(.minutes(1)), arguments: [
-        SubscriptionSettingsViewConfiguration.subscribed, .trial, .expired, .activating
-    ])
-    func missingSubscriptionKeepsInitialConfiguration(initial: SubscriptionSettingsViewConfiguration) {
-        #expect(SubscriptionSettingsViewConfiguration.current(openedWith: initial, subscription: nil) == initial)
+    @Test("An active subscription with entitlements is subscribed or trial", .timeLimit(.minutes(1)))
+    func activeSubscriptionWithEntitlementsIsSubscribedOrTrial() {
+        #expect(SubscriptionSettingsViewConfiguration(isActive: true, hasEntitlements: true, isTrial: false) == .subscribed)
+        #expect(SubscriptionSettingsViewConfiguration(isActive: true, hasEntitlements: true, isTrial: true) == .trial)
     }
 
     @available(iOS 16, macOS 13, *)
-    @Test("A loaded subscription replaces what the screen opened with", .timeLimit(.minutes(1)))
-    func loadedSubscriptionReplacesInitialConfiguration() {
-        let active = SubscriptionMockFactory.subscription(status: .autoRenewable)
-        let expired = SubscriptionMockFactory.subscription(status: .expired)
+    @Test("Settings opens Subscription Settings with the state matching what it knows", .timeLimit(.minutes(1)))
+    func settingsConfigurationMatchesSettingsState() {
+        var subscription = SettingsState.defaults.subscription
+        #expect(subscription.settingsConfiguration == nil)
 
-        #expect(SubscriptionSettingsViewConfiguration.current(openedWith: .subscribed, subscription: expired) == .expired)
-        #expect(SubscriptionSettingsViewConfiguration.current(openedWith: .expired, subscription: active) == .subscribed)
-    }
+        subscription.isSignedIn = true
+        #expect(subscription.settingsConfiguration == .activating)
 
-    @available(iOS 16, macOS 13, *)
-    @Test("A screen opened as activating only changes when the subscription is inactive", .timeLimit(.minutes(1)))
-    func activatingOnlyChangesWhenInactive() {
-        let active = SubscriptionMockFactory.subscription(status: .autoRenewable)
-        let expired = SubscriptionMockFactory.subscription(status: .expired)
+        subscription.hasSubscription = true
+        #expect(subscription.settingsConfiguration == .expired)
 
-        #expect(SubscriptionSettingsViewConfiguration.current(openedWith: .activating, subscription: active) == .activating)
-        #expect(SubscriptionSettingsViewConfiguration.current(openedWith: .activating, subscription: expired) == .expired)
+        subscription.hasActiveSubscription = true
+        #expect(subscription.settingsConfiguration == .activating)
+
+        subscription.entitlements = [.networkProtection]
+        #expect(subscription.settingsConfiguration == .subscribed)
+
+        subscription.isActiveTrialOffer = true
+        #expect(subscription.settingsConfiguration == .trial)
     }
 
     @available(iOS 16, macOS 13, *)

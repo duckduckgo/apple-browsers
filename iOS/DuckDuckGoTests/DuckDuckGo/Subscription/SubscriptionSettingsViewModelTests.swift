@@ -105,6 +105,54 @@ final class SubscriptionSettingsViewModelTests: XCTestCase {
         XCTAssertEqual(sut.tierBadgeToDisplay, .plus)
     }
 
+    // MARK: - Configuration Tests
+
+    func testConfiguration_BeforeSubscriptionLoads_IsNil() {
+        sut = makeSUT()
+
+        XCTAssertNil(sut.state.configuration)
+    }
+
+    func testConfiguration_WhenNoSubscriptionFound_IsActivating() async {
+        mockSubscriptionManager.resultSubscription = nil
+        mockSubscriptionManager.resultTokenContainer = OAuthTokensFactory.makeValidTokenContainer()
+        sut = makeSUT()
+
+        await assertConfiguration(becomes: .activating, after: .subscriptionDidChange)
+    }
+
+    func testConfiguration_WhenEntitlementsArrive_ChangesFromActivatingToSubscribed() async {
+        mockSubscriptionManager.resultSubscription = .success(SubscriptionMockFactory.subscription(status: .autoRenewable))
+        mockSubscriptionManager.resultTokenContainer = OAuthTokensFactory.makeValidTokenContainer()
+        sut = makeSUT()
+        await assertConfiguration(becomes: .activating, after: .subscriptionDidChange)
+
+        mockSubscriptionManager.resultFeatures = [.networkProtection]
+
+        await assertConfiguration(becomes: .subscribed, after: .entitlementsDidChange,
+                                  userInfo: EntitlementsDidChangePayload(entitlements: [.networkProtection]).notificationUserInfo)
+    }
+
+    func testConfiguration_WhenLoadingFails_KeepsLastState() async {
+        mockSubscriptionManager.resultSubscription = .success(SubscriptionMockFactory.subscription(status: .autoRenewable))
+        mockSubscriptionManager.resultFeatures = [.networkProtection]
+        mockSubscriptionManager.resultTokenContainer = OAuthTokensFactory.makeValidTokenContainer()
+        sut = makeSUT()
+        await assertConfiguration(becomes: .subscribed, after: .subscriptionDidChange)
+
+        mockSubscriptionManager.resultSubscription = .failure(SubscriptionManagerError.noLocalSubscription)
+        let changed = expectation(description: "Configuration changed")
+        changed.isInverted = true
+        sut.$state
+            .filter { $0.configuration != .subscribed }
+            .sink { _ in changed.fulfill() }
+            .store(in: &cancellables)
+        NotificationCenter.default.post(name: .subscriptionDidChange, object: nil)
+
+        await fulfillment(of: [changed], timeout: 1.0)
+        XCTAssertEqual(sut.state.configuration, .subscribed)
+    }
+
     // MARK: - View All Plans Visibility Tests
 
     func testShouldShowViewAllPlans_WhenNoSubscription_ReturnsFalse() {
@@ -1426,6 +1474,19 @@ final class SubscriptionSettingsViewModelTests: XCTestCase {
         sut.onFirstAppear()
 
         await fulfillment(of: [expectation], timeout: 15.0)
+    }
+
+    private func assertConfiguration(becomes expected: SubscriptionSettingsViewConfiguration,
+                                     after notification: Notification.Name,
+                                     userInfo: [AnyHashable: Any]? = nil) async {
+        let updated = expectation(description: "Configuration updated")
+        sut.$state
+            .filter { $0.configuration == expected }
+            .first()
+            .sink { _ in updated.fulfill() }
+            .store(in: &cancellables)
+        NotificationCenter.default.post(name: notification, object: nil, userInfo: userInfo)
+        await fulfillment(of: [updated], timeout: 5.0)
     }
 
     private func loadSubscriptionWithoutRefresh() async {

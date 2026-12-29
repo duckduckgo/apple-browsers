@@ -242,15 +242,21 @@ struct SettingsSubscriptionView: View {
     }
 
     @ViewBuilder
+    private var subscriptionSettingsView: some View {
+        if let configuration = settingsViewModel.state.subscription.settingsConfiguration {
+            SubscriptionSettingsViewV2(configuration: configuration,
+                                       viewModel: SubscriptionSettingsViewModel(onboardingKeyValueStore: settingsViewModel.keyValueStore, userScriptsDependencies: settingsViewModel.userScriptsDependencies),
+                                       settingsViewModel: settingsViewModel)
+                .environmentObject(subscriptionNavigationCoordinator)
+        }
+    }
+
+    @ViewBuilder
     private var subscriptionExpiredView: some View {
         disabledFeaturesView
 
         // Renew Subscription (Expired)
-        let settingsView = SubscriptionSettingsViewV2(configuration: SubscriptionSettingsViewConfiguration.expired,
-                                                      viewModel: SubscriptionSettingsViewModel(onboardingKeyValueStore: settingsViewModel.keyValueStore, userScriptsDependencies: settingsViewModel.userScriptsDependencies),
-                                                      settingsViewModel: settingsViewModel)
-            .environmentObject(subscriptionNavigationCoordinator)
-        NavigationLink(destination: settingsView) {
+        NavigationLink(destination: subscriptionSettingsView) {
             SettingsCellView(
                 label: UserText.settingsPProManageSubscription,
                 subtitle: UserText.settingsPProSubscriptionExpiredTitle,
@@ -265,11 +271,7 @@ struct SettingsSubscriptionView: View {
         Group {
         disabledFeaturesView
             // Subscribe with Win-back offer
-            let settingsView = SubscriptionSettingsViewV2(configuration: SubscriptionSettingsViewConfiguration.expired,
-                                                          viewModel: SubscriptionSettingsViewModel(onboardingKeyValueStore: settingsViewModel.keyValueStore, userScriptsDependencies: settingsViewModel.userScriptsDependencies),
-                                                          settingsViewModel: settingsViewModel)
-                .environmentObject(subscriptionNavigationCoordinator)
-            NavigationLink(destination: settingsView) {
+            NavigationLink(destination: subscriptionSettingsView) {
                 SettingsCellView(
                     label: UserText.settingsPProManageSubscription,
                     subtitle: UserText.winBackCampaignSubscriptionSettingsMenuLoggedOutSubtitle,
@@ -288,11 +290,7 @@ struct SettingsSubscriptionView: View {
         disabledFeaturesView
 
         // Renew Subscription (Expired)
-        let settingsView = SubscriptionSettingsViewV2(configuration: SubscriptionSettingsViewConfiguration.activating,
-                                                      viewModel: SubscriptionSettingsViewModel(onboardingKeyValueStore: settingsViewModel.keyValueStore, userScriptsDependencies: settingsViewModel.userScriptsDependencies),
-                                                      settingsViewModel: settingsViewModel)
-            .environmentObject(subscriptionNavigationCoordinator)
-        NavigationLink(destination: settingsView) {
+        NavigationLink(destination: subscriptionSettingsView) {
             SettingsCellView(
                 label: UserText.settingsPProManageSubscription,
                 subtitle: UserText.settingsPProActivating,
@@ -397,13 +395,7 @@ struct SettingsSubscriptionView: View {
                              optionalBadgeText: settingsViewModel.shouldShowSubscriberOffersNewBadge ? UserText.settingsItemNewBadge : nil)
         }
 
-        let isActiveTrialOffer = settingsViewModel.state.subscription.isActiveTrialOffer
-        let configuration: SubscriptionSettingsViewConfiguration = isActiveTrialOffer ? .trial : .subscribed
-        NavigationLink(destination: LazyView(SubscriptionSettingsViewV2(configuration: configuration,
-                                                                        viewModel: SubscriptionSettingsViewModel(onboardingKeyValueStore: settingsViewModel.keyValueStore, userScriptsDependencies: settingsViewModel.userScriptsDependencies),
-                                                                        settingsViewModel: settingsViewModel))
-            .environmentObject(subscriptionNavigationCoordinator)
-        ) {
+        NavigationLink(destination: LazyView(subscriptionSettingsView)) {
             SettingsCustomCell(content: { manageSubscriptionView })
         }
     }
@@ -425,9 +417,6 @@ struct SettingsSubscriptionView: View {
         Group {
             if isShowingSubscription {
                 let isSignedIn = settingsViewModel.state.subscription.isSignedIn
-                let hasSubscription = settingsViewModel.state.subscription.hasSubscription
-                let hasActiveSubscription = settingsViewModel.state.subscription.hasActiveSubscription
-                let hasAnyEntitlements = !settingsViewModel.state.subscription.entitlements.isEmpty
                 let isWinBackEligible = settingsViewModel.state.subscription.isWinBackEligible
 
                 let footerLink = Link(UserText.settingsPProSectionFooter,
@@ -442,34 +431,31 @@ struct SettingsSubscriptionView: View {
                     }
 
 
-                    switch (isSignedIn, hasSubscription, hasActiveSubscription, hasAnyEntitlements) {
+                    switch settingsViewModel.state.subscription.settingsConfiguration {
 
                     // Signed out, Eligible for Win-back offer
-                    case (false, _, _, _) where isWinBackEligible:
+                    case nil where isWinBackEligible:
                         resubscribeWithWinbackOfferView
 
                     // Signed out
-                    case (false, _, _, _):
+                    case nil:
                         purchaseSubscriptionView
 
                     // Signed In, Subscription Missing
-                    case (true, false, _, _):
+                    // Signed in, Subscription Present & Active, Missing Entitlements
+                    case .activating:
                         missingSubscriptionOrEntitlementsView
 
                     // Subscription Expired, Eligible for Win-back offer
-                    case (true, true, false, _) where isWinBackEligible:
+                    case .expired where isWinBackEligible:
                         subscribeWithWinBackOfferView
 
                     // Signed In, Subscription Present & Not Active
-                    case (true, true, false, _):
+                    case .expired:
                         subscriptionExpiredView
 
-                    // Signed in, Subscription Present & Active, Missing Entitlements
-                    case (true, true, true, false):
-                        missingSubscriptionOrEntitlementsView
-
                     // Signed in, Subscription Present & Active, Valid entitlements
-                    case (true, true, true, true):
+                    case .subscribed, .trial:
                         subscriptionDetailsView
                     }
                 }

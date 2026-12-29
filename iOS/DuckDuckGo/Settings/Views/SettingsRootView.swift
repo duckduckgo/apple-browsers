@@ -190,34 +190,9 @@ struct SettingsRootView: View {
                                                   navigationCoordinator: subscriptionNavigationCoordinator)
     }
 
-    /// Determines the subscription settings view configuration based on current subscription state
-    private func subscriptionSettingsConfiguration() -> SubscriptionSettingsViewConfiguration? {
-        let isSignedIn = viewModel.state.subscription.isSignedIn
-        let hasSubscription = viewModel.state.subscription.hasSubscription
-        let hasActiveSubscription = viewModel.state.subscription.hasActiveSubscription
-        let hasAnyEntitlements = !viewModel.state.subscription.entitlements.isEmpty
-        let isActiveTrialOffer = viewModel.state.subscription.isActiveTrialOffer
-
-        // Signed out - no configuration needed
-        guard isSignedIn else { return nil }
-
-        // Signed in, no subscription
-        guard hasSubscription else { return .activating }
-
-        // Signed in, has subscription but not active
-        guard hasActiveSubscription else { return .expired }
-
-        // Signed in, active subscription but no entitlements
-        guard hasAnyEntitlements else { return .activating }
-
-        // Signed in, active subscription with entitlements
-        // Check if it's a trial or regular subscription
-        return isActiveTrialOffer ? .trial : .subscribed
-    }
-
     /// Checks if navigation to subscription settings is valid
     private func canNavigateToSubscriptionSettings() -> Bool {
-        return subscriptionSettingsConfiguration() != nil
+        return viewModel.state.subscription.settingsConfiguration != nil
     }
 
     /// Navigation Views for DeepLink and programmatic navigation
@@ -276,7 +251,7 @@ struct SettingsRootView: View {
         case .about:
             AboutView().environmentObject(viewModel)
         case .subscriptionSettings:
-            if let configuration = subscriptionSettingsConfiguration() {
+            if let configuration = viewModel.state.subscription.settingsConfiguration {
                 let model = SubscriptionSettingsViewModel(onboardingKeyValueStore: viewModel.keyValueStore, userScriptsDependencies: viewModel.userScriptsDependencies)
                 SubscriptionSettingsViewV2(configuration: configuration, viewModel: model, settingsViewModel: viewModel)
                     .environmentObject(subscriptionNavigationCoordinator)

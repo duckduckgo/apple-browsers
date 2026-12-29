@@ -55,6 +55,19 @@ struct SettingsState {
         var isWinBackEligible: Bool
         /// The fake state set from the debug menu that replaced the real one, or nil when the state is real
         var simulatedState: SimulatedSubscriptionState?
+
+        /// Determines the subscription settings view configuration based on current subscription state
+        var settingsConfiguration: SubscriptionSettingsViewConfiguration? {
+            // Signed out - no configuration needed
+            guard isSignedIn else { return nil }
+
+            // Signed in, no subscription
+            guard hasSubscription else { return .activating }
+
+            return SubscriptionSettingsViewConfiguration(isActive: hasActiveSubscription,
+                                                         hasEntitlements: !entitlements.isEmpty,
+                                                         isTrial: isActiveTrialOffer)
+        }
     }
 
     struct SyncSettings {

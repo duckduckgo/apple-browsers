@@ -68,6 +68,8 @@ final class IPadOmnibarAttachmentController {
     private var tabAttachmentPreparations: [UUID: MultiTabAttachmentPreparation] = [:]
 
     var isTabSelectionAllowed: (() -> Bool)?
+    /// The page behind the address bar, reported with the tab attachment pixels.
+    var pageTypeProvider: (() -> UnifiedToggleInputPromptPageType?)?
     var onTabCandidatesChanged: (() -> Void)?
 
     private var currentDraft: IPadOmnibarDraft { boundDraft ?? fallbackDraft }
@@ -78,6 +80,8 @@ final class IPadOmnibarAttachmentController {
                 guard isUserInitiated else { return }
                 if attachment.pastedText != nil {
                     self?.firePastedTextPixel(.removed)
+                } else if let tab = attachment.tabAttachment {
+                    self?.fireTabAttachmentPixel(.removed, source: tab.source)
                 } else {
                     UnifiedToggleInputCoordinatorPixelHelper.fireAttachmentRemovedPixel(for: attachment, surface: .addressBar)
                 }
@@ -366,13 +370,18 @@ final class IPadOmnibarAttachmentController {
             addAttachment(.tab(attachment), to: draft)
             prepareTabAttachment(attachment, in: draft)
             guard tabAttachmentPreparations[attachment.id] != nil else { return .rejected }
-            pixelFiring?.fire(MultiTabAttachmentPixel(action: .attached, source: origin,
-                                                      attribution: .init(surface: .addressBar, pageType: .unknown)), frequency: .dailyAndCount)
+            fireTabAttachmentPixel(.attached, source: origin)
+            tabAttachmentFeature?.recordTabAttachment()
         } else {
             return .unchanged
         }
         onExpandRequested?()
         return .changed
+    }
+
+    private func fireTabAttachmentPixel(_ action: MultiTabAttachmentPixel.Action, source: TabAttachmentOrigin) {
+        let attribution = MultiTabPixelAttribution(surface: .addressBar, pageType: pageTypeProvider?() ?? .unknown)
+        pixelFiring?.fire(MultiTabAttachmentPixel(action: action, source: source, attribution: attribution), frequency: .dailyAndCount)
     }
 
     private var tabAttachmentContext: MultiTabAttachmentContext? {

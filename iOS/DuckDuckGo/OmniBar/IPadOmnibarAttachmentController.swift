@@ -335,7 +335,7 @@ final class IPadOmnibarAttachmentController {
 
     private var tabAttachmentCandidates: [MultiTabAttachmentCandidate] {
         guard let maximumTabAttachmentCount, maximumTabAttachmentCount > 0 else { return [] }
-        return tabAttachmentSource?.candidates().filter { !$0.isCurrentTab } ?? []
+        return tabAttachmentSource?.candidates() ?? []
     }
 
     private func pruneUnavailableTabs() {
@@ -375,7 +375,7 @@ final class IPadOmnibarAttachmentController {
 
     private var tabAttachmentContext: MultiTabAttachmentContext? {
         guard let tabAttachmentFeature, let tabAttachmentSource else { return nil }
-        return MultiTabAttachmentContext(source: tabAttachmentSource, feature: tabAttachmentFeature)
+        return MultiTabAttachmentContext(source: tabAttachmentSource, feature: tabAttachmentFeature, includesCurrentTab: true)
     }
 
     private func prepareTabAttachment(_ attachment: UnifiedToggleInputTabAttachment, in draft: IPadOmnibarDraft) {

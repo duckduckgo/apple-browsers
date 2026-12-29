@@ -423,6 +423,37 @@ final class IPadOmnibarAttachmentControllerTests: XCTestCase {
         XCTAssertNotNil(sut.takeTabAttachmentRequest())
     }
 
+    func testRecentTabsPrioritizeTheCurrentPageAndSendItWithOtherSelectedTabs() async throws {
+        guard #available(iOS 16, *) else { throw XCTSkip("UIAction.performWithSender requires iOS 16") }
+        let current = makeTab(id: "current", lastViewed: Date(timeIntervalSince1970: 1))
+        let older = makeTab(id: "older", lastViewed: Date(timeIntervalSince1970: 2))
+        let recent = makeTab(id: "recent", lastViewed: Date(timeIntervalSince1970: 3))
+        let navigation = UUID()
+        let sut = makeTabController(tabs: [older, current, recent], currentTabID: current.uid) { tab in
+            guard let link = tab.link else { return nil }
+            let identity = MultiTabAttachmentPage.Identity(webView: ObjectIdentifier(tab), navigation: navigation)
+            return MultiTabAttachmentPage(state: {
+                .init(identity: identity, url: link.url, isLoading: false, isLoaded: true, isAttachable: true)
+            }, changes: Empty().eraseToAnyPublisher(), collect: { url, _ in
+                let content = "Page content"
+                return .collected(AIChatPageContextData(title: link.displayTitle, favicon: [], url: url.absoluteString,
+                                                       content: content, truncated: false, fullContentLength: content.count))
+            })
+        }
+
+        let actions = try recentTabActions(in: sut)
+        XCTAssertEqual(actions.map(\.title), ["current", "recent", "older"])
+        try XCTUnwrap(actions.first { $0.title == "current" }).performWithSender(nil, target: nil)
+        try XCTUnwrap(actions.first { $0.title == "recent" }).performWithSender(nil, target: nil)
+
+        XCTAssertEqual(strip.attachments.compactMap(\.tabAttachment?.tabId), ["current", "recent"])
+        let request = try XCTUnwrap(sut.takeTabAttachmentRequest())
+        defer { request.didConsume() }
+        let contexts = await request.contexts()
+        XCTAssertEqual(contexts.map(\.title), ["current", "recent"])
+        XCTAssertEqual(contexts.map(\.tabId), [nil, "recent"])
+    }
+
     func testRecentTabsStayInTheBrowsingModeOfTheNewTab() throws {
         let tabs = [makeTab(id: "normal"), makeTab(id: "fire", fire: true)]
 
@@ -453,18 +484,20 @@ final class IPadOmnibarAttachmentControllerTests: XCTestCase {
 
     // MARK: - Helpers
 
-    private func makeTabController(tabs: [Tab], mode: BrowsingMode = .normal, limit: Int? = 3) -> IPadOmnibarAttachmentController {
+    private func makeTabController(tabs: [Tab], mode: BrowsingMode = .normal, limit: Int? = 3, currentTabID: TabUID = "new-tab",
+                                   pageProvider: @escaping (Tab) -> MultiTabAttachmentPage? = { _ in nil }) -> IPadOmnibarAttachmentController {
         let controller = IPadOmnibarAttachmentController(store: store, pixelFiring: nil, tabAttachmentFeature: StubTabAttachmentFeature(limit: limit))
         controller.attachmentsStripView = strip
         controller.isTabSelectionAllowed = { true }
         tabDraft = IPadOmnibarDraft()
-        controller.bindDraft(tabDraft, tabAttachmentSource: .init(currentTabID: "new-tab", mode: mode, tabsProvider: { tabs }))
+        controller.bindDraft(tabDraft, tabAttachmentSource: .init(currentTabID: currentTabID, mode: mode,
+                                                                  tabsProvider: { tabs }, pageProvider: pageProvider))
         sut = controller
         return controller
     }
 
-    private func makeTab(id: TabUID, fire: Bool = false) -> Tab {
-        Tab(uid: id, link: Link(title: id, url: URL(string: "https://example.com/\(id)")!), fireTab: fire)
+    private func makeTab(id: TabUID, fire: Bool = false, lastViewed: Date? = nil) -> Tab {
+        Tab(uid: id, link: Link(title: id, url: URL(string: "https://example.com/\(id)")!), lastViewedDate: lastViewed, fireTab: fire)
     }
 
     private func recentTabActions(in controller: IPadOmnibarAttachmentController) throws -> [UIAction] {

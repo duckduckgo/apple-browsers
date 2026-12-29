@@ -95,6 +95,9 @@ struct SubscriptionSettingsViewV2: View {
         optionsView
             .onFirstAppear {
                 PixelKit.fire(Pixel.Event.ddgSubscriptionSettings, frequency: .debounce(seconds: 1))
+                if configuration == .expired && settingsViewModel.state.subscription.isWinBackEligible {
+                    PixelKit.fire(Pixel.Event.subscriptionWinBackOfferSubscriptionSettingsShown)
+                }
             }
             .task(id: hasActiveSubscription) {
                 await viewModel.refreshOnboardingState(hasActiveSubscription: hasActiveSubscription, isPIRAvailable: isPIRAvailable)
@@ -255,9 +258,6 @@ struct SubscriptionSettingsViewV2: View {
                                 .foregroundColor(Color.init(designSystemColor: .accentPrimary))
                         } else if isEligibleForWinBackCampaign {
                             resubscribeWithWinBackOfferView
-                                .onFirstAppear {
-                                    PixelKit.fire(Pixel.Event.subscriptionWinBackOfferSubscriptionSettingsShown)
-                                }
                         } else if settingsViewModel.isBlackFridayCampaignEnabled {
                             Text(UserText.blackFridayCampaignViewPlansCTA(discountPercent: settingsViewModel.blackFridayDiscountPercent))
                                 .daxBodyRegular()

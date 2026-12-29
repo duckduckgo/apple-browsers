@@ -400,46 +400,19 @@ final class DuckPlayerNativeUITests: UITestCase {
 
     private func openSerpWatchResult() {
         let deadline = ProcessInfo.processInfo.systemUptime + timeout
-        var remainingTime: TimeInterval { max(0, deadline - ProcessInfo.processInfo.systemUptime) }
         // Like the pinned pattern, the label must end with the video ID. Other page text can mention the same URL.
-        let isResultURL = NSPredicate(
-            format: "elementType == %d AND label ENDSWITH %@", XCUIElement.ElementType.link.rawValue, "watch?v=\(videoID)")
-        let isNoResultsMessage = NSPredicate(format: "label == %@", "No results found for \"\(videoTitle)\" site:youtube.com")
-        let webContent = app.webViews.descendants(matching: .any)
-        let resultURL = webContent.matching(isResultURL).firstMatch
-        let noResultsMessage = webContent.matching(isNoResultsMessage).firstMatch
+        let resultURL = app.webViews.links.matching(NSPredicate(format: "label ENDSWITH %@", "watch?v=\(videoID)")).firstMatch
         let retryLink = app.webViews.otherElements["Retry search without quotes:"].links["\(videoTitle) site:youtube.com"].firstMatch
-        let refreshButton = app.buttons["Browser.OmniBar.Button.Refresh"]
-        var didRetry = false
 
-        // Search sometimes finishes with no results for this query. Tap that page's own retry link once, within the same time limit.
-        // The Refresh button replaces Stop when loading ends. A video link ends the wait at once, even while the page is loading.
-        func pageOffersRetry() -> Bool {
-            noResultsMessage.exists && refreshButton.isHittableInAppWindow(in: app) && retryLink.isHittableInAppWindow(in: app)
+        // Search sometimes finishes with no results for this query. Follow that page's own retry link once, within the same time limit.
+        let listsVideoOrRetry = NSPredicate { _, _ in resultURL.exists || retryLink.exists }
+        if app.wait(for: listsVideoOrRetry, timeout: timeout), !resultURL.exists {
+            recordObservation("OBSERVED: Retrying the No results found search once without quotes")
+            retryLink.tapWhenHittable(in: app)
         }
-        var waitFoundVideo = false
-        let listsVideoOrOffersRetry = NSPredicate { _, _ in
-            waitFoundVideo = resultURL.exists
-            return waitFoundVideo || pageOffersRetry()
-        }
-        repeat {
-            // Retry only if the wait itself found the whole offer. The page can change after the wait, so check it again.
-            // Look for the video last, because it takes priority.
-            if app.wait(for: listsVideoOrOffersRetry, timeout: remainingTime),
-               !waitFoundVideo,
-               pageOffersRetry(),
-               !resultURL.exists,
-               remainingTime > 0 {
-                recordObservation("OBSERVED: Retrying the No results found search once without quotes")
-                retryLink.tap()
-                didRetry = true
-            }
-            // Like the retry, the video needs both the wait and a second look. Otherwise keep waiting until the same deadline.
-        } while !didRetry && remainingTime > 0 && !(waitFoundVideo && resultURL.exists)
         XCTAssertTrue(
-            resultURL.waitForExistence(timeout: remainingTime),
-            "Search did not list watch?v=\(videoID) within \(timeout)s. Retried without quotes: \(didRetry). "
-                + "Original no results message visible: \(noResultsMessage.exists)."
+            resultURL.waitForExistence(timeout: max(0, deadline - ProcessInfo.processInfo.systemUptime)),
+            "Search did not list watch?v=\(videoID) within \(timeout)s."
         )
         let titleLinks = app.webViews.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", videoTitle)).allElementsBoundByIndex
         let titleBelowWatchURL = titleLinks

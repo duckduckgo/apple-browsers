@@ -122,7 +122,7 @@ struct DefaultContextualDaxDialogViewFactory: ContextualDaxDialogsFactory {
                 pixelReporter.measureSubscriptionUpsellAccepted()
                 onGotItPressed()
                 onDismiss()
-                delegate.navigateToSubscriptionUpsellPurchasePage()
+                delegate.navigateToSubscriptionUpsellPurchasePage(variant: .standard)
             },
             declineAction: {
                 pixelReporter.measureSubscriptionUpsellDeclined()

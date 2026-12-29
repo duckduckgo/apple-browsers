@@ -18,7 +18,7 @@
 //
 
 import AIChat
-import Core
+import AppStatistics
 import Foundation
 import Suggestions
 import UIKit
@@ -207,6 +207,14 @@ extension MainViewController {
     /// a loaded page never act on the New Tab Page, so they cannot end a visit either.
     func endNewTabPageSessionWithCustomButton() {
         newTabPageSessionInstrumentation.visitEnded(terminalAction: .customButton)
+    }
+
+    func endNewTabPageSessionWithBackButton() {
+        newTabPageSessionInstrumentation.visitEnded(terminalAction: .backButton)
+    }
+
+    func endNewTabPageSessionWithForwardButton() {
+        newTabPageSessionInstrumentation.visitEnded(terminalAction: .forwardButton)
     }
 
     /// Ends the visit on a burn, whichever surface it was started from.

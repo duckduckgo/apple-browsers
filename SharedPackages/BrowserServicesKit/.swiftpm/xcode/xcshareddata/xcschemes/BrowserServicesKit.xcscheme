@@ -304,6 +304,16 @@
             skipped = "NO">
             <BuildableReference
                BuildableIdentifier = "primary"
+               BlueprintIdentifier = "OfflineGamesTests"
+               BuildableName = "OfflineGamesTests"
+               BlueprintName = "OfflineGamesTests"
+               ReferencedContainer = "container:">
+            </BuildableReference>
+         </TestableReference>
+         <TestableReference
+            skipped = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
                BlueprintIdentifier = "AutoconsentStatsTests"
                BuildableName = "AutoconsentStatsTests"
                BlueprintName = "AutoconsentStatsTests"

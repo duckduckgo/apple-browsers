@@ -19,7 +19,7 @@
 
 import XCTest
 import PrivacyConfig
-@testable import Core
+@testable import BrowserUtilities
 @testable import DuckDuckGo
 
 // MARK: - Mocks

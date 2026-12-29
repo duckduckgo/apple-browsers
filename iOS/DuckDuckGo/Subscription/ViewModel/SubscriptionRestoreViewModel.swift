@@ -20,7 +20,7 @@
 import Foundation
 import UserScript
 import Combine
-import Core
+import AppTelemetry
 import Subscription
 import BrowserServicesKit
 import PixelKit

@@ -80,7 +80,13 @@ final class DuckAIPromptPixelFiringTests: XCTestCase {
         (.subscriptionUpsellTriggered(currentTier: "free", requiredTier: "plus", flowType: "modal", origin: "funnel_addressbar_macos__modelpicker"),
          .aiChatAddressBarSubscriptionUpsellTriggered(currentTier: "free", requiredTier: "plus", flowType: "modal",
                                                       origin: "funnel_addressbar_macos__modelpicker")),
-        (.voiceChatOpened, nil)
+        (.voiceChatOpened, nil),
+        (.tabReadFailed(reason: .timeout, isDocument: false),
+         .aiChatPageContextExtractionFailed(reason: "timeout", trigger: "tab_content", latency: nil, contextType: "markdown")),
+        (.tabReadFailed(reason: .documentUnavailable, isDocument: true),
+         .aiChatPageContextExtractionFailed(reason: "document_unavailable", trigger: "tab_content", latency: nil, contextType: "pdf")),
+        (.pageContextErrorShown(error: .cantReadPage, reason: "timeout", tabCount: 1),
+         .aiChatAddressBarPageContextErrorShown(error: .cantReadPage, reason: "timeout", tabCount: 1))
     ]
 
     /// `nil` where `DuckAIPromptSurface` turns the feature off for the Prompt Bar — page context,
@@ -133,7 +139,9 @@ final class DuckAIPromptPixelFiringTests: XCTestCase {
         (.createImageSubmittedWithUnsupportedModel, .createImageSubmittedWithUnsupportedModel),
         (.subscriptionUpsellShown(origin: "x"), nil),
         (.subscriptionUpsellTriggered(currentTier: "free", requiredTier: "plus", flowType: "modal", origin: "x"), nil),
-        (.voiceChatOpened, .newVoiceChat)
+        (.voiceChatOpened, .newVoiceChat),
+        (.tabReadFailed(reason: .timeout, isDocument: false), nil),
+        (.pageContextErrorShown(error: .fileTooLarge, reason: "document_too_large", tabCount: 1), nil)
     ]
 
     /// Names are asserted as literals because the mapping tables build expected and actual from the
@@ -198,6 +206,53 @@ final class DuckAIPromptPixelFiringTests: XCTestCase {
             XCTAssertEqual(pixel.name, name)
             XCTAssertEqual(pixel.parameters, parameters, name)
         }
+    }
+
+    func testPageContextErrorPixelNameAndParameters() {
+        let pixel = AIChatPixel.aiChatAddressBarPageContextErrorShown(error: .fileTooLarge, reason: "document_too_large", tabCount: 2)
+
+        XCTAssertEqual(pixel.name, "aichat_addressbar_page_context_error_shown")
+        XCTAssertEqual(pixel.parameters, ["error": "file_too_large", "reason": "document_too_large", "tab_count": "some"])
+        XCTAssertEqual(AddressBarPromptPixelHandler.frequency(for: .pageContextErrorShown(error: .fileTooLarge, reason: "document_too_large", tabCount: 2)), .dailyAndCount)
+    }
+
+    func testNotSupportedInModelPixelHasNoReason() {
+        let pixel = AddressBarPromptPixelHandler.addressBarPixel(for: .pageContextErrorShown(error: .unsupportedType, reason: nil, tabCount: 2))
+
+        XCTAssertEqual(pixel?.name, "aichat_addressbar_page_context_error_shown")
+        XCTAssertEqual(pixel?.parameters, ["error": "unsupported_type", "tab_count": "some"])
+        XCTAssertNil(pixel?.parameters?["reason"])
+        XCTAssertEqual(AddressBarPromptPixelHandler.frequency(for: .pageContextErrorShown(error: .unsupportedType, reason: nil, tabCount: 2)), .dailyAndCount)
+    }
+
+    func testPageContextErrorTabCountIsBucketed() {
+        let buckets = [0: "one", 1: "one", 2: "some", 3: "some", 4: "many", 9: "many"]
+        for (count, bucket) in buckets {
+            XCTAssertEqual(AIChatPixel.aiChatAddressBarPageContextErrorShown(error: .cantReadPage, reason: "r", tabCount: count).parameters, ["error": "cant_read_page", "reason": "r", "tab_count": bucket], "\(count)")
+        }
+    }
+
+    func testReadFailuresMapToTheWindowsErrorAndReasonValues() {
+        let expected: [(AIChatTabReadFailure, String, String)] = [
+            (.unreadable(.timeout), "cant_read_page", "timeout"),
+            (.unreadable(.emptyContent), "cant_read_page", "empty_content"),
+            (.unreadable(.deserializeFailed), "cant_read_page", "deserialize_failed"),
+            (.unreadable(.scriptError), "cant_read_page", "deserialize_failed"),
+            (.unreadable(.noWebView), "cant_read_page", "no_webview"),
+            (.unreadable(.tabEvicted), "cant_read_page", "tab_evicted"),
+            (.unreadable(.documentUnavailable), "cant_read_page", "document_unavailable"),
+            (.unreadable(.navigationFailed), "cant_read_page", "navigation_failed"),
+            (.tooLarge, "file_too_large", "document_too_large")
+        ]
+        for (failure, error, reason) in expected {
+            XCTAssertEqual(failure.pageErrorPixel?.error.rawValue, error, "\(failure)")
+            XCTAssertEqual(failure.pageErrorPixel?.reason, reason, "\(failure)")
+        }
+    }
+
+    func testInvalidTabPDFHasNoPageErrorPixelValues() {
+        let failure = AIChatTabReadFailure.invalidFile(.init(reason: .encrypted, message: ""))
+        XCTAssertNil(failure.pageErrorPixel)
     }
 
     func testPastedTextCountIsBucketed() {

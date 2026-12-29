@@ -2,7 +2,7 @@
     "m_aichat_page_context_extraction_success": {
         "description": "Fired when Duck.ai page-context extraction produced usable content for the current page",
         "owners": ["Bunn"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction", "feature_lifecycle"],
         "suffixes": ["first_daily_count", "platform", "form_factor"],
         "parameters": [
             "appVersion",
@@ -17,7 +17,7 @@
     "m_aichat_page_context_extraction_failed": {
         "description": "Fired when Duck.ai page-context extraction was attempted but produced no usable content",
         "owners": ["Bunn"],
-        "triggers": ["other"],
+        "triggers": ["exception"],
         "suffixes": ["first_daily_count", "platform", "form_factor"],
         "parameters": [
             "appVersion",
@@ -59,7 +59,7 @@
     "m_aichat_page_context_extraction_prevented": {
         "description": "Fired when Duck.ai page-context extraction was skipped because the current page is not attachable (blocklisted media type or a native special page)",
         "owners": ["Bunn"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction", "feature_lifecycle"],
         "suffixes": ["first_daily_count", "platform", "form_factor"],
         "parameters": [
             "appVersion",

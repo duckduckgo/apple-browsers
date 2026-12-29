@@ -30,6 +30,8 @@ struct OnboardingConfiguration: Codable, Equatable {
     var platform: OnboardingPlatform
     /// The steps of each option of a branching step; sent to the segmented onboarding treatment only
     var paths: OnboardingPaths?
+    /// Where the segmented onboarding left off, sent after a relaunch
+    var resume: OnboardingResume?
 }
 
 /// Keyed by the step that branches, then by the option picked there
@@ -41,10 +43,29 @@ struct OnboardingPath: Codable, Equatable {
     var steps: [String]
 }
 
+/// The step that branched, the path picked there and the step to open in that path
+struct OnboardingResume: Codable, Equatable {
+    var step: String
+    var path: String
+    var substep: String
+}
+
 /// Defines the onboarding steps desired
 struct StepDefinitions: Codable, Equatable {
     var systemSettings: SystemSettings
     var getStarted: GetStarted
+    var themeVariantCustomization: Customize?
+
+    private enum CodingKeys: String, CodingKey {
+        case systemSettings
+        case getStarted
+        case themeVariantCustomization = "customize"
+    }
+}
+
+struct Customize: Codable, Equatable {
+    var rows: [String]
+    var themeVariant: String?
 }
 
 struct GetStarted: Codable, Equatable {

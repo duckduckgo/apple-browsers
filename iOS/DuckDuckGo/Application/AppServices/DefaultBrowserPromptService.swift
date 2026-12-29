@@ -20,7 +20,7 @@
 import UIKit
 import PrivacyConfig
 import Persistence
-import Core
+import InstallStatistics
 import SetDefaultBrowserCore
 import SetDefaultBrowserUI
 import SystemSettingsPiPTutorial

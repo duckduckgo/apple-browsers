@@ -20,7 +20,7 @@
 import WebKit
 import Common
 import FoundationExtensions
-import Core
+import AppTelemetry
 import PrivacyConfig
 import UserScript
 import PrivacyDashboard

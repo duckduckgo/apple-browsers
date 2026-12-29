@@ -20,6 +20,7 @@
 #if DEBUG || ALPHA
 
 import AIChat
+import Foundation
 import LaunchProfile
 
 /// Duck.ai settings, written through `AIChatUserSettingsStore` like a change in Settings. They persist.
@@ -40,6 +41,20 @@ extension IOSLaunchSettings {
                 store.set(toggle.toggle, isOn: isOn)
             }
         } + [defaultOmnibarMode(store), pageSummariesModel(store)]
+    }
+
+    static func resetDuckAIReleasePreferences(defaults: UserDefaults) -> LaunchSetting {
+        LaunchSetting("debug.duckAI.useDefaultBrowserPreferences",
+                      summary: "Clears saved Duck.ai browser shortcut and input preferences.") { (reset: Bool) in
+            guard reset else { return }
+            [
+                LegacyAiChatUserDefaultsKeys.isAIChatEnabledKey,
+                LegacyAiChatUserDefaultsKeys.showAIChatBrowsingMenuKey,
+                LegacyAiChatUserDefaultsKeys.showAIChatAddressBarKey,
+                LegacyAiChatUserDefaultsKeys.showAIChatTabSwitcherKey,
+                LegacyAiChatUserDefaultsKeys.showAIChatExperimentalSearchInputKey,
+            ].forEach { defaults.removeObject(forKey: $0) }
+        }
     }
 
     static func defaultOmnibarMode(_ store: AIChatUserSettingsStore) -> LaunchSetting {

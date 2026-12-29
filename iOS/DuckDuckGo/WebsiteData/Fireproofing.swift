@@ -17,7 +17,8 @@
 //  limitations under the License.
 //
 
-import Core
+import AppEnvironment
+import AppStatistics
 import Common
 import FoundationExtensions
 import Foundation

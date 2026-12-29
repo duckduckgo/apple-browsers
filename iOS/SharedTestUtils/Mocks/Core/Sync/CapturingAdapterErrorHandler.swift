@@ -18,7 +18,6 @@
 //
 
 import Foundation
-import Core
 @testable import DuckDuckGo
 
 class CapturingAdapterErrorHandler: SyncErrorHandling {

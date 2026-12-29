@@ -19,7 +19,8 @@
                     "long_press_link",
                     "tab_switcher_long_press",
                     "key_command",
-                    "ai_chat_header_plus_menu"
+                    "ai_chat_header_plus_menu",
+                    "recent_chats_widget"
                 ]
             }
         ]

@@ -24,7 +24,9 @@ let package = Package(
             resources: [
                 .process("Resources"),
                 .copy("SafariTestRunner")
-            ]),
+            ],
+            swiftSettings: [.enableExperimentalFeature("StrictConcurrency")]
+        ),
         .testTarget(
             name: "PerformanceTestTests",
             dependencies: ["PerformanceTest"])

@@ -212,6 +212,11 @@ extension NSPopover {
         popoverWindow?.contentView?.superview
     }
 
+    /// Lets `backgroundColor` paint a popover shown with `show(relativeTo:of:preferredEdge:)`. Call it once the popover is shown.
+    func attachBackgroundView() {
+        ensureBackgroundViewFrameIsVisible()
+    }
+
     private func ensureBackgroundViewFrameIsVisible() {
         guard let popoverFrameView else {
             return

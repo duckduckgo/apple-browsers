@@ -53,6 +53,7 @@ struct AutofillCreditCardDetailsView: View {
                 viewModel.selectedCell = nil
             }))
         .applyInsetGroupedListStyle()
+        .accessibilityIdentifier("Autofill.CreditCards.Details.List")
         .animation(.easeInOut, value: viewModel.viewMode)
         .navigationTitle(viewModel.navigationTitle)
         .navigationBarTitleDisplayMode(.inline)
@@ -186,6 +187,7 @@ struct AutofillCreditCardDetailsView: View {
         AutofillDeleteButtonCell(deleteButtonText: UserText.autofillCreditCardDetailsDeleteButton,
                                  confirmationTitle: UserText.autofillCreditCardDetailsDeleteConfirmationMessage,
                                  confirmationButtonTitle: UserText.autofillCreditCardDetailsDeleteConfirmationButtonTitle,
+                                 deleteButtonAccessibilityIdentifier: "Autofill.CreditCards.Details.Delete",
                                  onDelete: {
             viewModel.delete()
         })
@@ -269,6 +271,7 @@ private struct EditableCreditCardNumberCell: View {
             textField.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
             textField.keyboardType = .numberPad
             textField.placeholder = placeholder
+            textField.accessibilityIdentifier = "Field_CardNumber"
             textField.delegate = context.coordinator
             textField.pasteDelegate = context.coordinator
             textField.addTarget(context.coordinator, action: #selector(Coordinator.textFieldDidChange), for: .editingChanged)

@@ -19,7 +19,7 @@
 
 import Foundation
 import Subscription
-import Core
+import AppTelemetry
 import PixelKit
 
 public struct FreeTrialPixelHandler: FreeTrialPixelHandling {

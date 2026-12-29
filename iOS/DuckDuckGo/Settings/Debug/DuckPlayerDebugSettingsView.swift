@@ -19,7 +19,6 @@
 
 
 import SwiftUI
-import Core
 import DuckUI
 import DesignResourcesKit
 

@@ -143,7 +143,8 @@ final class WarnBeforeQuitOverlayPresenter {
 
         // Calculate balloon position and pass to view
         let balloonPosition: CGPoint
-        if let anchorView = anchorViewProvider?(), let window = anchorView.window {
+        // A hidden anchor, e.g. a tab bar cell while tabs show in the sidebar, falls back to the top center.
+        if let anchorView = anchorViewProvider?(), !anchorView.isHiddenOrHasHiddenAncestor, let window = anchorView.window {
             // Get anchor view's frame in screen coordinates
             let anchorFrameInWindow = anchorView.convert(anchorView.bounds, to: nil)
             let anchorFrameInScreen = window.convertToScreen(anchorFrameInWindow)

@@ -16,22 +16,30 @@
 //  limitations under the License.
 //
 
+import DDGNavigation
 import Foundation
 import Subscription
 import WebKit
 import Combine
 
+protocol StripeCheckoutNavigationHandling: AnyObject {
+    func mainFrameNavigationWillStart(to url: URL, from sourceURL: URL)
+}
+
+@MainActor
 protocol SubscriptionUserScriptProvider {
     var subscriptionUserScript: SubscriptionUserScript? { get }
+    var stripeCheckoutNavigationHandler: StripeCheckoutNavigationHandling? { get }
 }
 extension UserScripts: SubscriptionUserScriptProvider {}
 
 final class SubscriptionTabExtension: NSObject {
     private weak var webView: WKWebView?
     private weak var subscriptionUserScript: SubscriptionUserScript?
+    private weak var stripeCheckoutNavigationHandler: StripeCheckoutNavigationHandling?
     private var cancellables = Set<AnyCancellable>()
 
-    init(scriptsPublisher: some Publisher<UserScripts, Never>,
+    init(scriptsPublisher: some Publisher<some SubscriptionUserScriptProvider, Never>,
          webViewPublisher: some Publisher<WKWebView, Never>) {
 
         super.init()
@@ -46,13 +54,26 @@ final class SubscriptionTabExtension: NSObject {
         scriptsPublisher.sink { [weak self] scripts in
             Task { @MainActor in
                 self?.subscriptionUserScript = scripts.subscriptionUserScript
+                self?.stripeCheckoutNavigationHandler = scripts.stripeCheckoutNavigationHandler
                 self?.subscriptionUserScript?.webView = self?.webView
             }
         }.store(in: &cancellables)
     }
 }
 
-protocol SubscriptionProtocol: AnyObject {
+extension SubscriptionTabExtension: NavigationResponder {
+
+    @MainActor
+    func willStart(_ navigation: Navigation) {
+        let navigationAction = navigation.navigationAction
+        guard navigationAction.isForMainFrame else { return }
+
+        let sourceURL = (navigationAction.redirectHistory?.first ?? navigationAction).sourceFrame.url
+        stripeCheckoutNavigationHandler?.mainFrameNavigationWillStart(to: navigationAction.url, from: sourceURL)
+    }
+}
+
+protocol SubscriptionProtocol: AnyObject, NavigationResponder {
 }
 extension SubscriptionTabExtension: TabExtension, SubscriptionProtocol {
     func getPublicProtocol() -> SubscriptionProtocol { self }

@@ -63,7 +63,7 @@ actor ChromeWebStoreUpdateCoordinator {
          schedulerFactory: @escaping SchedulerFactory = { ChromeWebStorePeriodicScheduler(interval: $0) },
          initialState: ChromeWebStoreUpdateState = .init(),
          isEnabled: Bool = true,
-         now: @escaping @Sendable () -> Date = Date.init,
+         now: @escaping @Sendable () -> Date = { Date() },
          persistState: PersistState? = nil,
          resultHandler: ResultHandler? = nil,
          installedIdentifiers: @escaping IdentifiersProvider,

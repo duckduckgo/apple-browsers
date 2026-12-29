@@ -387,8 +387,6 @@ private final class MockAiChatsConfigProvider: NewTabPageOmnibarConfigProviding 
     var isReasoningEffortEnabled: Bool = false
     var selectedReasoningEffort: String?
     var selectedReasoningEffortPublisher: AnyPublisher<String?, Never> { Just(nil).eraseToAnyPublisher() }
-    var isVoiceChatAccessEnabled: Bool = false
-    var isVoiceChatAccessEnabledPublisher: AnyPublisher<Bool, Never> { Just(false).eraseToAnyPublisher() }
     var showAskAiSuggestion: Bool = true
     var showAskAiSuggestionPublisher: AnyPublisher<Bool, Never> { Just(true).eraseToAnyPublisher() }
     var isAIChatDeletionEnabled: Bool = false
@@ -402,6 +400,7 @@ private final class MockAiChatsConfigProvider: NewTabPageOmnibarConfigProviding 
     var suggestedPromptsPublisher: AnyPublisher<Void, Never> { Empty<Void, Never>().eraseToAnyPublisher() }
     var promptSuggestions: NewTabPageDataModel.OmnibarPromptSuggestions?
     var promptSuggestionsPublisher: AnyPublisher<Void, Never> { Empty<Void, Never>().eraseToAnyPublisher() }
+    var isPdfInspectionEnabled: Bool = false
     var isPastedTextEnabled: Bool = false
     var pastedTextLimits: NewTabPageDataModel.OmnibarPastedTextLimits?
     var pastedTextConfigPublisher: AnyPublisher<Void, Never> { Empty<Void, Never>().eraseToAnyPublisher() }

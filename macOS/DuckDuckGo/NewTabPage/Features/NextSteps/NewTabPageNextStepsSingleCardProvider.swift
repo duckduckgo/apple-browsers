@@ -56,6 +56,7 @@ final class NewTabPageNextStepsSingleCardProvider: NewTabPageNextStepsCardsProvi
     private let subscriptionCardVisibilityManager: HomePageSubscriptionCardVisibilityManaging
     private let syncService: DDGSyncing?
     private let adBlockingAvailability: AdBlockingAvailabilityProviding
+    private let passwordManagerPromoOfferDecider: PasswordManagerPromoOfferDeciding
 
     private let scheduler: AnySchedulerOf<DispatchQueue>
 
@@ -80,6 +81,11 @@ final class NewTabPageNextStepsSingleCardProvider: NewTabPageNextStepsCardsProvi
         static let maxVisibleCards = 3
     }
 
+    /// Placeholder in the `passwordManagerInstall` card's summary, spelled as in the New Tab Page's strings.
+    private enum PasswordManagerInstallPlaceholder {
+        static let extensionName = "extensionName"
+    }
+
     /// Which card level to show first in the list of cards.
     /// This is used to swap the card order after `cardLevel1DemonstrationDays` have passed.
     private var firstCardLevel: NewTabPageDataModel.CardLevel {
@@ -94,6 +100,7 @@ final class NewTabPageNextStepsSingleCardProvider: NewTabPageNextStepsCardsProvi
 
     /// Cards for the card list sorted in default order, grouped according to their level.
     private let defaultAdvancedCards = [
+        LeveledCard(cardID: .passwordManagerInstall, level: .level2),
         LeveledCard(cardID: .personalizeBrowser, level: .level1),
         LeveledCard(cardID: .emailProtection, level: .level1),
         LeveledCard(cardID: .defaultApp, level: .level2),
@@ -101,6 +108,7 @@ final class NewTabPageNextStepsSingleCardProvider: NewTabPageNextStepsCardsProvi
         LeveledCard(cardID: .addAppToDockMac, level: .level2),
         LeveledCard(cardID: .bringStuff, level: .level2),
         LeveledCard(cardID: .sync, level: .level1),
+        LeveledCard(cardID: .passwordManagerDiscover, level: .level1),
         LeveledCard(cardID: .subscription, level: .level2)
     ]
 
@@ -117,6 +125,19 @@ final class NewTabPageNextStepsSingleCardProvider: NewTabPageNextStepsCardsProvi
     }
 
     @Published private var cardList: [NewTabPageDataModel.CardID] = []
+
+    /// Refreshed with the card list, so the password manager cards and the offer always agree.
+    private var passwordManagerOffer: PasswordManagerPromoOffer?
+
+    func replacements(for card: NewTabPageDataModel.CardID) -> [String: String]? {
+        guard card == .passwordManagerInstall, case .install(let listing, _) = passwordManagerOffer else { return nil }
+        return [PasswordManagerInstallPlaceholder.extensionName: listing.shortName]
+    }
+
+    func iconUri(for card: NewTabPageDataModel.CardID) -> String? {
+        guard card == .passwordManagerInstall, case .install(let listing, _) = passwordManagerOffer else { return nil }
+        return ExtensionIcon(entry: listing.entry)?.url.absoluteString
+    }
 
     var isNextStepsCardsComplete: Bool {
         appearancePreferences.isContinueSetUpCardsViewOutdated || appearancePreferences.continueSetUpCardsClosed
@@ -166,6 +187,8 @@ final class NewTabPageNextStepsSingleCardProvider: NewTabPageNextStepsCardsProvi
          subscriptionCardVisibilityManager: HomePageSubscriptionCardVisibilityManaging,
          syncService: DDGSyncing?,
          adBlockingAvailability: AdBlockingAvailabilityProviding,
+         passwordManagerPromoOfferDecider: PasswordManagerPromoOfferDeciding,
+         passwordManagerPromoOfferChanges: AnyPublisher<Void, Never>,
          scheduler: AnySchedulerOf<DispatchQueue> = DispatchQueue.main.eraseToAnyScheduler()) {
         self.cardActionHandler = cardActionHandler
         self.pixelHandler = pixelHandler
@@ -182,9 +205,12 @@ final class NewTabPageNextStepsSingleCardProvider: NewTabPageNextStepsCardsProvi
         self.subscriptionCardVisibilityManager = subscriptionCardVisibilityManager
         self.syncService = syncService
         self.adBlockingAvailability = adBlockingAvailability
+        self.passwordManagerPromoOfferDecider = passwordManagerPromoOfferDecider
+        self.passwordManagerOffer = MainActor.assumeMainThread(passwordManagerPromoOfferDecider.decideOffer)
         self.scheduler = scheduler
 
         observeCardVisibilityChanges()
+        observePasswordManagerPromoOfferChanges(passwordManagerPromoOfferChanges)
         observeKeyWindowChanges()
         observeNewTabPageWebViewDidAppear()
         observeNextStepsCardsDebugReset()
@@ -230,7 +256,9 @@ private extension NewTabPageNextStepsSingleCardProvider {
     ///   - updateOrder: When true, refreshes the full visible stack (NTP appear only). Mid-session refreshes prune the current stack without reordering.
     ///   - recordNewCardImpression: Whether to record an impression for the newly visible card if the first card in the list has changed after the refresh. Defaults to true.
     func refreshCardList(updateOrder: Bool = false, recordNewCardImpression: Bool = true) {
-        let cards = visibleCards(updateOrder: updateOrder)
+        let didOfferChange = refreshPasswordManagerOffer()
+        var cards = visibleCards(updateOrder: updateOrder)
+        showPasswordManagerInstallCardFirst(in: &cards, ifOfferChanged: didOfferChange)
 
         if cards.isEmpty && !hasRemainingEligibleCards() {
             appearancePreferences.continueSetUpCardsClosed = true
@@ -262,7 +290,7 @@ private extension NewTabPageNextStepsSingleCardProvider {
     /// the updated stack and order back to the persistor.
     func refreshVisibleStackWithAdvancedOrdering() -> [NewTabPageDataModel.CardID] {
         let currentDayIdentifier = appearancePreferences.nextStepsCardsDemonstrationDays
-        var resolvedOrder = persistor.orderedCardIDs ?? defaultAdvancedCards.map(\.cardID)
+        var resolvedOrder = savedCardOrder()
         let didLevelSwap = applyLevelSwapIfNeeded(to: &resolvedOrder)
 
         let isNewDay = persistor.visibleStackDayIdentifier != currentDayIdentifier
@@ -406,11 +434,16 @@ private extension NewTabPageNextStepsSingleCardProvider {
             return syncService?.featureFlags.contains(.all) == true && syncService?.authState == .inactive
         case .youtubeAdBlocking:
             return adBlockingAvailability.isEnabled
+        case .passwordManagerDiscover:
+            return passwordManagerOffer == .discover
+        case .passwordManagerInstall:
+            if case .install = passwordManagerOffer { return true }
+            return false
         }
     }
 
     func hasRemainingEligibleCards() -> Bool {
-        let ordered = persistor.orderedCardIDs ?? defaultAdvancedCards.map(\.cardID)
+        let ordered = savedCardOrder()
         return ordered.contains(where: shouldShowCard)
     }
 
@@ -449,6 +482,15 @@ private extension NewTabPageNextStepsSingleCardProvider {
             .combineLatest(appearancePreferences.$didChangeAnyNewTabPageCustomizationSetting.removeDuplicates())
             .receive(on: DispatchQueue.main)
             .sink { [weak self] _ in
+                self?.refreshCardList()
+            }
+            .store(in: &cancellables)
+    }
+
+    func observePasswordManagerPromoOfferChanges(_ offerChanges: AnyPublisher<Void, Never>) {
+        offerChanges
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] in
                 self?.refreshCardList()
             }
             .store(in: &cancellables)
@@ -496,6 +538,46 @@ private extension NewTabPageNextStepsSingleCardProvider {
                 self?.cardList = []
             }
             .store(in: &cancellables)
+    }
+}
+
+// MARK: Password manager cards
+
+private extension NewTabPageNextStepsSingleCardProvider {
+
+    /// The saved card order, or the default one. An order saved before the password manager cards existed
+    /// gets them where the default order has them: install first, discover right after `sync`.
+    func savedCardOrder() -> [NewTabPageDataModel.CardID] {
+        guard var order = persistor.orderedCardIDs else {
+            return defaultAdvancedCards.map(\.cardID)
+        }
+        if !order.contains(.passwordManagerInstall) {
+            order.insert(.passwordManagerInstall, at: 0)
+        }
+        if !order.contains(.passwordManagerDiscover) {
+            order.insert(.passwordManagerDiscover, after: .sync)
+        }
+        return order
+    }
+
+    /// Decides the offer again, and returns whether it changed.
+    func refreshPasswordManagerOffer() -> Bool {
+        let previousOffer = passwordManagerOffer
+        passwordManagerOffer = MainActor.assumeMainThread(passwordManagerPromoOfferDecider.decideOffer)
+        return passwordManagerOffer != previousOffer
+    }
+
+    /// Puts the install card first in today's stack when the offer changed, so a new offer doesn't wait for the next day's refill.
+    /// - Note: Unless today's stack is already exhausted
+    func showPasswordManagerInstallCardFirst(in visibleStack: inout [NewTabPageDataModel.CardID], ifOfferChanged didOfferChange: Bool) {
+        guard didOfferChange,
+              shouldShowCard(.passwordManagerInstall),
+              !visibleStack.isEmpty,
+              !visibleStack.contains(.passwordManagerInstall) else {
+            return
+        }
+        visibleStack = Array(([.passwordManagerInstall] + visibleStack).prefix(Constants.maxVisibleCards))
+        persistor.dailyVisibleStack = visibleStack
     }
 }
 

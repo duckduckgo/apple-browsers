@@ -508,16 +508,16 @@ private final class RecordingFaviconStore: FaviconStoring, @unchecked Sendable {
         // Suspend a few times so a concurrent insert's removal can interleave before this save records —
         // exactly the window that produces duplicate rows when store writes aren't serialized.
         for _ in 0..<4 { await Task.yield() }
-        lock.lock()
-        savedFavicons.append(contentsOf: favicons)
-        lock.unlock()
+        lock.withLock {
+            savedFavicons.append(contentsOf: favicons)
+        }
     }
 
     func removeFavicons(_ favicons: [Favicon]) async throws {
         let identifiers = Set(favicons.map(\.identifier))
-        lock.lock()
-        savedFavicons.removeAll { identifiers.contains($0.identifier) }
-        lock.unlock()
+        lock.withLock {
+            savedFavicons.removeAll { identifiers.contains($0.identifier) }
+        }
     }
 
     func loadFaviconReferences() async throws -> ([FaviconHostReference], [FaviconUrlReference]) { ([], []) }

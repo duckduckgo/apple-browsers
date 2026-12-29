@@ -18,7 +18,6 @@
 //
 
 import PrivacyConfig
-import Core
 import Combine
 import FeatureFlags_iOS
 
@@ -28,6 +27,9 @@ final class MockFeatureFlagger: FeatureFlagger {
     var localOverrides: FeatureFlagLocalOverriding?
 
     var enabledFeatureFlags: [FeatureFlag] = []
+
+    /// The cohort `resolveCohort(for:allowOverride:)` enrolls the device in, by flag. Enrolling moves it to `assignedCohorts`.
+    var resolvedCohorts: [FeatureFlag: any FeatureFlagCohortDescribing] = [:]
 
     private let updatesSubject = PassthroughSubject<Void, Never>()
 
@@ -73,13 +75,22 @@ final class MockFeatureFlagger: FeatureFlagger {
 
     private(set) var didCallResolveCohort: Bool = false
 
+
     func resolveCohort<Flag>(for featureFlag: Flag, allowOverride: Bool) -> (any FeatureFlagCohortDescribing)? where Flag: FeatureFlagDescribing {
         didCallResolveCohort = true
-        return nil
+        guard let flag = featureFlag as? FeatureFlag else { return nil }
+        if let assigned = assignedCohorts[flag] { return assigned }
+        guard let cohort = resolvedCohorts[flag] else { return nil }
+        assignedCohorts[flag] = cohort
+        return cohort
     }
 
+    /// Cohorts `assignedCohort(for:allowOverride:)` returns, by flag.
+    var assignedCohorts: [FeatureFlag: any FeatureFlagCohortDescribing] = [:]
+
     func assignedCohort<Flag: FeatureFlagDescribing>(for featureFlag: Flag, allowOverride: Bool) -> (any FeatureFlagCohortDescribing)? {
-        return nil
+        guard let flag = featureFlag as? FeatureFlag else { return nil }
+        return assignedCohorts[flag]
     }
 
     var allActiveExperiments: Experiments { [:] }

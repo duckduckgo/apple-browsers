@@ -68,16 +68,6 @@ final class AttachmentPrivacyDisclosureTests: XCTestCase {
         XCTAssertFalse(store.hasShown)
     }
 
-    // MARK: - The kill switch
-
-    func testNothingIsAllowedWithTheFlagOff() {
-        let disclosure = makeDisclosure(isEnabled: false)
-
-        XCTAssertFalse(disclosure.canShow)
-        XCTAssertFalse(disclosure.claim())
-        XCTAssertFalse(store.hasShown)
-    }
-
     // MARK: - Taking over the web app's flag
 
     func testWebFlagIsAdopted() {
@@ -179,33 +169,6 @@ final class AttachmentPrivacyDisclosureTests: XCTestCase {
         XCTAssertFalse(makeDisclosure().canShow)
     }
 
-    /// With the flag off nothing is read or recorded, so the web app keeps owning it.
-    func testNothingIsRecordedWithTheFlagOff() {
-        webStorage.entries[AttachmentPrivacyDisclosure.webEntryKey] = true
-        let disabled = makeDisclosure(isEnabled: false)
-
-        _ = disabled.canShow
-        disabled.claim()
-
-        XCTAssertFalse(store.hasShown)
-    }
-
-    /// The native omnibar holds one of these for the window's lifetime, so the instance built with
-    /// the flag off has to adopt the web flag itself once it flips.
-    func testTheWebFlagIsAdoptedByAnInstanceThatOutlivesTheFlagFlip() {
-        let flagger = MockFeatureFlagger(
-            featuresStub: [FeatureFlag.aiChatAttachmentPrivacyDisclosure.rawValue: false]
-        )
-        let disclosure = AttachmentPrivacyDisclosure(store: store, webKeySource: webStorage, featureFlagger: flagger)
-        _ = disclosure.canShow
-
-        webStorage.entries[AttachmentPrivacyDisclosure.webEntryKey] = true
-        flagger.featuresStub = [FeatureFlag.aiChatAttachmentPrivacyDisclosure.rawValue: true]
-
-        XCTAssertFalse(disclosure.canShow)
-        XCTAssertFalse(disclosure.claim())
-    }
-
     // MARK: - Reset
 
     func testResetClearsTheState() {
@@ -238,19 +201,12 @@ final class AttachmentPrivacyDisclosureTests: XCTestCase {
 
     // MARK: -
 
-    private func makeDisclosure(isEnabled: Bool = true) -> AttachmentPrivacyDisclosure {
-        makeDisclosure(webKeySource: webStorage, isEnabled: isEnabled)
+    private func makeDisclosure() -> AttachmentPrivacyDisclosure {
+        makeDisclosure(webKeySource: webStorage)
     }
 
-    private func makeDisclosure(webKeySource: DuckAiNativeStorageHandling?,
-                                isEnabled: Bool = true) -> AttachmentPrivacyDisclosure {
-        AttachmentPrivacyDisclosure(
-            store: store,
-            webKeySource: webKeySource,
-            featureFlagger: MockFeatureFlagger(
-                featuresStub: [FeatureFlag.aiChatAttachmentPrivacyDisclosure.rawValue: isEnabled]
-            )
-        )
+    private func makeDisclosure(webKeySource: DuckAiNativeStorageHandling?) -> AttachmentPrivacyDisclosure {
+        AttachmentPrivacyDisclosure(store: store, webKeySource: webKeySource)
     }
 }
 
@@ -265,10 +221,7 @@ final class AttachmentPrivacyDisclosureGateTests: XCTestCase {
         gate = AttachmentPrivacyDisclosureGate(
             disclosure: AttachmentPrivacyDisclosure(
                 store: store,
-                webKeySource: nil,
-                featureFlagger: MockFeatureFlagger(
-                    featuresStub: [FeatureFlag.aiChatAttachmentPrivacyDisclosure.rawValue: true]
-                )
+                webKeySource: nil
             )
         )
     }

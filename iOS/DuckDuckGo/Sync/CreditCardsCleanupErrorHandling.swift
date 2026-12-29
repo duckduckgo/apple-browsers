@@ -17,12 +17,13 @@
 //  limitations under the License.
 //
 
+import AppExtensionTelemetry
 import Foundation
 import BrowserServicesKit
 import Common
 import FoundationExtensions
 import Persistence
-import Core
+import AppTelemetry
 import PixelKit
 
 public class CreditCardsCleanupErrorHandling: EventMapping<CreditCardsCleanupError> {

@@ -65,11 +65,17 @@ final class BrowserToolScope {
     }
 
     func canRead(_ tab: Tab) -> Bool {
-        guard contains(tab), let url = tab.link?.url,
-              ["http", "https"].contains(url.scheme?.lowercased() ?? "") else {
-            return false
+        unreadableReason(tab) == nil
+    }
+
+    /// Nil when the tools may read the tab.
+    func unreadableReason(_ tab: Tab) -> BrowserToolUnavailableReason? {
+        guard contains(tab) else { return .other }
+        guard let url = tab.link?.url, ["http", "https"].contains(url.scheme?.lowercased() ?? "") else {
+            return tab.isAITab ? .duckAITab : .nonWebTab
         }
-        return !AIChatTabMetadata.shouldExcludeFromTabPicker(url)
+        guard !AIChatTabMetadata.shouldExcludeFromTabPicker(url) else { return url.isDuckAIURL ? .duckAITab : .excludedPage }
+        return nil
     }
 
     func revoke() {

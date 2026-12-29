@@ -46,6 +46,13 @@
   <span id="geo-result" aria-label="geo result">not asked</span>
 </div>
 
+<div class="row">
+  <button id="camera" aria-label="ask for camera">ask for camera</button>
+  <button id="microphone" aria-label="ask for microphone">ask for microphone</button>
+  <button id="camera-microphone" aria-label="ask for camera and microphone">ask for camera and microphone</button>
+  <span id="media-result" aria-label="media result">not asked</span>
+</div>
+
 <ol id="list" aria-label="long list"></ol>
 <p id="bottom" aria-label="bottom marker">bottom of page</p>
 
@@ -81,6 +88,21 @@
       { timeout: 15000 }
     );
   });
+  // granted:<video tracks>v<audio tracks>a, so a proof sees what the page actually got; denied is NotAllowedError.
+  for (const [id, constraints] of [["camera", {video: true}], ["microphone", {audio: true}],
+                                   ["camera-microphone", {video: true, audio: true}]]) {
+    document.getElementById(id).addEventListener("click", async () => {
+      const out = document.getElementById("media-result");
+      out.textContent = "asking";
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia(constraints);
+        out.textContent = `granted:${stream.getVideoTracks().length}v${stream.getAudioTracks().length}a`;
+        stream.getTracks().forEach((t) => t.stop());
+      } catch (err) {
+        out.textContent = err.name === "NotAllowedError" ? "denied" : `error:${err.name}`;
+      }
+    });
+  }
   const list = document.getElementById("list");
   for (let i = 1; i <= 60; i++) {
     const li = document.createElement("li");

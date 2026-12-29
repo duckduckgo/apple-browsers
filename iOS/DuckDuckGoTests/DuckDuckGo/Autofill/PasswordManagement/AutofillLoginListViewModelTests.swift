@@ -24,7 +24,7 @@ import Combine
 import PrivacyConfig
 import PrivacyConfigTestsUtils
 @testable import DuckDuckGo
-@testable import Core
+@testable import EmbeddedPrivacyConfiguration
 import BrowserServicesKit
 @testable import Common
 @_spi(Testing) import Persistence

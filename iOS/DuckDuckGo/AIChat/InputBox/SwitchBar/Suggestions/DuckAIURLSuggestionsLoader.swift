@@ -27,7 +27,7 @@ import Suggestions
 @MainActor
 final class DuckAIURLSuggestionsLoader {
 
-    static let defaultMaxResults = 3
+    nonisolated static let defaultMaxResults = 3
 
     @Published private(set) var topURLs: [Suggestion] = []
 

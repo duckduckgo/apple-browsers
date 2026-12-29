@@ -41,15 +41,18 @@ struct AIChatContextualAttachMoreTabsFeature: AIChatContextualAttachMoreTabsFeat
     private let featureFlagger: any FeatureFlagger
     private let aiChatSettings: AIChatSettingsProvider
     private let devicePlatform: DevicePlatformProviding.Type
+    private let unifiedToggleInputFeature: UnifiedToggleInputFeatureProviding
     private let promotionStore: UTIMultiTabPromotionDisplayStoring
 
     init(featureFlagger: any FeatureFlagger = AppDependencyProvider.shared.featureFlagger,
          aiChatSettings: AIChatSettingsProvider = AIChatSettings(),
          devicePlatform: DevicePlatformProviding.Type = DevicePlatform.self,
+         unifiedToggleInputFeature: UnifiedToggleInputFeatureProviding = UnifiedToggleInputFeature(),
          promotionStore: UTIMultiTabPromotionDisplayStoring = UTIMultiTabPromotionDisplayStore()) {
         self.featureFlagger = featureFlagger
         self.aiChatSettings = aiChatSettings
         self.devicePlatform = devicePlatform
+        self.unifiedToggleInputFeature = unifiedToggleInputFeature
         self.promotionStore = promotionStore
     }
 
@@ -78,15 +81,21 @@ struct AIChatContextualAttachMoreTabsFeature: AIChatContextualAttachMoreTabsFeat
     }
 #endif
 
-    /// Shared attachment styling also applies on iPad, where attaching other tabs is unavailable.
+    /// Attachment styling also applies to the contextual input when the full-tab native input is unavailable.
     var usesCompactAttachmentLayout: Bool {
         featureFlagger.isFeatureOn(.aiChatContextualAttachMoreTabs)
     }
 
     var state: AIChatContextualAttachMoreTabsState {
-        guard devicePlatform.isIphone,
-              featureFlagger.isFeatureOn(.aiChatContextualAttachMoreTabs) else {
+        guard featureFlagger.isFeatureOn(.aiChatContextualAttachMoreTabs) else {
             return .unavailable
+        }
+
+        if !devicePlatform.isIphone {
+            guard unifiedToggleInputFeature.isFullTabChatInputAvailable,
+                  featureFlagger.isFeatureOn(.aiChatTabSwitcherMenus) else {
+                return .unavailable
+            }
         }
 
         return .available(maximumTabAttachmentCount: aiChatSettings.aiChatAttachMoreTabsLimit)

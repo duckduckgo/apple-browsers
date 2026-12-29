@@ -27,6 +27,7 @@ public final class DistributedNavigationDelegate: NSObject {
 
     internal var responders = ResponderChain()
     private var customDelegateMethodHandlers = [Selector: any AnyResponderRef]()
+    private let releasedHandlerMessageSink = ReleasedHandlerMessageSink()
 
     /// approved navigation before `navigationDidStart` event received (useful for authentication challenge and redirect events)
     @MainActor
@@ -1140,6 +1141,7 @@ extension DistributedNavigationDelegate {
         let selector = NSSelectorFromString(selectorStr)
         assert(customDelegateMethodHandlers[selector] == nil)
         assert((handler.ref.responder as? NSObject)!.responds(to: selector))
+        assert(canBeDropped(selector, in: handler.ref.responder as? NSObject), "\(selectorStr) can't be dropped safely once its handler is gone")
         customDelegateMethodHandlers[selector] = handler.ref
     }
 
@@ -1157,7 +1159,36 @@ extension DistributedNavigationDelegate {
     }
 
     public override func forwardingTarget(for selector: Selector!) -> Any? {
-        return customDelegateMethodHandlers[selector]?.responder
+        guard let handler = customDelegateMethodHandlers[selector] else { return nil }
+        // WebKit caches `responds(to:)` when the delegate is set, so it keeps sending
+        // the message after a weak handler is released; returning nil would crash.
+        return handler.responder ?? releasedHandlerMessageSink
+    }
+
+    /// A dropped message must not owe WebKit anything: no return value and no completion block to call.
+    private func canBeDropped(_ selector: Selector, in object: NSObject?) -> Bool {
+        guard let object, let method = class_getInstanceMethod(type(of: object), selector) else { return false }
+        func typeEncoding(_ encoding: UnsafeMutablePointer<CChar>) -> String {
+            defer { free(encoding) }
+            return String(cString: encoding)
+        }
+        guard typeEncoding(method_copyReturnType(method)) == "v" else { return false }
+        // Arguments 0 and 1 are self and _cmd
+        return (2..<method_getNumberOfArguments(method)).allSatisfy { index in
+            method_copyArgumentType(method, index).map { !typeEncoding($0).hasPrefix("@?") } ?? true
+        }
+    }
+
+}
+
+/// Swallows custom delegate messages whose handler has been released.
+/// Its no-op method ignores the arguments, which is only safe for methods returning Void
+/// and taking no completion block, so `registerCustomDelegateMethodHandler` asserts that.
+private final class ReleasedHandlerMessageSink: NSObject {
+
+    override class func resolveInstanceMethod(_ selector: Selector!) -> Bool {
+        let noop: @convention(block) (AnyObject) -> Void = { _ in }
+        return class_addMethod(self, selector, imp_implementationWithBlock(noop), "v@:")
     }
 
 }

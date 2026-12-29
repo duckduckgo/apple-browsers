@@ -20,7 +20,6 @@
 import Foundation
 import Combine
 import BrowserServicesKit
-import Core
 import PrivacyConfig
 import FeatureFlags_iOS
 

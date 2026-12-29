@@ -105,7 +105,7 @@
     "m_mac_suggestion_submitted_mouse": {
         "description": "Fired when user selects a suggestion by clicking with the mouse",
         "owners": ["Bunn"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["first_daily_count"],
         "parameters": [
             "appVersion",
@@ -122,7 +122,7 @@
     "m_mac_suggestion_submitted_keyboard": {
         "description": "Fired when user selects a suggestion by pressing enter",
         "owners": ["Bunn"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["first_daily_count"],
         "parameters": [
             "appVersion",

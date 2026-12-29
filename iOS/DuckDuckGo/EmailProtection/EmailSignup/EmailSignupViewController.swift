@@ -21,7 +21,9 @@ import UIKit
 import BrowserServicesKit
 import Common
 import FoundationExtensions
-import Core
+import AppStatistics
+import AppTelemetry
+import BrowserPrivacy
 import Networking
 import PrivacyConfig
 import UserScript

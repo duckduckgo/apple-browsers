@@ -16,26 +16,13 @@
 //  limitations under the License.
 //
 
-import FeatureFlags_macOS
-import PrivacyConfig
 import XCTest
 
 @testable import DuckDuckGo_Privacy_Browser
 
 final class DuckAiVoiceChatShieldScopeTests: XCTestCase {
 
-    private var flagger: MockFeatureFlagger!
     private let duckAiHost = URL.duckAi.host!
-
-    override func setUp() {
-        super.setUp()
-        flagger = MockFeatureFlagger()
-    }
-
-    override func tearDown() {
-        flagger = nil
-        super.tearDown()
-    }
 
     private func isOnlyMicInPlay(
         domain: String = "duck.ai",
@@ -47,65 +34,39 @@ final class DuckAiVoiceChatShieldScopeTests: XCTestCase {
             domain: domain,
             usedPermissions: used,
             persistedPermissionTypes: persisted,
-            featureFlagger: flagger,
             aiChatHost: aiChatHost
         )
-    }
-
-    // MARK: - Flag gates the predicate
-
-    func testWhenFlagOffThenReturnsFalseEvenOnDuckAiWithOnlyMic() {
-        flagger.featuresStub[FeatureFlag.aiChatNativeVoicePermissionFlow.rawValue] = false
-        var used = Permissions()
-        used[.microphone] = .active
-
-        XCTAssertFalse(isOnlyMicInPlay(used: used))
-    }
-
-    func testWhenFlagAbsentFromStubThenReturnsFalse() {
-        // MockFeatureFlagger returns `false` for unknown keys; this guards the contract.
-        XCTAssertFalse(isOnlyMicInPlay())
     }
 
     // MARK: - Domain scoping
 
     func testWhenDomainIsNotAiChatHostThenReturnsFalse() {
-        flagger.featuresStub[FeatureFlag.aiChatNativeVoicePermissionFlow.rawValue] = true
-
         XCTAssertFalse(isOnlyMicInPlay(domain: "example.com"))
         XCTAssertFalse(isOnlyMicInPlay(domain: "duckduckgo.com"))
     }
 
     func testWhenAIChatHostIsNilThenReturnsFalse() {
-        flagger.featuresStub[FeatureFlag.aiChatNativeVoicePermissionFlow.rawValue] = true
-
         XCTAssertFalse(isOnlyMicInPlay(aiChatHost: nil))
     }
 
     // MARK: - Positive cases (only mic, or nothing)
 
-    func testWhenFlagOnAndDuckAiAndNoPermissionsThenReturnsTrue() {
-        flagger.featuresStub[FeatureFlag.aiChatNativeVoicePermissionFlow.rawValue] = true
-
+    func testWhenDuckAiAndNoPermissionsThenReturnsTrue() {
         XCTAssertTrue(isOnlyMicInPlay())
     }
 
-    func testWhenFlagOnAndDuckAiAndOnlyMicUsedThenReturnsTrue() {
-        flagger.featuresStub[FeatureFlag.aiChatNativeVoicePermissionFlow.rawValue] = true
+    func testWhenDuckAiAndOnlyMicUsedThenReturnsTrue() {
         var used = Permissions()
         used[.microphone] = .active
 
         XCTAssertTrue(isOnlyMicInPlay(used: used))
     }
 
-    func testWhenFlagOnAndDuckAiAndOnlyMicPersistedThenReturnsTrue() {
-        flagger.featuresStub[FeatureFlag.aiChatNativeVoicePermissionFlow.rawValue] = true
-
+    func testWhenDuckAiAndOnlyMicPersistedThenReturnsTrue() {
         XCTAssertTrue(isOnlyMicInPlay(persisted: [.microphone]))
     }
 
-    func testWhenFlagOnAndDuckAiAndMicUsedAndPersistedThenReturnsTrue() {
-        flagger.featuresStub[FeatureFlag.aiChatNativeVoicePermissionFlow.rawValue] = true
+    func testWhenDuckAiAndMicUsedAndPersistedThenReturnsTrue() {
         var used = Permissions()
         used[.microphone] = .active
 
@@ -115,7 +76,6 @@ final class DuckAiVoiceChatShieldScopeTests: XCTestCase {
     // MARK: - Non-mic permissions block the short-circuit
 
     func testWhenNonMicPermissionUsedThenReturnsFalse() {
-        flagger.featuresStub[FeatureFlag.aiChatNativeVoicePermissionFlow.rawValue] = true
         var used = Permissions()
         used[.notification] = .active
 
@@ -123,8 +83,6 @@ final class DuckAiVoiceChatShieldScopeTests: XCTestCase {
     }
 
     func testWhenNonMicPermissionPersistedThenReturnsFalse() {
-        flagger.featuresStub[FeatureFlag.aiChatNativeVoicePermissionFlow.rawValue] = true
-
         XCTAssertFalse(isOnlyMicInPlay(persisted: [.notification]))
     }
 
@@ -132,7 +90,6 @@ final class DuckAiVoiceChatShieldScopeTests: XCTestCase {
     /// play, the predicate must return `false` so the shield-click reaches the Permission
     /// Center instead of being short-circuited to the OS-disabled mic popover.
     func testWhenMicPlusNonMicInPlayThenReturnsFalse() {
-        flagger.featuresStub[FeatureFlag.aiChatNativeVoicePermissionFlow.rawValue] = true
         var used = Permissions()
         used[.microphone] = .active
         used[.notification] = .active
@@ -141,8 +98,6 @@ final class DuckAiVoiceChatShieldScopeTests: XCTestCase {
     }
 
     func testWhenAnyExternalSchemePersistedThenReturnsFalse() {
-        flagger.featuresStub[FeatureFlag.aiChatNativeVoicePermissionFlow.rawValue] = true
-
         XCTAssertFalse(isOnlyMicInPlay(persisted: [.externalScheme(scheme: "zoom")]))
     }
 }

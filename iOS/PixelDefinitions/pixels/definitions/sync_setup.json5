@@ -2,7 +2,7 @@
     "m_sync_login": {
         "description": "Fired when the app successfully logs in to an existing Sync account.",
         "owners": ["amddg44", "pballart"],
-        "triggers": ["other"],
+        "triggers": ["feature_lifecycle"],
         "suffixes": ["platform", "form_factor"],
         "parameters": [
             "appVersion",
@@ -30,7 +30,7 @@
     "sync_setup_barcode_screen_shown": {
         "description": "Fired when the Sync setup screen displaying this device's QR code/text code is shown. In the V2 simplified layout this is the 'Show QR code' sheet; in the legacy layout it is the combined scan/show-code screen.",
         "owners": ["amddg44", "pballart"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["platform", "form_factor"],
         "parameters": [
             "appVersion",
@@ -74,7 +74,7 @@
     "sync_setup_scan_qr_screen_shown": {
         "description": "Fired when the Sync setup QR code scanner (camera) screen is shown. V2 simplified layout only.",
         "owners": ["amddg44", "pballart"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["platform", "form_factor"],
         "parameters": [
             "appVersion",
@@ -139,7 +139,7 @@
     "sync_setup_barcode_scanner_success": {
         "description": "Fired when Sync setup recognizes a scanned code.",
         "owners": ["amddg44"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["platform", "form_factor"],
         "parameters": [
             "appVersion",
@@ -184,7 +184,7 @@
     "sync_setup_barcode_scanner_failed": {
         "description": "Fired when Sync setup rejects a scanned code.",
         "owners": ["amddg44"],
-        "triggers": ["other"],
+        "triggers": ["exception"],
         "suffixes": ["platform", "form_factor"],
         "parameters": [
             "appVersion",
@@ -217,7 +217,7 @@
     "sync_setup_barcode_code_copied": {
         "description": "Fired when the user copies the Sync setup code.",
         "owners": ["amddg44"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["platform", "form_factor"],
         "parameters": [
             "appVersion",
@@ -250,7 +250,7 @@
     "sync_setup_manual_code_entry_screen_shown": {
         "description": "Fired when the Sync setup manual code-entry screen is shown.",
         "owners": ["amddg44"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["platform", "form_factor"],
         "parameters": [
             "appVersion",
@@ -272,7 +272,7 @@
     "sync_setup_manual_code_entered_success": {
         "description": "Fired when Sync setup recognizes a manually entered or pasted code.",
         "owners": ["amddg44"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["platform", "form_factor"],
         "parameters": [
             "appVersion",
@@ -311,7 +311,7 @@
     "sync_setup_manual_code_entered_failed": {
         "description": "Fired when Sync setup rejects a manually entered or pasted code.",
         "owners": ["amddg44"],
-        "triggers": ["other"],
+        "triggers": ["exception"],
         "suffixes": ["platform", "form_factor"],
         "parameters": [
             "appVersion",
@@ -344,7 +344,7 @@
     "sync_setup_ended_abandoned": {
         "description": "Fired when the user abandons Sync setup before completion.",
         "owners": ["amddg44"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["platform", "form_factor"],
         "parameters": [
             "appVersion",
@@ -377,7 +377,7 @@
     "sync_setup_ended_failed": {
         "description": "Fired when Sync setup started from a recognized code but failed before completion.",
         "owners": ["amddg44"],
-        "triggers": ["other"],
+        "triggers": ["exception"],
         "suffixes": ["platform", "form_factor"],
         "parameters": [
             "appVersion",
@@ -493,7 +493,7 @@
     "sync_setup_ended_successful": {
         "description": "Fired when Sync setup completes successfully by pairing with another device or recovering with a code. Not fired when the app creates a Sync account for this device only, which m_sync_signup_direct reports.",
         "owners": ["amddg44"],
-        "triggers": ["other"],
+        "triggers": ["feature_lifecycle"],
         "suffixes": ["platform", "form_factor"],
         "parameters": [
             "appVersion",
@@ -538,7 +538,7 @@
     "m_sync_signup_direct": {
         "description": "Fired when the app creates a Sync account directly for this device.",
         "owners": ["amddg44", "pballart"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["platform", "form_factor"],
         "parameters": [
             "appVersion",
@@ -553,7 +553,7 @@
     "m_sync_signup_connect": {
         "description": "Fired when the app creates a Sync account while connecting another device.",
         "owners": ["amddg44", "pballart"],
-        "triggers": ["other"],
+        "triggers": ["feature_lifecycle"],
         "suffixes": ["platform", "form_factor"],
         "parameters": [
             "appVersion",
@@ -568,14 +568,14 @@
     "sync_disabled": {
         "description": "Fired when the user turns off Sync without deleting server data.",
         "owners": ["amddg44", "pballart"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["platform", "form_factor"],
         "parameters": ["appVersion", "ui_version"]
     },
     "sync_disabledanddeleted": {
         "description": "Fired when the user turns off Sync and deletes the account's server data.",
         "owners": ["amddg44", "pballart"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["platform", "form_factor"],
         "parameters": [
             "appVersion",
@@ -647,35 +647,35 @@
     "sync_setup_deep_link_flow_started": {
         "description": "Fired when a Sync setup flow starts from a deep link.",
         "owners": ["amddg44"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["platform", "form_factor"],
         "parameters": ["appVersion", "ui_version"]
     },
     "sync_setup_deep_link_flow_success": {
         "description": "Fired when a Sync setup flow started from a deep link completes successfully.",
         "owners": ["amddg44"],
-        "triggers": ["other"],
+        "triggers": ["feature_lifecycle"],
         "suffixes": ["platform", "form_factor"],
         "parameters": ["appVersion", "ui_version"]
     },
     "sync_setup_deep_link_flow_abandoned": {
         "description": "Fired when the user abandons a Sync setup flow started from a deep link.",
         "owners": ["amddg44"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["platform", "form_factor"],
         "parameters": ["appVersion", "ui_version"]
     },
     "sync_setup_deep_link_timeout": {
         "description": "Fired when a Sync setup flow started from a deep link times out.",
         "owners": ["amddg44"],
-        "triggers": ["other"],
+        "triggers": ["exception"],
         "suffixes": ["platform", "form_factor"],
         "parameters": ["appVersion", "ui_version"]
     },
     "sync_setup_joiner_recovery_code_done_success": {
         "description": "Fired by the joiner after successfully sending a recovery_code_done success report to the host.",
         "owners": ["amddg44"],
-        "triggers": ["other"],
+        "triggers": ["feature_lifecycle"],
         "suffixes": ["daily_count", "platform", "form_factor"],
         "parameters": [
             "appVersion",
@@ -712,7 +712,7 @@
     "sync_setup_joiner_recovery_code_done_failed": {
         "description": "Fired by the joiner after successfully sending a recovery_code_done failed report to the host.",
         "owners": ["amddg44"],
-        "triggers": ["other"],
+        "triggers": ["feature_lifecycle"],
         "suffixes": ["daily_count", "platform", "form_factor"],
         "parameters": [
             "appVersion",

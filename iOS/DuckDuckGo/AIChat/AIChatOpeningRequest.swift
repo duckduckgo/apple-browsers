@@ -23,6 +23,7 @@ import Foundation
 struct AIChatOpeningPromptInfo: Equatable {
     let hasContent: Bool
     let autoSubmit: Bool
+    let hasPageContext: Bool
     // Address-bar attribution counts query content, excluding page contexts and selections.
     let hasAutoSubmittedQuery: Bool
 
@@ -31,11 +32,11 @@ struct AIChatOpeningPromptInfo: Equatable {
     init(query: String?, autoSubmit: Bool, hasAttachments: Bool) {
         hasContent = query?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false || hasAttachments
         self.autoSubmit = autoSubmit
+        hasPageContext = false
         hasAutoSubmittedQuery = hasContent && autoSubmit
     }
 
     init(prompt: AIChatNativePrompt) {
-        let hasPageContext: Bool
         switch prompt.pageContext {
         case .single:
             hasPageContext = true
@@ -71,16 +72,14 @@ struct AIChatOpeningRequest {
         let flowType: AIChatOnboardingFlowType
         let tools: [AIChatRAGTool]?
         let nativePrompt: AIChatNativePrompt
-        let nativePromptFlow: DuckAIPromptFlowStart?
 
         init(query: String?, autoSend: Bool, flowType: AIChatOnboardingFlowType, tools: [AIChatRAGTool]?,
              modelId: String?, reasoningEffort: AIChatReasoningEffort?,
-             attachments: AIChatPromptAttachments, termsAccepted: Bool, nativePromptFlow: DuckAIPromptFlowStart? = nil) {
+             attachments: AIChatPromptAttachments, termsAccepted: Bool) {
             self.query = query
             self.autoSend = autoSend
             self.flowType = flowType
             self.tools = tools
-            self.nativePromptFlow = nativePromptFlow
             nativePrompt = .queryPrompt(query ?? "", autoSubmit: autoSend, toolChoice: tools?.map(\.rawValue),
                                         attachments: attachments, modelId: modelId, reasoningEffort: reasoningEffort)
                 .withTermsAccepted(termsAccepted)
@@ -113,6 +112,7 @@ struct AIChatOpeningRequest {
     var source: AIChatEntryPointSource
     let opensNewTab: Bool
     let prompt: Prompt
+    var nativePromptFlow: DuckAIPromptFlowStart?
     var isVoice = false
 
     var promptInfo: AIChatOpeningPromptInfo {

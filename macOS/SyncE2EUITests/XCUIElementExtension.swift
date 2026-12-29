@@ -30,4 +30,14 @@ extension XCUIElement {
         XCTAssertTrue(waitForExistence(timeout: timeout), "\(self) didn't become available in a reasonable timeframe.", file: file, line: line)
         return self
     }
+
+    /// Clicks the element and pastes `text` into it. On macOS 27.3, `typeText` leaves
+    /// SwiftUI hover unresponsive across the whole app for the rest of the test.
+    func pasteText(_ text: String) {
+        let pasteboard = NSPasteboard.general
+        pasteboard.declareTypes([.string], owner: nil)
+        pasteboard.setString(text, forType: .string)
+        click()
+        typeKey("v", modifierFlags: .command)
+    }
 }

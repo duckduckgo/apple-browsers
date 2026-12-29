@@ -22,7 +22,8 @@ import BrowserServicesKit
 import Combine
 import Common
 import FoundationExtensions
-import Core
+import AppStatistics
+import BrowserPrivacy
 import os.log
 import PixelKit
 import PrivacyConfig

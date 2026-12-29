@@ -386,7 +386,7 @@ final class SyncSettingsViewModelTests: XCTestCase {
 
     func testWhenEnableSyncToggleTappedThenBackUpSyncSetupAttemptStarts() async {
         let delegate = MockSyncSettingsViewModelDelegate()
-        let sut = makeSut(autoRestoreProvider: MockSyncAutoRestoreHandler(), delegate: delegate, isImprovedPairingFlowEnabled: true)
+        let sut = makeSut(autoRestoreProvider: MockSyncAutoRestoreHandler(), delegate: delegate)
 
         await enableSyncAndWaitForAnotherDevicePrompt(sut)
 
@@ -455,7 +455,7 @@ final class SyncSettingsViewModelTests: XCTestCase {
 
         await fulfillment(of: [promptShownExpectation], timeout: 1.0)
         _ = cancellable
-        XCTAssertEqual(delegate.authenticateUserCallCount, 1)
+        XCTAssertEqual(delegate.authenticateUserCallCount, 0)
         XCTAssertEqual(delegate.simplifiedCreateAccountAndStartSyncingCallCount, 0)
         XCTAssertFalse(sut.isBusy)
     }
@@ -662,9 +662,9 @@ final class SyncSettingsViewModelTests: XCTestCase {
         ])
     }
 
-    func testWhenImprovedPairingFlowOnAndEnablingSyncThenPromptIsShownWithoutAuthentication() async {
+    func testWhenEnablingSyncThenPromptIsShownWithoutAuthentication() async {
         let delegate = MockSyncSettingsViewModelDelegate()
-        let sut = makeSut(autoRestoreProvider: MockSyncAutoRestoreHandler(), delegate: delegate, isImprovedPairingFlowEnabled: true)
+        let sut = makeSut(autoRestoreProvider: MockSyncAutoRestoreHandler(), delegate: delegate)
 
         await enableSyncAndWaitForAnotherDevicePrompt(sut)
 
@@ -672,9 +672,9 @@ final class SyncSettingsViewModelTests: XCTestCase {
         XCTAssertFalse(sut.isBusy)
     }
 
-    func testWhenImprovedPairingFlowOnAndThisDeviceOnlyChosenThenAuthenticatesBeforeCreatingAccount() async {
+    func testWhenThisDeviceOnlyChosenThenAuthenticatesBeforeCreatingAccount() async {
         let delegate = MockSyncSettingsViewModelDelegate()
-        let sut = makeSut(autoRestoreProvider: MockSyncAutoRestoreHandler(), delegate: delegate, isImprovedPairingFlowEnabled: true)
+        let sut = makeSut(autoRestoreProvider: MockSyncAutoRestoreHandler(), delegate: delegate)
         await enableSyncAndWaitForAnotherDevicePrompt(sut)
 
         await sut.syncThisDeviceOnlyFromConnectingSheet()
@@ -684,9 +684,9 @@ final class SyncSettingsViewModelTests: XCTestCase {
         XCTAssertEqual(sut.connectingSheetPhase, .syncAnotherDevice(isConnecting: true))
     }
 
-    func testWhenImprovedPairingFlowOnAndThisDeviceOnlyAuthenticationFailsThenAccountIsNotCreated() async {
+    func testWhenThisDeviceOnlyAuthenticationFailsThenAccountIsNotCreated() async {
         let delegate = MockSyncSettingsViewModelDelegate()
-        let sut = makeSut(autoRestoreProvider: MockSyncAutoRestoreHandler(), delegate: delegate, isImprovedPairingFlowEnabled: true)
+        let sut = makeSut(autoRestoreProvider: MockSyncAutoRestoreHandler(), delegate: delegate)
         await enableSyncAndWaitForAnotherDevicePrompt(sut)
         delegate.authenticationError = SyncSettingsViewModel.UserAuthenticationError.authFailed
 
@@ -698,9 +698,9 @@ final class SyncSettingsViewModelTests: XCTestCase {
         XCTAssertFalse(sut.isBusy)
     }
 
-    func testWhenImprovedPairingFlowOnAndChoiceAuthenticationUnavailableThenPasscodeAlertIsShown() async {
+    func testWhenChoiceAuthenticationUnavailableThenPasscodeAlertIsShown() async {
         let delegate = MockSyncSettingsViewModelDelegate()
-        let sut = makeSut(autoRestoreProvider: MockSyncAutoRestoreHandler(), delegate: delegate, isImprovedPairingFlowEnabled: true)
+        let sut = makeSut(autoRestoreProvider: MockSyncAutoRestoreHandler(), delegate: delegate)
         await enableSyncAndWaitForAnotherDevicePrompt(sut)
         delegate.authenticationError = SyncSettingsViewModel.UserAuthenticationError.authUnavailable
 
@@ -710,9 +710,9 @@ final class SyncSettingsViewModelTests: XCTestCase {
         XCTAssertEqual(delegate.simplifiedCreateAccountAndStartSyncingCallCount, 0)
     }
 
-    func testWhenImprovedPairingFlowOnAndThisDeviceOnlyRetriedAfterFailureThenDoesNotReauthenticate() async {
+    func testWhenThisDeviceOnlyRetriedAfterFailureThenDoesNotReauthenticate() async {
         let delegate = MockSyncSettingsViewModelDelegate()
-        let sut = makeSut(autoRestoreProvider: MockSyncAutoRestoreHandler(), delegate: delegate, isImprovedPairingFlowEnabled: true)
+        let sut = makeSut(autoRestoreProvider: MockSyncAutoRestoreHandler(), delegate: delegate)
         await enableSyncAndWaitForAnotherDevicePrompt(sut)
         await sut.syncThisDeviceOnlyFromConnectingSheet()
         sut.isBusy = false
@@ -724,9 +724,9 @@ final class SyncSettingsViewModelTests: XCTestCase {
         XCTAssertEqual(delegate.simplifiedCreateAccountAndStartSyncingCallCount, 2)
     }
 
-    func testWhenImprovedPairingFlowOnAndSyncAnotherDeviceChosenThenAuthenticatesBeforePairing() async {
+    func testWhenSyncAnotherDeviceChosenThenAuthenticatesBeforePairing() async {
         let delegate = MockSyncSettingsViewModelDelegate()
-        let sut = makeSut(autoRestoreProvider: MockSyncAutoRestoreHandler(), delegate: delegate, isImprovedPairingFlowEnabled: true)
+        let sut = makeSut(autoRestoreProvider: MockSyncAutoRestoreHandler(), delegate: delegate)
         await enableSyncAndWaitForAnotherDevicePrompt(sut)
 
         await sut.syncAnotherDeviceFromConnectingSheet()
@@ -736,9 +736,9 @@ final class SyncSettingsViewModelTests: XCTestCase {
         XCTAssertEqual(delegate.showSyncWithAnotherDeviceCallCount, 1)
     }
 
-    func testWhenImprovedPairingFlowOnAndSyncAnotherDeviceAuthenticationFailsThenPromptStaysAndPairingDoesNotStart() async {
+    func testWhenSyncAnotherDeviceAuthenticationFailsThenPromptStaysAndPairingDoesNotStart() async {
         let delegate = MockSyncSettingsViewModelDelegate()
-        let sut = makeSut(autoRestoreProvider: MockSyncAutoRestoreHandler(), delegate: delegate, isImprovedPairingFlowEnabled: true)
+        let sut = makeSut(autoRestoreProvider: MockSyncAutoRestoreHandler(), delegate: delegate)
         await enableSyncAndWaitForAnotherDevicePrompt(sut)
         delegate.authenticationError = SyncSettingsViewModel.UserAuthenticationError.authFailed
 
@@ -750,9 +750,9 @@ final class SyncSettingsViewModelTests: XCTestCase {
         XCTAssertFalse(sut.isBusy)
     }
 
-    func testWhenImprovedPairingFlowOnAndThisDeviceOnlyAuthenticationPendingThenPromptInteractionIsDisabled() async {
+    func testWhenThisDeviceOnlyAuthenticationPendingThenPromptInteractionIsDisabled() async {
         let delegate = MockSyncSettingsViewModelDelegate()
-        let sut = makeSut(autoRestoreProvider: MockSyncAutoRestoreHandler(), delegate: delegate, isImprovedPairingFlowEnabled: true)
+        let sut = makeSut(autoRestoreProvider: MockSyncAutoRestoreHandler(), delegate: delegate)
         await enableSyncAndWaitForAnotherDevicePrompt(sut)
         var isInteractionDisabledDuringAuthentication = false
         delegate.onAuthenticateUserFinished = { [unowned sut] in
@@ -764,9 +764,9 @@ final class SyncSettingsViewModelTests: XCTestCase {
         XCTAssertTrue(isInteractionDisabledDuringAuthentication)
     }
 
-    func testWhenImprovedPairingFlowOnAndSyncAnotherDeviceAuthenticationPendingThenPromptInteractionIsDisabled() async {
+    func testWhenSyncAnotherDeviceAuthenticationPendingThenPromptInteractionIsDisabled() async {
         let delegate = MockSyncSettingsViewModelDelegate()
-        let sut = makeSut(autoRestoreProvider: MockSyncAutoRestoreHandler(), delegate: delegate, isImprovedPairingFlowEnabled: true)
+        let sut = makeSut(autoRestoreProvider: MockSyncAutoRestoreHandler(), delegate: delegate)
         await enableSyncAndWaitForAnotherDevicePrompt(sut)
         var isInteractionDisabledDuringAuthentication = false
         delegate.onAuthenticateUserFinished = { [unowned sut] in
@@ -781,7 +781,7 @@ final class SyncSettingsViewModelTests: XCTestCase {
 
     func testWhenBusyThenSyncAnotherDeviceFromConnectingSheetIsIgnored() async {
         let delegate = MockSyncSettingsViewModelDelegate()
-        let sut = makeSut(autoRestoreProvider: MockSyncAutoRestoreHandler(), delegate: delegate, isImprovedPairingFlowEnabled: true)
+        let sut = makeSut(autoRestoreProvider: MockSyncAutoRestoreHandler(), delegate: delegate)
         await enableSyncAndWaitForAnotherDevicePrompt(sut)
         sut.isBusy = true
 
@@ -805,10 +805,10 @@ final class SyncSettingsViewModelTests: XCTestCase {
         XCTAssertEqual(delegate.firedSyncSetupPixelEvents, [])
     }
 
-    func testWhenImprovedPairingFlowOnAndPreservedAccountPromptNeededThenPromptIsShownWithoutAuthentication() async {
+    func testWhenPreservedAccountPromptNeededThenPromptIsShownWithoutAuthentication() async {
         let delegate = MockSyncSettingsViewModelDelegate()
         delegate.isPreservedAccountPromptNeededValue = true
-        let sut = makeSut(autoRestoreProvider: MockSyncAutoRestoreHandler(), delegate: delegate, isImprovedPairingFlowEnabled: true)
+        let sut = makeSut(autoRestoreProvider: MockSyncAutoRestoreHandler(), delegate: delegate)
 
         await enableSyncAndWaitForAutoRestorePrompt(sut, delegate: delegate)
 
@@ -816,11 +816,11 @@ final class SyncSettingsViewModelTests: XCTestCase {
         XCTAssertEqual(delegate.showAutoRestoreReadyContinuations, [.setup(.simplifiedToggle)])
     }
 
-    func testWhenImprovedPairingFlowOnAndAutoRestoreResumedThenAuthenticatesBeforeRestoring() async {
+    func testWhenAutoRestoreResumedThenAuthenticatesBeforeRestoring() async {
         let delegate = MockSyncSettingsViewModelDelegate()
         delegate.isPreservedAccountPromptNeededValue = true
         delegate.isUserAuthenticationPromptNeeded = true
-        let sut = makeSut(autoRestoreProvider: MockSyncAutoRestoreHandler(), delegate: delegate, isImprovedPairingFlowEnabled: true)
+        let sut = makeSut(autoRestoreProvider: MockSyncAutoRestoreHandler(), delegate: delegate)
         await enableSyncAndWaitForAutoRestorePrompt(sut, delegate: delegate)
         let restoreShownExpectation = expectation(description: "Recovering data auto-restore flow shown")
         delegate.onShowRecoveringDataAutoRestore = {
@@ -834,10 +834,10 @@ final class SyncSettingsViewModelTests: XCTestCase {
         XCTAssertEqual(delegate.firedAuthenticationResultEvents, [.authenticationResult(.succeeded, source: .sessionRestore)])
     }
 
-    func testWhenImprovedPairingFlowOnAndAutoRestoreResumeAuthenticationFailsThenRestoreDoesNotStart() async {
+    func testWhenAutoRestoreResumeAuthenticationFailsThenRestoreDoesNotStart() async {
         let delegate = MockSyncSettingsViewModelDelegate()
         delegate.isPreservedAccountPromptNeededValue = true
-        let sut = makeSut(autoRestoreProvider: MockSyncAutoRestoreHandler(), delegate: delegate, isImprovedPairingFlowEnabled: true)
+        let sut = makeSut(autoRestoreProvider: MockSyncAutoRestoreHandler(), delegate: delegate)
         await enableSyncAndWaitForAutoRestorePrompt(sut, delegate: delegate)
         delegate.authenticationError = SyncSettingsViewModel.UserAuthenticationError.authFailed
         let authenticationFinished = expectation(description: "Authentication finished")
@@ -850,10 +850,10 @@ final class SyncSettingsViewModelTests: XCTestCase {
         XCTAssertEqual(delegate.showRecoveringDataAutoRestoreCallCount, 0)
     }
 
-    func testWhenImprovedPairingFlowOnAndAutoRestoreSkippedFromToggleThenAuthenticatesOnlyOnChoice() async {
+    func testWhenAutoRestoreSkippedFromToggleThenAuthenticatesOnlyOnChoice() async {
         let delegate = MockSyncSettingsViewModelDelegate()
         delegate.isPreservedAccountPromptNeededValue = true
-        let sut = makeSut(autoRestoreProvider: MockSyncAutoRestoreHandler(), delegate: delegate, isImprovedPairingFlowEnabled: true)
+        let sut = makeSut(autoRestoreProvider: MockSyncAutoRestoreHandler(), delegate: delegate)
         await enableSyncAndWaitForAutoRestorePrompt(sut, delegate: delegate)
 
         await sut.startAutoRestoreSecondaryAction()
@@ -869,11 +869,11 @@ final class SyncSettingsViewModelTests: XCTestCase {
         XCTAssertEqual(delegate.simplifiedCreateAccountAndStartSyncingCallCount, 1)
     }
 
-    func testWhenImprovedPairingFlowOnAndAutoRestoreSkippedFromRecoverThenAuthenticatesBeforeContinuing() async {
+    func testWhenAutoRestoreSkippedFromRecoverThenAuthenticatesBeforeContinuing() async {
         let delegate = MockSyncSettingsViewModelDelegate()
         delegate.isPreservedAccountPromptNeededValue = true
         delegate.isUserAuthenticationPromptNeeded = true
-        let sut = makeSut(autoRestoreProvider: MockSyncAutoRestoreHandler(), delegate: delegate, isImprovedPairingFlowEnabled: true)
+        let sut = makeSut(autoRestoreProvider: MockSyncAutoRestoreHandler(), delegate: delegate)
         await beginRecoverFlowAndWaitForAutoRestorePrompt(sut, delegate: delegate)
         XCTAssertEqual(delegate.authenticateUserCallCount, 0)
 
@@ -884,10 +884,10 @@ final class SyncSettingsViewModelTests: XCTestCase {
         XCTAssertEqual(delegate.firedAuthenticationResultEvents, [.authenticationResult(.succeeded, source: .sessionRestore)])
     }
 
-    func testWhenImprovedPairingFlowOnAndAutoRestoreSkippedFromRecoverAndAuthenticationFailsThenDoesNotContinue() async {
+    func testWhenAutoRestoreSkippedFromRecoverAndAuthenticationFailsThenDoesNotContinue() async {
         let delegate = MockSyncSettingsViewModelDelegate()
         delegate.isPreservedAccountPromptNeededValue = true
-        let sut = makeSut(autoRestoreProvider: MockSyncAutoRestoreHandler(), delegate: delegate, isImprovedPairingFlowEnabled: true)
+        let sut = makeSut(autoRestoreProvider: MockSyncAutoRestoreHandler(), delegate: delegate)
         await beginRecoverFlowAndWaitForAutoRestorePrompt(sut, delegate: delegate)
         delegate.authenticationError = SyncSettingsViewModel.UserAuthenticationError.authFailed
 
@@ -897,47 +897,18 @@ final class SyncSettingsViewModelTests: XCTestCase {
         XCTAssertTrue(delegate.continueAfterPreservedAccountRemovalContinuations.isEmpty)
     }
 
-    func testWhenImprovedPairingFlowOffAndPreservedAccountPromptNeededThenAuthenticatesUpFront() async {
+    func testWhenBeginRecoverFlowThenRecoverSheetIsShownWithoutAuthentication() async {
         let delegate = MockSyncSettingsViewModelDelegate()
-        delegate.isPreservedAccountPromptNeededValue = true
-        let sut = makeSut(autoRestoreProvider: MockSyncAutoRestoreHandler(), delegate: delegate, isImprovedPairingFlowEnabled: false)
-
-        await enableSyncAndWaitForAutoRestorePrompt(sut, delegate: delegate)
-
-        XCTAssertEqual(delegate.authenticateUserCallCount, 1)
-    }
-
-    func testWhenImprovedPairingFlowOffAndAutoRestoreResumeAuthenticationFailsThenTheResultIsReportedForSessionRestore() async {
-        let delegate = MockSyncSettingsViewModelDelegate()
-        delegate.isPreservedAccountPromptNeededValue = true
-        delegate.isUserAuthenticationPromptNeeded = true
-        let sut = makeSut(autoRestoreProvider: MockSyncAutoRestoreHandler(), delegate: delegate, isImprovedPairingFlowEnabled: false)
-        await enableSyncAndWaitForAutoRestorePrompt(sut, delegate: delegate)
-        delegate.authenticationError = SyncSettingsViewModel.UserAuthenticationError.authFailed
-        let authenticationFinished = expectation(description: "Authentication finished")
-        delegate.onAuthenticateUserFinished = { authenticationFinished.fulfill() }
-
-        sut.startAutoRestore()
-
-        await fulfillment(of: [authenticationFinished], timeout: 1.0)
-        await Task.yield()
-        XCTAssertEqual(delegate.authenticateUserCallCountsWhenDeviceAuthWillAppear.last, 1)
-        XCTAssertEqual(delegate.firedAuthenticationResultEvents.last, .authenticationResult(.failed, source: .sessionRestore))
-        XCTAssertEqual(delegate.showRecoveringDataAutoRestoreCallCount, 0)
-    }
-
-    func testWhenImprovedPairingFlowOnAndBeginRecoverFlowThenRecoverSheetIsShownWithoutAuthentication() async {
-        let delegate = MockSyncSettingsViewModelDelegate()
-        let sut = makeSut(autoRestoreProvider: MockSyncAutoRestoreHandler(), delegate: delegate, isImprovedPairingFlowEnabled: true)
+        let sut = makeSut(autoRestoreProvider: MockSyncAutoRestoreHandler(), delegate: delegate)
 
         await beginRecoverFlowAndWaitForSheet(sut)
 
         XCTAssertEqual(delegate.authenticateUserCallCount, 0)
     }
 
-    func testWhenImprovedPairingFlowOnAndRecoverCTATappedThenAuthenticatesBeforeRecoveryCodeEntry() async {
+    func testWhenRecoverCTATappedThenAuthenticatesBeforeRecoveryCodeEntry() async {
         let delegate = MockSyncSettingsViewModelDelegate()
-        let sut = makeSut(autoRestoreProvider: MockSyncAutoRestoreHandler(), delegate: delegate, isImprovedPairingFlowEnabled: true)
+        let sut = makeSut(autoRestoreProvider: MockSyncAutoRestoreHandler(), delegate: delegate)
         await beginRecoverFlowAndWaitForSheet(sut)
 
         await sut.continueRecoverFlow()
@@ -946,9 +917,9 @@ final class SyncSettingsViewModelTests: XCTestCase {
         XCTAssertEqual(delegate.showRecoveryCodeEntryCallCount, 1)
     }
 
-    func testWhenImprovedPairingFlowOnAndRecoverCTAAuthenticationFailsThenRecoveryCodeEntryIsNotShown() async {
+    func testWhenRecoverCTAAuthenticationFailsThenRecoveryCodeEntryIsNotShown() async {
         let delegate = MockSyncSettingsViewModelDelegate()
-        let sut = makeSut(autoRestoreProvider: MockSyncAutoRestoreHandler(), delegate: delegate, isImprovedPairingFlowEnabled: true)
+        let sut = makeSut(autoRestoreProvider: MockSyncAutoRestoreHandler(), delegate: delegate)
         await beginRecoverFlowAndWaitForSheet(sut)
         delegate.authenticationError = SyncSettingsViewModel.UserAuthenticationError.authFailed
 
@@ -981,7 +952,7 @@ final class SyncSettingsViewModelTests: XCTestCase {
 
     func testWhenRecoverSheetIsDismissedWithoutContinuingThenDelegateIsToldItClosed() async {
         let delegate = MockSyncSettingsViewModelDelegate()
-        let sut = makeSut(autoRestoreProvider: MockSyncAutoRestoreHandler(), delegate: delegate, isImprovedPairingFlowEnabled: true)
+        let sut = makeSut(autoRestoreProvider: MockSyncAutoRestoreHandler(), delegate: delegate)
         await beginRecoverFlowAndWaitForSheet(sut)
 
         sut.recoverSyncedDataSheetDidDismiss()
@@ -991,7 +962,7 @@ final class SyncSettingsViewModelTests: XCTestCase {
 
     func testWhenRecoverSheetIsDismissedForRecoveryCodeEntryThenDelegateIsNotToldItClosed() async {
         let delegate = MockSyncSettingsViewModelDelegate()
-        let sut = makeSut(autoRestoreProvider: MockSyncAutoRestoreHandler(), delegate: delegate, isImprovedPairingFlowEnabled: true)
+        let sut = makeSut(autoRestoreProvider: MockSyncAutoRestoreHandler(), delegate: delegate)
         await beginRecoverFlowAndWaitForSheet(sut)
 
         await sut.continueRecoverFlow()
@@ -1002,7 +973,7 @@ final class SyncSettingsViewModelTests: XCTestCase {
 
     func testWhenRecoverSheetIsShownAgainAfterRecoveryCodeEntryAndDismissedThenDelegateIsToldItClosed() async {
         let delegate = MockSyncSettingsViewModelDelegate()
-        let sut = makeSut(autoRestoreProvider: MockSyncAutoRestoreHandler(), delegate: delegate, isImprovedPairingFlowEnabled: true)
+        let sut = makeSut(autoRestoreProvider: MockSyncAutoRestoreHandler(), delegate: delegate)
         await beginRecoverFlowAndWaitForSheet(sut)
         await sut.continueRecoverFlow()
         sut.recoverSyncedDataSheetDidDismiss()
@@ -1013,9 +984,9 @@ final class SyncSettingsViewModelTests: XCTestCase {
         XCTAssertEqual(delegate.recoverSyncedDataSheetClosedCallCount, 1)
     }
 
-    func testWhenImprovedPairingFlowOnAndBeginPairingFlowThenAuthenticatesUpFront() async {
+    func testWhenBeginPairingFlowThenAuthenticatesUpFront() async {
         let delegate = MockSyncSettingsViewModelDelegate()
-        let sut = makeSut(autoRestoreProvider: MockSyncAutoRestoreHandler(), delegate: delegate, isImprovedPairingFlowEnabled: true)
+        let sut = makeSut(autoRestoreProvider: MockSyncAutoRestoreHandler(), delegate: delegate)
         let pairingShownExpectation = expectation(description: "Sync with another device is shown")
         delegate.onShowSyncWithAnotherDevice = {
             pairingShownExpectation.fulfill()
@@ -1026,18 +997,6 @@ final class SyncSettingsViewModelTests: XCTestCase {
 
         XCTAssertEqual(delegate.authenticateUserCallCount, 1)
         XCTAssertEqual(delegate.showSyncWithAnotherDeviceCallCount, 1)
-    }
-
-    func testWhenImprovedPairingFlowOffAndChoiceMadeThenDoesNotReauthenticate() async {
-        let delegate = MockSyncSettingsViewModelDelegate()
-        let sut = makeSut(autoRestoreProvider: MockSyncAutoRestoreHandler(), delegate: delegate, isImprovedPairingFlowEnabled: false)
-        await enableSyncAndWaitForAnotherDevicePrompt(sut)
-        XCTAssertEqual(delegate.authenticateUserCallCount, 1)
-
-        await sut.syncThisDeviceOnlyFromConnectingSheet()
-
-        XCTAssertEqual(delegate.authenticateUserCallCount, 1)
-        XCTAssertEqual(delegate.simplifiedCreateAccountAndStartSyncingCallCount, 1)
     }
 
     func testWhenDeviceDetailsShownForThisDeviceThenFiresThisDeviceScreenShownPixel() {
@@ -1058,18 +1017,6 @@ final class SyncSettingsViewModelTests: XCTestCase {
         XCTAssertEqual(delegate.firedDeviceDetailsPixelEvents, [.otherDeviceScreenShown])
     }
 
-    func testWhenThisDeviceDetailsTurnOffSyncTappedThenFiresTurnOffPixelAndShowsConfirmation() async {
-        let delegate = MockSyncSettingsViewModelDelegate()
-        let sut = makeSut(autoRestoreProvider: MockSyncAutoRestoreHandler(), delegate: delegate)
-        let confirmationShown = expectation(description: "Turn off confirmation shown")
-        delegate.onSimplifiedConfirmAndDisableSync = { confirmationShown.fulfill() }
-
-        sut.thisDeviceDetailsTurnOffSyncTapped()
-
-        await fulfillment(of: [confirmationShown], timeout: 5)
-        XCTAssertEqual(delegate.firedDeviceDetailsPixelEvents, [.thisDeviceTurnOffSyncTapped])
-    }
-
     func testWhenThisDeviceDetailsTurnOffSyncTappedWhileBusyThenDoesNotFireTurnOffPixel() {
         let delegate = MockSyncSettingsViewModelDelegate()
         let sut = makeSut(autoRestoreProvider: MockSyncAutoRestoreHandler(), delegate: delegate)
@@ -1080,9 +1027,9 @@ final class SyncSettingsViewModelTests: XCTestCase {
         XCTAssertTrue(delegate.firedDeviceDetailsPixelEvents.isEmpty)
     }
 
-    func testWhenImprovedPairingFlowOnAndThisDeviceDetailsTurnOffSyncTappedThenShowsDeviceConfirmationInsteadOfTurnOffAlert() async {
+    func testWhenThisDeviceDetailsTurnOffSyncTappedThenShowsDeviceConfirmationInsteadOfTurnOffAlert() async {
         let delegate = MockSyncSettingsViewModelDelegate()
-        let sut = makeSut(autoRestoreProvider: MockSyncAutoRestoreHandler(), delegate: delegate, isImprovedPairingFlowEnabled: true)
+        let sut = makeSut(autoRestoreProvider: MockSyncAutoRestoreHandler(), delegate: delegate)
         var isTurnOffAlertShown = false
         delegate.onSimplifiedConfirmAndDisableSync = { isTurnOffAlertShown = true }
 
@@ -1094,21 +1041,9 @@ final class SyncSettingsViewModelTests: XCTestCase {
         XCTAssertEqual(delegate.firedDeviceDetailsPixelEvents, [.thisDeviceTurnOffSyncTapped])
     }
 
-    func testWhenImprovedPairingFlowOffAndThisDeviceDetailsTurnOffSyncTappedThenDeviceConfirmationIsNotShown() async {
-        let delegate = MockSyncSettingsViewModelDelegate()
-        let sut = makeSut(autoRestoreProvider: MockSyncAutoRestoreHandler(), delegate: delegate, isImprovedPairingFlowEnabled: false)
-        let turnOffAlertShown = expectation(description: "Turn off alert shown")
-        delegate.onSimplifiedConfirmAndDisableSync = { turnOffAlertShown.fulfill() }
-
-        sut.thisDeviceDetailsTurnOffSyncTapped()
-
-        await fulfillment(of: [turnOffAlertShown], timeout: 5)
-        XCTAssertFalse(sut.isThisDeviceTurnOffConfirmationVisible)
-    }
-
     func testWhenThisDeviceDetailsTurnOffSyncConfirmedThenDisablesSyncWithoutFurtherConfirmation() async {
         let delegate = MockSyncSettingsViewModelDelegate()
-        let sut = makeSut(autoRestoreProvider: MockSyncAutoRestoreHandler(), delegate: delegate, isImprovedPairingFlowEnabled: true)
+        let sut = makeSut(autoRestoreProvider: MockSyncAutoRestoreHandler(), delegate: delegate)
         sut.isSyncEnabled = true
         var isTurnOffAlertShown = false
         delegate.onSimplifiedConfirmAndDisableSync = { isTurnOffAlertShown = true }
@@ -1128,11 +1063,9 @@ final class SyncSettingsViewModelTests: XCTestCase {
         cancellable.cancel()
     }
 
-    func testWhenImprovedPairingFlowOnAndTurnOffSyncTappedThenAuthenticatesAndShowsTurnOffSheet() async {
+    func testWhenTurnOffSyncTappedThenAuthenticatesAndShowsTurnOffSheet() async {
         let delegate = MockSyncSettingsViewModelDelegate()
-        let sut = makeSut(autoRestoreProvider: MockSyncAutoRestoreHandler(), delegate: delegate, isImprovedPairingFlowEnabled: true)
-        var isDeleteAllDataAlertShown = false
-        delegate.onConfirmAndDeleteAllData = { isDeleteAllDataAlertShown = true }
+        let sut = makeSut(autoRestoreProvider: MockSyncAutoRestoreHandler(), delegate: delegate)
         let sheetShown = expectation(description: "Turn off sheet shown")
         let cancellable = sut.$isTurnOffSyncSheetVisible
             .dropFirst()
@@ -1146,14 +1079,13 @@ final class SyncSettingsViewModelTests: XCTestCase {
 
         await fulfillment(of: [sheetShown], timeout: 5)
         XCTAssertEqual(delegate.authenticateUserCallCount, 1)
-        XCTAssertFalse(isDeleteAllDataAlertShown)
         XCTAssertEqual(delegate.firedTurnOffSyncSheetPixelEvents, [.sheetShown])
         cancellable.cancel()
     }
 
-    func testWhenImprovedPairingFlowOnAndTurnOffSyncTappedTwiceThenAuthenticatesOnlyOnce() async {
+    func testWhenTurnOffSyncTappedTwiceThenAuthenticatesOnlyOnce() async {
         let delegate = MockSyncSettingsViewModelDelegate()
-        let sut = makeSut(autoRestoreProvider: MockSyncAutoRestoreHandler(), delegate: delegate, isImprovedPairingFlowEnabled: true)
+        let sut = makeSut(autoRestoreProvider: MockSyncAutoRestoreHandler(), delegate: delegate)
         let sheetShown = expectation(description: "Turn off sheet shown")
         let cancellable = sut.$isTurnOffSyncSheetVisible
             .dropFirst()
@@ -1174,10 +1106,10 @@ final class SyncSettingsViewModelTests: XCTestCase {
         cancellable.cancel()
     }
 
-    func testWhenImprovedPairingFlowOnAndTurnOffSyncAuthenticationFailsThenTurnOffSheetIsNotShown() async {
+    func testWhenTurnOffSyncAuthenticationFailsThenTurnOffSheetIsNotShown() async {
         let delegate = MockSyncSettingsViewModelDelegate()
         delegate.authenticationError = SyncSettingsViewModel.UserAuthenticationError.authFailed
-        let sut = makeSut(autoRestoreProvider: MockSyncAutoRestoreHandler(), delegate: delegate, isImprovedPairingFlowEnabled: true)
+        let sut = makeSut(autoRestoreProvider: MockSyncAutoRestoreHandler(), delegate: delegate)
         let authenticationFinished = expectation(description: "Authentication finished")
         delegate.onAuthenticateUserFinished = { authenticationFinished.fulfill() }
 
@@ -1189,21 +1121,9 @@ final class SyncSettingsViewModelTests: XCTestCase {
         XCTAssertTrue(delegate.firedTurnOffSyncSheetPixelEvents.isEmpty)
     }
 
-    func testWhenImprovedPairingFlowOffAndTurnOffSyncTappedThenShowsDeleteAllDataAlertInsteadOfSheet() async {
-        let delegate = MockSyncSettingsViewModelDelegate()
-        let sut = makeSut(autoRestoreProvider: MockSyncAutoRestoreHandler(), delegate: delegate, isImprovedPairingFlowEnabled: false)
-        let deleteAllDataAlertShown = expectation(description: "Delete all data alert shown")
-        delegate.onConfirmAndDeleteAllData = { deleteAllDataAlertShown.fulfill() }
-
-        sut.turnOffSyncTapped()
-
-        await fulfillment(of: [deleteAllDataAlertShown], timeout: 5)
-        XCTAssertFalse(sut.isTurnOffSyncSheetVisible)
-    }
-
     func testWhenTurnOffSheetRemoveDeviceConfirmedThenDisablesSyncAfterSheetDismisses() async {
         let delegate = MockSyncSettingsViewModelDelegate()
-        let sut = makeSut(autoRestoreProvider: MockSyncAutoRestoreHandler(), delegate: delegate, isImprovedPairingFlowEnabled: true)
+        let sut = makeSut(autoRestoreProvider: MockSyncAutoRestoreHandler(), delegate: delegate)
         sut.isSyncEnabled = true
         sut.isTurnOffSyncSheetVisible = true
         var isSyncDisabledByDelegate = false
@@ -1234,7 +1154,7 @@ final class SyncSettingsViewModelTests: XCTestCase {
 
     func testWhenTurnOffSheetDeleteServerDataConfirmedThenDeletesServerDataAfterSheetDismisses() async {
         let delegate = MockSyncSettingsViewModelDelegate()
-        let sut = makeSut(autoRestoreProvider: MockSyncAutoRestoreHandler(), delegate: delegate, isImprovedPairingFlowEnabled: true)
+        let sut = makeSut(autoRestoreProvider: MockSyncAutoRestoreHandler(), delegate: delegate)
         sut.isSyncEnabled = true
         sut.isTurnOffSyncSheetVisible = true
         var isSyncDisabledByDelegate = false
@@ -1266,7 +1186,7 @@ final class SyncSettingsViewModelTests: XCTestCase {
 
     func testWhenTurnOffSheetClosedThenSyncStaysOn() async {
         let delegate = MockSyncSettingsViewModelDelegate()
-        let sut = makeSut(autoRestoreProvider: MockSyncAutoRestoreHandler(), delegate: delegate, isImprovedPairingFlowEnabled: true)
+        let sut = makeSut(autoRestoreProvider: MockSyncAutoRestoreHandler(), delegate: delegate)
         sut.isSyncEnabled = true
         sut.isTurnOffSyncSheetVisible = true
         var isSyncDisabledByDelegate = false
@@ -1287,7 +1207,7 @@ final class SyncSettingsViewModelTests: XCTestCase {
 
     func testWhenTurnOffSheetRemoveDeviceTappedThenFiresThisDeviceOptionSelected() {
         let delegate = MockSyncSettingsViewModelDelegate()
-        let sut = makeSut(autoRestoreProvider: MockSyncAutoRestoreHandler(), delegate: delegate, isImprovedPairingFlowEnabled: true)
+        let sut = makeSut(autoRestoreProvider: MockSyncAutoRestoreHandler(), delegate: delegate)
 
         sut.turnOffSyncSheetRemoveDeviceTapped()
 
@@ -1296,7 +1216,7 @@ final class SyncSettingsViewModelTests: XCTestCase {
 
     func testWhenTurnOffSheetDeleteServerDataTappedThenFiresAllDevicesAndServerDataOptionSelected() {
         let delegate = MockSyncSettingsViewModelDelegate()
-        let sut = makeSut(autoRestoreProvider: MockSyncAutoRestoreHandler(), delegate: delegate, isImprovedPairingFlowEnabled: true)
+        let sut = makeSut(autoRestoreProvider: MockSyncAutoRestoreHandler(), delegate: delegate)
 
         sut.turnOffSyncSheetDeleteServerDataTapped()
 
@@ -1305,7 +1225,7 @@ final class SyncSettingsViewModelTests: XCTestCase {
 
     func testWhenTurnOffSheetDeleteServerDataCancelledThenFiresConfirmationDismissedAndKeepsSheetOpen() {
         let delegate = MockSyncSettingsViewModelDelegate()
-        let sut = makeSut(autoRestoreProvider: MockSyncAutoRestoreHandler(), delegate: delegate, isImprovedPairingFlowEnabled: true)
+        let sut = makeSut(autoRestoreProvider: MockSyncAutoRestoreHandler(), delegate: delegate)
         sut.isTurnOffSyncSheetVisible = true
 
         sut.turnOffSyncSheetDeleteServerDataCancelled()
@@ -1342,7 +1262,7 @@ final class SyncSettingsViewModelTests: XCTestCase {
     func testWhenPairingStartedWhileNotSyncedThenAuthenticationResultReportsSettingsNotSynced() async {
         let delegate = MockSyncSettingsViewModelDelegate()
         delegate.isUserAuthenticationPromptNeeded = true
-        let sut = makeSut(autoRestoreProvider: MockSyncAutoRestoreHandler(), delegate: delegate, isImprovedPairingFlowEnabled: true)
+        let sut = makeSut(autoRestoreProvider: MockSyncAutoRestoreHandler(), delegate: delegate)
 
         await beginPairingFlowAndWaitForPairing(sut, delegate: delegate)
 
@@ -1352,7 +1272,7 @@ final class SyncSettingsViewModelTests: XCTestCase {
     func testWhenPairingStartedWhileSyncedThenAuthenticationResultReportsSettingsSynced() async {
         let delegate = MockSyncSettingsViewModelDelegate()
         delegate.isUserAuthenticationPromptNeeded = true
-        let sut = makeSut(autoRestoreProvider: MockSyncAutoRestoreHandler(), delegate: delegate, isImprovedPairingFlowEnabled: true)
+        let sut = makeSut(autoRestoreProvider: MockSyncAutoRestoreHandler(), delegate: delegate)
         sut.isSyncEnabled = true
 
         await beginPairingFlowAndWaitForPairing(sut, delegate: delegate)
@@ -1360,20 +1280,10 @@ final class SyncSettingsViewModelTests: XCTestCase {
         XCTAssertEqual(delegate.firedAuthenticationResultEvents, [.authenticationResult(.succeeded, source: .settingsSynced)])
     }
 
-    func testWhenImprovedPairingFlowOffAndEnablingSyncThenAuthenticationResultReportsSettingsNotSynced() async {
+    func testWhenSyncAnotherDeviceChosenThenAuthenticationResultReportsSettingsNotSynced() async {
         let delegate = MockSyncSettingsViewModelDelegate()
         delegate.isUserAuthenticationPromptNeeded = true
         let sut = makeSut(autoRestoreProvider: MockSyncAutoRestoreHandler(), delegate: delegate)
-
-        await enableSyncAndWaitForAnotherDevicePrompt(sut)
-
-        XCTAssertEqual(delegate.firedAuthenticationResultEvents, [.authenticationResult(.succeeded, source: .settingsNotSynced)])
-    }
-
-    func testWhenImprovedPairingFlowOnAndSyncAnotherDeviceChosenThenAuthenticationResultReportsSettingsNotSynced() async {
-        let delegate = MockSyncSettingsViewModelDelegate()
-        delegate.isUserAuthenticationPromptNeeded = true
-        let sut = makeSut(autoRestoreProvider: MockSyncAutoRestoreHandler(), delegate: delegate, isImprovedPairingFlowEnabled: true)
         await enableSyncAndWaitForAnotherDevicePrompt(sut)
 
         await sut.syncAnotherDeviceFromConnectingSheet()
@@ -1381,10 +1291,10 @@ final class SyncSettingsViewModelTests: XCTestCase {
         XCTAssertEqual(delegate.firedAuthenticationResultEvents, [.authenticationResult(.succeeded, source: .settingsNotSynced)])
     }
 
-    func testWhenImprovedPairingFlowOnAndThisDeviceOnlyChosenThenAuthenticationResultReportsThisDevice() async {
+    func testWhenThisDeviceOnlyChosenThenAuthenticationResultReportsThisDevice() async {
         let delegate = MockSyncSettingsViewModelDelegate()
         delegate.isUserAuthenticationPromptNeeded = true
-        let sut = makeSut(autoRestoreProvider: MockSyncAutoRestoreHandler(), delegate: delegate, isImprovedPairingFlowEnabled: true)
+        let sut = makeSut(autoRestoreProvider: MockSyncAutoRestoreHandler(), delegate: delegate)
         await enableSyncAndWaitForAnotherDevicePrompt(sut)
 
         await sut.syncThisDeviceOnlyFromConnectingSheet()
@@ -1392,20 +1302,10 @@ final class SyncSettingsViewModelTests: XCTestCase {
         XCTAssertEqual(delegate.firedAuthenticationResultEvents, [.authenticationResult(.succeeded, source: .thisDevice)])
     }
 
-    func testWhenImprovedPairingFlowOffAndRecoverStartedThenAuthenticationResultReportsRecover() async {
+    func testWhenRecoverContinuedThenAuthenticationResultReportsRecover() async {
         let delegate = MockSyncSettingsViewModelDelegate()
         delegate.isUserAuthenticationPromptNeeded = true
         let sut = makeSut(autoRestoreProvider: MockSyncAutoRestoreHandler(), delegate: delegate)
-
-        await beginRecoverFlowAndWaitForSheet(sut)
-
-        XCTAssertEqual(delegate.firedAuthenticationResultEvents, [.authenticationResult(.succeeded, source: .recover)])
-    }
-
-    func testWhenImprovedPairingFlowOnAndRecoverContinuedThenAuthenticationResultReportsRecover() async {
-        let delegate = MockSyncSettingsViewModelDelegate()
-        delegate.isUserAuthenticationPromptNeeded = true
-        let sut = makeSut(autoRestoreProvider: MockSyncAutoRestoreHandler(), delegate: delegate, isImprovedPairingFlowEnabled: true)
         await beginRecoverFlowAndWaitForSheet(sut)
 
         await sut.continueRecoverFlow()
@@ -1416,7 +1316,7 @@ final class SyncSettingsViewModelTests: XCTestCase {
     func testWhenSetupAuthenticationFailsThenAuthenticationResultReportsFailed() async {
         let delegate = MockSyncSettingsViewModelDelegate()
         delegate.isUserAuthenticationPromptNeeded = true
-        let sut = makeSut(autoRestoreProvider: MockSyncAutoRestoreHandler(), delegate: delegate, isImprovedPairingFlowEnabled: true)
+        let sut = makeSut(autoRestoreProvider: MockSyncAutoRestoreHandler(), delegate: delegate)
         await enableSyncAndWaitForAnotherDevicePrompt(sut)
         delegate.authenticationError = SyncSettingsViewModel.UserAuthenticationError.authFailed
 
@@ -1428,7 +1328,7 @@ final class SyncSettingsViewModelTests: XCTestCase {
     func testWhenSetupAuthenticationUnavailableThenAuthenticationResultReportsUnconfigured() async {
         let delegate = MockSyncSettingsViewModelDelegate()
         delegate.isUserAuthenticationPromptNeeded = true
-        let sut = makeSut(autoRestoreProvider: MockSyncAutoRestoreHandler(), delegate: delegate, isImprovedPairingFlowEnabled: true)
+        let sut = makeSut(autoRestoreProvider: MockSyncAutoRestoreHandler(), delegate: delegate)
         await enableSyncAndWaitForAnotherDevicePrompt(sut)
         delegate.authenticationError = SyncSettingsViewModel.UserAuthenticationError.authUnavailable
 
@@ -1440,7 +1340,7 @@ final class SyncSettingsViewModelTests: XCTestCase {
     func testWhenSetupAuthenticationReusesSessionThenAuthenticationResultIsNotFired() async {
         let delegate = MockSyncSettingsViewModelDelegate()
         delegate.isUserAuthenticationPromptNeeded = false
-        let sut = makeSut(autoRestoreProvider: MockSyncAutoRestoreHandler(), delegate: delegate, isImprovedPairingFlowEnabled: true)
+        let sut = makeSut(autoRestoreProvider: MockSyncAutoRestoreHandler(), delegate: delegate)
         await enableSyncAndWaitForAnotherDevicePrompt(sut)
 
         await sut.syncThisDeviceOnlyFromConnectingSheet()
@@ -1595,14 +1495,14 @@ final class SyncSettingsViewModelTests: XCTestCase {
     }
 
     func testWhenOnlyThisDeviceIsSyncedThenDeleteServerDataIsSelectedByDefault() {
-        let sut = makeSut(autoRestoreProvider: MockSyncAutoRestoreHandler(), isImprovedPairingFlowEnabled: true)
+        let sut = makeSut(autoRestoreProvider: MockSyncAutoRestoreHandler())
         sut.devices = [.init(id: "1", name: "iPhone", type: "phone", isThisDevice: true)]
 
         XCTAssertTrue(sut.isDeleteServerDataSelectedByDefault)
     }
 
     func testWhenOtherDevicesAreSyncedThenDeleteServerDataIsNotSelectedByDefault() {
-        let sut = makeSut(autoRestoreProvider: MockSyncAutoRestoreHandler(), isImprovedPairingFlowEnabled: true)
+        let sut = makeSut(autoRestoreProvider: MockSyncAutoRestoreHandler())
         sut.devices = [
             .init(id: "1", name: "iPhone", type: "phone", isThisDevice: true),
             .init(id: "2", name: "Mac", type: "desktop", isThisDevice: false)
@@ -1612,19 +1512,17 @@ final class SyncSettingsViewModelTests: XCTestCase {
     }
 
     func testWhenDevicesAreNotLoadedThenDeleteServerDataIsNotSelectedByDefault() {
-        let sut = makeSut(autoRestoreProvider: MockSyncAutoRestoreHandler(), isImprovedPairingFlowEnabled: true)
+        let sut = makeSut(autoRestoreProvider: MockSyncAutoRestoreHandler())
 
         XCTAssertFalse(sut.isDeleteServerDataSelectedByDefault)
     }
 
     private func makeSut(autoRestoreProvider: MockSyncAutoRestoreHandler,
-                         delegate: MockSyncSettingsViewModelDelegate? = nil,
-                         isImprovedPairingFlowEnabled: Bool = false) -> SyncSettingsViewModel {
+                         delegate: MockSyncSettingsViewModelDelegate? = nil) -> SyncSettingsViewModel {
         let model = SyncSettingsViewModel(
             isOnDevEnvironment: { false },
             switchToProdEnvironment: {},
-            autoRestoreProvider: autoRestoreProvider,
-            isImprovedPairingFlowEnabled: isImprovedPairingFlowEnabled
+            autoRestoreProvider: autoRestoreProvider
         )
         model.delegate = delegate
         return model
@@ -1668,7 +1566,6 @@ private final class MockSyncSettingsViewModelDelegate: SyncManagementViewModelDe
     var firedTurnOffSyncSheetPixelEvents: [SyncSettingsViewModel.TurnOffSyncSheetPixelEvent] = []
     var onSimplifiedConfirmAndDisableSync: (() -> Void)?
     var onDisableSync: (() -> Void)?
-    var onConfirmAndDeleteAllData: (() -> Void)?
     var onDeleteAllData: (() -> Void)?
 
     var syncBookmarksPausedTitle: String?
@@ -1746,10 +1643,6 @@ private final class MockSyncSettingsViewModelDelegate: SyncManagementViewModelDe
     }
     func disableSync() async -> Bool {
         onDisableSync?()
-        return true
-    }
-    func confirmAndDeleteAllData() async -> Bool {
-        onConfirmAndDeleteAllData?()
         return true
     }
     func deleteAllData() async -> Bool {

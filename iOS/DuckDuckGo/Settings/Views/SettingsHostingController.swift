@@ -19,7 +19,7 @@
 
 import UIKit
 import SwiftUI
-import Core
+import AppStatistics
 import Subscription
 
 class SettingsHostingController: UIHostingController<AnyView> {

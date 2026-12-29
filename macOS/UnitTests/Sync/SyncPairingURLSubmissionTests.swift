@@ -24,16 +24,14 @@ import XCTest
 
 final class SyncPairingURLSubmissionTests: XCTestCase {
 
-    func testTypedAndPastedVariantsMatchWithEitherURLPredictor() {
+    func testTypedAndPastedVariantsMatch() {
         let flagger = MockFeatureFlagger()
-        for unifiedPrediction in [false, true] {
-            flagger.enabledFeatureFlags = unifiedPrediction ? [.syncPairingUrl, .unifiedURLPredictor] : [.syncPairingUrl]
-            for (host, destination) in [("duck.com", SyncPairingURL.duckCom), ("duck.ai", .duckAI)] {
-                for input in [host + "/pair", " " + host + "/PAIR/ ", "http://www." + host + "/pair",
-                              "https://" + host + "/pair?", host + "/pair?ref=test", host + "/pair#code2=untrusted",
-                              host + "/pair?code2=untrusted"] {
-                    XCTAssertEqual(SyncPairingURL(addressBarQuery: input, isSuggestionSelected: false, syncService: MockDDGSyncing(authState: .inactive, isSyncInProgress: false), featureFlagger: flagger), destination, input)
-                }
+        flagger.enabledFeatureFlags = [.syncPairingUrl]
+        for (host, destination) in [("duck.com", SyncPairingURL.duckCom), ("duck.ai", .duckAI)] {
+            for input in [host + "/pair", " " + host + "/PAIR/ ", "http://www." + host + "/pair",
+                          "https://" + host + "/pair?", host + "/pair?ref=test", host + "/pair#code2=untrusted",
+                          host + "/pair?code2=untrusted"] {
+                XCTAssertEqual(SyncPairingURL(addressBarQuery: input, isSuggestionSelected: false, syncService: MockDDGSyncing(authState: .inactive, isSyncInProgress: false), featureFlagger: flagger), destination, input)
             }
         }
     }

@@ -102,8 +102,7 @@ struct NewTabPageSessionInstrumentationTests {
         #expect(wideEvent.discarded.isEmpty)
     }
 
-    /// The instrumentation keeps the live visit in memory and never calls `updateFlow`, so
-    /// the object handed to `startFlow` is the one being mutated.
+    /// The mock retains the live visit by reference. Use real storage to check what survives a relaunch.
     private func activeVisit(_ wideEvent: WideEventMock) -> NewTabPageSessionWideEventData? {
         wideEvent.started.compactMap { $0 as? NewTabPageSessionWideEventData }.last
     }
@@ -258,6 +257,7 @@ struct NewTabPageSessionInstrumentationTests {
 
         clock.advance(by: NewTabPageSessionWideEventData.noActionTimeout - 5)
         sut.keyboardRaisedOnArrival()
+        sut.keyboardRaisedOnArrival()
         clock.advance(by: 6)
         sut.visitBackgrounded()
 
@@ -266,7 +266,29 @@ struct NewTabPageSessionInstrumentationTests {
         #expect(visit?.actionCount == 0)
         #expect(visit?.firstInteractionInterval.end == nil)
         #expect(visit?.terminalAction == .noActionTimeout)
-        #expect(wideEvent.updates.isEmpty)
+        #expect(wideEvent.updates.count == 1)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("A visit saved for recovery includes the keyboard raised on arrival", .timeLimit(.minutes(1)))
+    func savedVisitIncludesArrivalKeyboardMode() throws {
+        let suite = "NewTabPageSessionInstrumentationTests.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let storage = WideEventUserDefaultsStorage(userDefaults: defaults)
+        let wideEvent = WideEvent(useMockRequests: true, storage: storage,
+                                  featureFlagProvider: WideEventFeatureFlagAdapter(featureFlagger: MockFeatureFlagger()))
+        let sut = DefaultNewTabPageSessionInstrumentation(wideEvent: wideEvent)
+        sut.visitStarted(trigger: .appOpen, launchKeyboardMode: .down, toggleEnabled: false)
+        let original = try #require(storage.allWideEvents(for: NewTabPageSessionWideEventData.self).first)
+        #expect(original.launchKeyboardMode == .down)
+
+        sut.keyboardRaisedOnArrival()
+
+        let saved: NewTabPageSessionWideEventData = try storage.load(globalID: original.globalData.id)
+        #expect(saved.launchKeyboardMode == .up)
+        #expect(saved.actionCount == 0)
+        #expect(saved.lastActionAt == original.lastActionAt)
     }
 
     @available(iOS 16, *)
@@ -284,8 +306,8 @@ struct NewTabPageSessionInstrumentationTests {
     }
 
     @available(iOS 16, *)
-    @Test("When the visit already timed out then a raised keyboard still records up", .timeLimit(.minutes(1)))
-    func whenVisitTimedOutThenRaisedKeyboardStillRecordsUp() {
+    @Test("Focus after timeout leaves the starting keyboard mode unchanged", .timeLimit(.minutes(1)))
+    func whenVisitTimedOutThenRaisedKeyboardKeepsStartingMode() {
         let (sut, wideEvent, clock) = makeSUT()
         sut.visitStarted(trigger: .appOpen, launchKeyboardMode: .down, toggleEnabled: false)
 
@@ -294,8 +316,9 @@ struct NewTabPageSessionInstrumentationTests {
         sut.visitBackgrounded()
 
         let visit = lastCompletion(wideEvent)?.0
-        #expect(visit?.launchKeyboardMode == .up)
+        #expect(visit?.launchKeyboardMode == .down)
         #expect(visit?.terminalAction == .noActionTimeout)
+        #expect(wideEvent.updates.isEmpty)
     }
 
     // MARK: - Terminals

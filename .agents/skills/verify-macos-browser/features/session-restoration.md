@@ -66,9 +66,8 @@ Preconditions:
 
 - `LIVE = []` and `AUTOMATION = True`: set up pages with `navigate(fixture_url(token(…)))`.
 - No flags to pin.
-- The harness launches the app once per run and never relaunches it: `prove` has no quit-and-launch step, and
-  `cleanup` stops the app with `kill`, not Cmd+Q. Each sub-feature that needs a second launch is blocked for a
-  worked proof until the harness gets one.
+- A second launch is `relaunch()` (DuckDuckGo → Quit) or `relaunch(force=True)` (SIGKILL); `cleanup` stops the app
+  with `kill`. The sub-features below marked "needs a second launch" are reachable that way but not proved yet.
 
 Per sub-feature:
 
@@ -81,26 +80,27 @@ Per sub-feature:
   (`test_reopenLastClosedWindowMenuItem_canReopenTabsOfLastClosedWindow`). Recently Closed is not driven.
 - `session-restore-setting`: reachable but not driven: open Settings, press
   `PreferencesGeneralView.stateRestorePicker.reopenAllWindowsFromLastSession`. On its own it changes nothing the user
-  sees until the next launch (blocked, see Preconditions); `verify.sh set-default <topic>
+  sees until the next launch (see Preconditions); `verify.sh set-default <topic>
   preferences.startup.restore-previous-session bool true` before `build` sets it up for a run. The UI tests switch it
   with `preferencesSetRestorePreviousSession(to:)` in `macOS/UITests/Common/XCUIApplicationExtension.swift`.
-- `session-restore-at-launch`: blocked: needs a quit and a second launch. Covered by
+- `session-restore-at-launch`: not proved yet: needs a second launch. Covered by
   `macOS/UITests/StateRestorationTests.swift`
   (`test_tabStateAtRelaunch_shouldContainTwoSitesVisitedInPreviousSession_whenReopenAllWindowsFromLastSessionIsSet`,
   `…_shouldContainNoSitesVisitedInPreviousSession_whenReopenAllWindowsFromLastSessionIsUnset`), which quit with
   Cmd+Q and relaunch. A future proof: tabs on two fixture pages, the second one selected, Cmd+Q, launch; proof is the
   tab count, the selected tab's `url()` and both tab titles.
-- `session-pinned-tabs`: blocked: needs a second launch. No UI test relaunches with pinned tabs.
-- `session-reopen-last-session`: blocked: the item is enabled only when the launch found a last session, and a VM run
-  starts from a wiped container with none. On this Mac the engineer's last session can enable it, but a proof must
-  not depend on that. Covered only through the prompt tests below, which restore the same session.
+- `session-pinned-tabs`: not proved yet: needs a second launch. No UI test relaunches with pinned tabs.
+- `session-reopen-last-session`: not proved yet: the item is enabled only when the launch found a last session, and a
+  VM run starts from a wiped container with none, so it needs a second launch. On this Mac the engineer's last session
+  can enable it, but a proof must not depend on that. Covered only through the prompt tests below, which restore the
+  same session.
 - `session-crash-prompt`: blocked in every verify build: the app hides the prompt in a build with `DEBUG` that isn't
   a test run, and the CI configuration `prove` builds is such a build. Covered by
   `macOS/UITests/StateRestorationPromptTests.swift`
   (`test_sessionCanBeRestored_whenSessionRestoreDisabled_andAppRelaunchesAfterCrash`,
   `test_sessionRestorePromptCanBeClosed_whenSessionRestoreDisabled_andAppRelaunchesAfterCrash`), which launch with
   `CRASH_RESTORE_TEST`, force-terminate and relaunch.
-- `session-fire-interaction`: blocked: needs a second launch. Covered by `macOS/UITests/Fire/FireWindowTests.swift`
+- `session-fire-interaction`: not proved yet: needs a second launch. Covered by `macOS/UITests/Fire/FireWindowTests.swift`
   (`testFireWindowStateIsNotSavedAfterRestart`) and `macOS/UITests/Fire/FireWindowByDefaultTests.swift`
   (`testFireWindowByDefaultSessionRestoreInteraction`). The Settings warnings need no relaunch and are not driven.
 

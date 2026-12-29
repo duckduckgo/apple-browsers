@@ -20,7 +20,8 @@
 import Foundation
 import UserScript
 import Combine
-import Core
+import AppTelemetry
+import BrowserServicesKit
 import Subscription
 import PrivacyConfig
 import PixelKit
@@ -75,8 +76,12 @@ final class SubscriptionITPViewModel: ObservableObject {
         self.manageITPURL = self.itpURL
         self.userScript = IdentityTheftRestorationPagesUserScript()
         self.subFeature = IdentityTheftRestorationPagesFeature(subscriptionManager: subscriptionManager)
+        let additionalAllowedDomains = SubscriptionWebViewAllowedDomainsProvider(
+            privacyConfigurationManager: userScriptsDependencies.privacyConfigurationManager
+        ).additionalAllowedDomains
         let allowedDomains = AsyncHeadlessWebViewSettings.makeAllowedDomains(baseURL: subscriptionManager.url(for: .identityTheftRestoration),
-                                                                             isInternalUser: isInternalUser)
+                                                                             isInternalUser: isInternalUser,
+                                                                             additionalDomains: additionalAllowedDomains)
 
         self.webViewSettings = AsyncHeadlessWebViewSettings(bounces: false,
                                                             allowedDomains: allowedDomains,

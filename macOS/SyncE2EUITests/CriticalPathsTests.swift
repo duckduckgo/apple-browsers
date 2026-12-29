@@ -371,17 +371,13 @@ final class CriticalPathsTests: XCTestCase {
         let addButton = sheetsQuery.buttons["BookmarkDialogButtonsView.defaultButton"].assertExists()
         let favoriteCheckBox = sheetsQuery.checkBoxes["bookmark.add.add.to.favorites.button"].assertExists()
 
-        titleTextField.click()
-        titleTextField.typeText("www.duckduckgo.com")
-        urlTextField.click()
-        urlTextField.typeText("www.duckduckgo.com")
+        titleTextField.pasteText("www.duckduckgo.com")
+        urlTextField.pasteText("www.duckduckgo.com")
         addButton.click()
 
         newBookmarkButton.click()
-        titleTextField.click()
-        titleTextField.typeText("www.spreadprivacy.com")
-        urlTextField.click()
-        urlTextField.typeText("www.spreadprivacy.com")
+        titleTextField.pasteText("www.spreadprivacy.com")
+        urlTextField.pasteText("www.spreadprivacy.com")
         favoriteCheckBox.click()
         addButton.click()
     }
@@ -403,11 +399,9 @@ final class CriticalPathsTests: XCTestCase {
         bookmarksWindow.popovers.buttons["add item"].click()
         bookmarksWindow.popovers.menuItems["createNewLogin"].click()
         let usernameTextField = bookmarksWindow.popovers.textFields["Username TextField"]
-        usernameTextField.click()
-        usernameTextField.typeText("mywebsite")
+        usernameTextField.pasteText("mywebsite")
         let websiteTextField = bookmarksWindow.popovers.textFields["Website TextField"]
-        websiteTextField.click()
-        websiteTextField.typeText("mywebsite.com")
+        websiteTextField.pasteText("mywebsite.com")
         bookmarksWindow.popovers.buttons["Save"].click()
     }
 
@@ -420,20 +414,16 @@ final class CriticalPathsTests: XCTestCase {
         autofillPopover.menuItems["createNewCreditCard"].click()
 
         let titleField = bookmarksWindow.popovers.textFields["Title TextField"]
-        titleField.click()
-        titleField.typeText("Test Credit Card")
+        titleField.pasteText("Test Credit Card")
 
         let cardNumberField = bookmarksWindow.popovers.textFields["Card Number TextField"]
-        cardNumberField.click()
-        cardNumberField.typeText("4111111111111111")
+        cardNumberField.pasteText("4111111111111111")
 
         let cardholderField = bookmarksWindow.popovers.textFields["Cardholder Name TextField"]
-        cardholderField.click()
-        cardholderField.typeText("Dax Duck")
+        cardholderField.pasteText("Dax Duck")
 
         let securityCodeField = bookmarksWindow.popovers.textFields["Security Code TextField"]
-        securityCodeField.click()
-        securityCodeField.typeText("123")
+        securityCodeField.pasteText("123")
 
         autofillPopover.buttons["Save"].click()
     }
@@ -447,16 +437,13 @@ final class CriticalPathsTests: XCTestCase {
         autofillPopover.menuItems["createNewIdentity"].click()
 
         let titleField = bookmarksWindow.popovers.textFields["Title TextField"]
-        titleField.click()
-        titleField.typeText("Home Address")
+        titleField.pasteText("Home Address")
 
         let firstNameField = bookmarksWindow.popovers.textFields["FirstName TextField"]
-        firstNameField.click()
-        firstNameField.typeText("Dax")
+        firstNameField.pasteText("Dax")
 
         let lastNameField = bookmarksWindow.popovers.textFields["LastName TextField"]
-        lastNameField.click()
-        lastNameField.typeText("Ducky")
+        lastNameField.pasteText("Ducky")
 
         autofillPopover.buttons["Save"].click()
     }

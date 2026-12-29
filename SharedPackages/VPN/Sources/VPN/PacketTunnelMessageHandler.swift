@@ -186,6 +186,9 @@ final class PacketTunnelMessageHandler {
             handleResetAllState(completionHandler: completionHandler)
         case .expireRegistrationKey:
             handleExpireRegistrationKey(completionHandler: completionHandler)
+        case .resetRegistrationKey:
+            tunnelLifecycle?.resetRegistrationKey()
+            completionHandler?(nil)
         case .sendTestNotification:
             handleSendTestNotification(completionHandler: completionHandler)
         case .simulateSubscriptionExpirationInTunnel:

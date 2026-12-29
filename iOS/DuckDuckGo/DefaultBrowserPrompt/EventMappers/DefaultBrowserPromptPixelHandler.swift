@@ -17,10 +17,11 @@
 //  limitations under the License.
 //
 
+import AppExtensionTelemetry
 import Foundation
 import Common
 import FoundationExtensions
-import Core
+import AppTelemetry
 import PixelKit
 import SetDefaultBrowserCore
 

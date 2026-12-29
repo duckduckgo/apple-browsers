@@ -127,7 +127,8 @@ final class IPadOmnibarModelPickerController {
         store.applyPersistedSelection(modelID: selection.modelID, reasoningMode: selection.reasoningMode)
     }
 
-    func makeMenu(onSelect: @escaping (String) -> Void) -> UIMenu? {
+    func makeMenu(unsupportedAttachmentsNotice: (AIChatModel) -> String? = { _ in nil },
+                  onSelect: @escaping (String) -> Void) -> UIMenu? {
         guard hasModels else { return nil }
 
         return menuFactory.makeMenu(
@@ -136,6 +137,7 @@ final class IPadOmnibarModelPickerController {
             userTier: store.subscriptionState.userTier,
             freeTrialEligibility: store.freeTrialEligibility,
             allowsSubscriptionUpsell: store.allowsSubscriptionUpsell,
+            unsupportedAttachmentsNotice: unsupportedAttachmentsNotice,
             onSelect: onSelect
         )
     }

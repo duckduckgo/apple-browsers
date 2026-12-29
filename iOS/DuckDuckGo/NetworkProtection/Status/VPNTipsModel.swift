@@ -17,11 +17,12 @@
 //  limitations under the License.
 //
 
+import Foundation
 import Combine
 import CombineExtensions
 import Common
 import FoundationExtensions
-import Core
+import AppTelemetry
 import VPN
 import os.log
 import TipKit

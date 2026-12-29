@@ -19,7 +19,7 @@
 
 import Foundation
 import Testing
-import struct Core.VariantIOS
+import struct AppStatistics.VariantIOS
 @_spi(Testing) import Persistence
 import SetDefaultBrowserCore
 @testable import DuckDuckGo

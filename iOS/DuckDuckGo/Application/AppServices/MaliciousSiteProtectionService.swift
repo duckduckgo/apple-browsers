@@ -21,7 +21,7 @@ import Foundation
 import FoundationExtensions
 import PrivacyConfig
 import MaliciousSiteProtection
-import Core
+import BrowserPrivacy
 import FeatureFlags_iOS
 
 // Container for Malicious Site Protection Feature.

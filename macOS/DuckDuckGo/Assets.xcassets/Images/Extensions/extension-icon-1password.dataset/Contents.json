@@ -1,0 +1,13 @@
+{
+  "data" : [
+    {
+      "filename" : "1password.png",
+      "idiom" : "universal",
+      "universal-type-identifier" : "public.png"
+    }
+  ],
+  "info" : {
+    "author" : "xcode",
+    "version" : 1
+  }
+}

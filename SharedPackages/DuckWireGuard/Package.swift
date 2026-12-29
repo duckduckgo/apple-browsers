@@ -10,12 +10,16 @@ let package = Package(
         .executable(name: "duck-wireguard-probe", targets: ["DuckWireGuardProbe"])
     ],
     targets: [
-        .target(name: "DuckWireGuard"),
+        .target(
+            name: "DuckWireGuard",
+            swiftSettings: [.enableExperimentalFeature("StrictConcurrency")]
+        ),
         .executableTarget(name: "DuckWireGuardProbe", dependencies: ["DuckWireGuard"]),
         .testTarget(
             name: "DuckWireGuardTests",
             dependencies: ["DuckWireGuard"],
-            resources: [.copy("Fixtures")]
+            resources: [.copy("Fixtures")],
+            swiftSettings: [.enableExperimentalFeature("StrictConcurrency")]
         )
     ]
 )

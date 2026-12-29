@@ -18,7 +18,9 @@
 //
 
 import UIKit
-import Core
+import AppStatistics
+import AppTelemetry
+import BrowserPrivacy
 import Networking
 import PixelKit
 

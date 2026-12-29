@@ -22,7 +22,7 @@ import Foundation
 
 @Suite("EventHubConfigParser")
 struct EventHubConfigParserTests {
-    static let settings = settingsDictionary("""
+    let settings = settingsDictionary("""
     {
         "telemetry": {
             "webTelemetry_testPixel1": {
@@ -54,7 +54,7 @@ struct EventHubConfigParserTests {
 
     @Test("settings JSON parses the pixel correctly")
     func settingsJSONParsesPixelCorrectly() {
-        let telemetry = parser.parseTelemetry(Self.settings)
+        let telemetry = parser.parseTelemetry(settings)
 
         #expect(telemetry.count == 1)
         let pixel = telemetry[0]
@@ -64,7 +64,7 @@ struct EventHubConfigParserTests {
 
     @Test("counter parameter with map buckets is parsed correctly")
     func counterParameterWithMapBucketsParsedCorrectly() throws {
-        let telemetry = parser.parseTelemetry(Self.settings)
+        let telemetry = parser.parseTelemetry(settings)
         let param = try #require(telemetry.first?.parameters["count"])
 
         #expect(param.template == .counter)
@@ -250,7 +250,7 @@ struct EventHubConfigParserTests {
 
     @Test("serializePixelConfig produces valid JSON that round trips")
     func serializePixelConfigProducesValidJSONThatRoundTrips() throws {
-        let original = try #require(parser.parseTelemetry(Self.settings).first)
+        let original = try #require(parser.parseTelemetry(settings).first)
 
         let json = try #require(parser.serializePixelConfig(original))
         let restored = try #require(parser.parseSinglePixelConfig(name: original.name, json: json))

@@ -247,11 +247,11 @@ public final class WebExtensionLifecycleCoordinator {
         }
     }
 
-    /// Unload all extensions from memory. Fire data-clearing (before cache clear).
+    /// Unload DuckDuckGo's own extensions from memory. Fire data-clearing (before cache clear).
     @discardableResult
     public func unload() -> Task<Void, Never> {
         enqueue { [weak self] in
-            self?.manager.unloadAllExtensions()
+            self?.manager.unloadEmbeddedExtensions()
         }
     }
 

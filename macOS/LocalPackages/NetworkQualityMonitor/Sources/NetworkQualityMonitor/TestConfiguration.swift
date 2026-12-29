@@ -19,7 +19,7 @@
 import Foundation
 
 /// Configuration for network quality tests
-public struct TestConfiguration {
+public struct TestConfiguration: Sendable {
     /// URLs for latency testing
     public let latencyTestURLs: [URL]
 

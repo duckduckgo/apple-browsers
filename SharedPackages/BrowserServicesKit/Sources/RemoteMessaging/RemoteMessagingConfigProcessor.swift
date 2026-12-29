@@ -39,7 +39,7 @@ public protocol RemoteMessagingConfigProcessing {
 
 public struct RemoteMessagingConfigProcessor: RemoteMessagingConfigProcessing {
 
-    public struct ProcessorResult {
+    public struct ProcessorResult: Sendable {
         public let version: Int64
         public let message: RemoteMessageModel?
     }

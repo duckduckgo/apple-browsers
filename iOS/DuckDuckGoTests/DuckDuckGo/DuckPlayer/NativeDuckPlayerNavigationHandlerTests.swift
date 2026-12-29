@@ -23,7 +23,7 @@ import DuckPlayer
 import PrivacyConfig
 import Common
 import FoundationExtensions
-import Core
+import AppEnvironment
 import Combine
 import BrowserServicesKitTestsUtils
 

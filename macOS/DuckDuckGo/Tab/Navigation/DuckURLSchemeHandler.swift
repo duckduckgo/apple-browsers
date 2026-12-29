@@ -50,6 +50,8 @@ final class DuckURLSchemeHandler: NSObject, WKURLSchemeHandler {
     /// Debug-only Permissions inspector served at `duck://permissions` (Debug ▸ Permissions ▸ Inspect).
     private lazy var permissionsDebugInspector = PermissionsDebugInspector(permissionManager: permissionManager)
 
+    private let extensionIconHandler = ExtensionIconSchemeHandler()
+
     /// Read on each request, because the manager is released and recreated when web extensions are turned off and on.
     private let webExtensionManagerProvider: () -> WebExtensionManaging?
 
@@ -95,6 +97,8 @@ final class DuckURLSchemeHandler: NSObject, WKURLSchemeHandler {
             switch requestURL.type {
             case .favicon:
                 handleFavicon(urlSchemeTask: urlSchemeTask)
+            case .extensionIcon:
+                extensionIconHandler.webView(webView, start: urlSchemeTask)
             case .customBackgroundImage:
                 handleCustomBackgroundImage(urlSchemeTask: urlSchemeTask)
             case .customBackgroundImageThumbnail:
@@ -568,6 +572,7 @@ private extension URL {
         case newTab
         case history
         case favicon
+        case extensionIcon
         case favicons
         case permissions
         case webExtensions
@@ -599,6 +604,8 @@ private extension URL {
             return .newTab
         } else if self.isFavicon {
             return .favicon
+        } else if isDuckURLScheme && host == ExtensionIcon.baseURL.host {
+            return .extensionIcon
         } else if self.isFavicons {
             return .favicons
         } else if self.isPermissions {

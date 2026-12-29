@@ -20,7 +20,8 @@
 import AIChat
 import BrowserServicesKit
 import Combine
-import Core
+import AppStatistics
+import BrowserDataMigration
 import History
 import Persistence
 import PrivacyConfig

@@ -84,6 +84,11 @@ public final class PreferencesPurchaseSubscriptionModel: ObservableObject {
     private let sheetActionHandler: SubscriptionAccessActionHandlers
     private let winBackOfferVisibilityManager: WinBackOfferVisibilityManaging
     private let blackFridayCampaignProvider: BlackFridayCampaignProviding
+    private let subscriptionStateSimulator: SubscriptionStateSimulating?
+    private var simulatedStateObserver: Any?
+
+    /// The fake subscription state set from the debug menu, or nil when the state is real.
+    @Published private(set) var simulatedState: SimulatedSubscriptionState?
 
     public enum UserEvent {
         case didClickIHaveASubscription,
@@ -97,7 +102,10 @@ public final class PreferencesPurchaseSubscriptionModel: ObservableObject {
                 winBackOfferVisibilityManager: WinBackOfferVisibilityManaging,
                 userEventHandler: @escaping (PreferencesPurchaseSubscriptionModel.UserEvent) -> Void,
                 sheetActionHandler: SubscriptionAccessActionHandlers,
-                blackFridayCampaignProvider: BlackFridayCampaignProviding) {
+                blackFridayCampaignProvider: BlackFridayCampaignProviding,
+                subscriptionStateSimulator: SubscriptionStateSimulating? = nil) {
+        self.subscriptionStateSimulator = subscriptionStateSimulator
+        self.simulatedState = subscriptionStateSimulator?.simulatedState
         self.subscriptionManager = subscriptionManager
         self.userEventHandler = userEventHandler
         self.sheetActionHandler = sheetActionHandler
@@ -106,10 +114,23 @@ public final class PreferencesPurchaseSubscriptionModel: ObservableObject {
         self.subscriptionStorefrontRegion = currentStorefrontRegion()
 
         updateFreeTrialEligibility()
+
+        simulatedStateObserver = NotificationCenter.default.addObserver(forName: .simulatedSubscriptionStateDidChange,
+                                                                        object: nil,
+                                                                        queue: .main) { [weak self] _ in
+            self?.simulatedState = self?.subscriptionStateSimulator?.simulatedState
+        }
+    }
+
+    deinit {
+        if let simulatedStateObserver {
+            NotificationCenter.default.removeObserver(simulatedStateObserver)
+        }
     }
 
     @MainActor
     func didAppear() {
+        simulatedState = subscriptionStateSimulator?.simulatedState
         self.subscriptionStorefrontRegion = currentStorefrontRegion()
         updateFreeTrialEligibility()
         userEventHandler(.didOpenSubscriptionPurchase)

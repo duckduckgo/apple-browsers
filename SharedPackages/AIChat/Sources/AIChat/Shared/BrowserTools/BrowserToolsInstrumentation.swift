@@ -34,6 +34,39 @@ public enum BrowserToolPermissionPath: String, Equatable, Sendable {
     case beforePermission = "none"
 }
 
+/// Why a call ended `unavailable`. Raw values are the `unavailable_reason` pixel values.
+public enum BrowserToolUnavailableReason: String, Equatable, Sendable {
+    /// The target tab is Duck.ai.
+    case duckAITab = "duckai_tab"
+    /// The target tab isn't an http(s) page, e.g. Settings or a file.
+    case nonWebTab = "non_web_tab"
+    /// A web page that page context leaves out, e.g. the DuckDuckGo homepage or a PDF.
+    case excludedPage = "excluded_page"
+    /// The tab has no live web view: suspended, or released before it could be read.
+    case suspended
+    /// The page didn't finish loading, or its content wasn't collected, in time.
+    case pageTimeout = "page_timeout"
+    /// The page-context script failed or returned content that didn't decode.
+    case scriptError = "script_error"
+    /// The page could not be read for any other reason.
+    case pageUnreadable = "page_unreadable"
+    /// The tool or its parent feature was off, or turned off during the call.
+    case featureOff = "feature_off"
+    /// The chat's window was not found.
+    case noWindow = "no_window"
+    /// History, bookmarks or downloads could not be read.
+    case storeUnavailable = "store_unavailable"
+    /// The new tab could not be opened.
+    case openFailed = "open_failed"
+    /// The find bar is open in the tab, so highlighting would take over the user's search.
+    case findBarOpen = "find_bar_open"
+    /// The call would close the chat's own tab.
+    case ownTab = "own_tab"
+    /// The tool's result was missing fields or could not be encoded.
+    case invalidOutput = "invalid_output"
+    case other
+}
+
 /// How a tool call went through the invoker, for instrumentation.
 public struct BrowserToolCallTrace: Equatable, Sendable {
     public var permissionPath: BrowserToolPermissionPath
@@ -41,11 +74,15 @@ public struct BrowserToolCallTrace: Equatable, Sendable {
     public var executionDuration: TimeInterval?
     /// Items in a successful search or list result. Nil for other tools and failed calls.
     public var resultCount: Int?
+    /// Set when the call failed as `unavailable` for a known reason.
+    public var unavailableReason: BrowserToolUnavailableReason?
 
-    public init(permissionPath: BrowserToolPermissionPath = .beforePermission, executionDuration: TimeInterval? = nil, resultCount: Int? = nil) {
+    public init(permissionPath: BrowserToolPermissionPath = .beforePermission, executionDuration: TimeInterval? = nil, resultCount: Int? = nil,
+                unavailableReason: BrowserToolUnavailableReason? = nil) {
         self.permissionPath = permissionPath
         self.executionDuration = executionDuration
         self.resultCount = resultCount
+        self.unavailableReason = unavailableReason
     }
 }
 

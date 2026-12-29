@@ -665,8 +665,12 @@ extension RedesignedNewTabPageViewController: NewTabPageInputTransitionSource {
         applyScrollInsets()
     }
 
-    private var focusedModuleViews: [UIView] {
+    var focusedModuleViews: [UIView] {
         blocks.filter { Self.focusedModuleIDs.contains($0.id) }.compactMap { $0.viewController.view }
+    }
+
+    var focusedEscapeHatchView: UIView? {
+        blocks.first { $0.id == .escapeHatch }?.viewController.view
     }
 
     func focusedModulesContain(_ point: CGPoint, in targetView: UIView) -> Bool {

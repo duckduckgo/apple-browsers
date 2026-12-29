@@ -188,26 +188,40 @@ extension XCUIApplication {
         XCTContext.runActivity(named: "Delete bookmark from the editor") { _ in
             buttons["Bookmarks.Edit"].tapWhenHittable(in: self, file: file, line: line)
             bookmark.tapWhenHittable(in: self, file: file, line: line)
-
-            let editor = tables["Bookmarks.Editor.List"]
-            let delete = editor.cells["Bookmarks.Editor.Delete"]
-            let keyboard = keyboards.firstMatch
-            if !delete.isHittable && keyboard.exists {
-                let editorFrame = editor.frame
-                let visibleHeight = keyboard.frame.minY - editorFrame.minY
-                if visibleHeight > 0 && visibleHeight < editorFrame.height {
-                    // Start above the keyboard so the table receives the scroll gesture.
-                    let top = editor.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0))
-                    let start = top.withOffset(CGVector(dx: 0, dy: visibleHeight * 0.85))
-                    let end = top.withOffset(CGVector(dx: 0, dy: visibleHeight * 0.3))
-                    start.press(forDuration: 0.1, thenDragTo: end)
-                }
-            }
-            editor.swipeUpToReveal(delete, file: file, line: line)
-            delete.tapWhenHittable(in: self, file: file, line: line)
-            buttons.matching(identifier: "Bookmarks.Editor.ConfirmDelete").firstMatch
-                .tapWhenHittable(in: self, file: file, line: line)
+            deleteBookmarkFromOpenEditor(file: file, line: line)
         }
+    }
+
+    func deleteBookmarkFromOpenEditor(file: StaticString = #filePath, line: UInt = #line) {
+        let editor = tables["Bookmarks.Editor.List"]
+        let delete = editor.cells["Bookmarks.Editor.Delete"]
+        let keyboard = keyboards.firstMatch
+        if !delete.isHittable && keyboard.exists {
+            let editorFrame = editor.frame
+            let visibleHeight = keyboard.frame.minY - editorFrame.minY
+            if visibleHeight > 0 && visibleHeight < editorFrame.height {
+                // Start above the keyboard so the table receives the scroll gesture.
+                let top = editor.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0))
+                let start = top.withOffset(CGVector(dx: 0, dy: visibleHeight * 0.85))
+                let end = top.withOffset(CGVector(dx: 0, dy: visibleHeight * 0.3))
+                start.press(forDuration: 0.1, thenDragTo: end)
+            }
+        }
+        editor.swipeUpToReveal(delete, file: file, line: line)
+        delete.tapWhenHittable(in: self, file: file, line: line)
+        // UIKit exposes this app-owned alert action ID once the matching system alert is ready.
+        let alert = alerts.firstMatch
+        let titles = alert.staticTexts.matching(NSPredicate(format: "label == %@", "Delete?"))
+        guard titles.firstMatch.waitForExistence(timeout: UITestTimeouts.navigation), titles.count == 1 else {
+            XCTFail("Refusing bookmark cleanup without its expected confirmation title.", file: file, line: line)
+            return
+        }
+        let confirmation = alert.buttons["Bookmarks.Editor.ConfirmDelete"].firstMatch
+        guard confirmation.waitForExistence(timeout: UITestTimeouts.navigation) else {
+            XCTFail("Refusing bookmark cleanup without the identified confirmation action.", file: file, line: line)
+            return
+        }
+        confirmation.tapWhenHittable(in: self, file: file, line: line)
     }
 
     func closeBookmarksAfterEditing(file: StaticString = #filePath, line: UInt = #line) {
@@ -216,6 +230,13 @@ extension XCUIApplication {
         XCTAssertTrue(
             searchEntry.wait(for: NSPredicate(format: "isHittable == true"), timeout: UITestTimeouts.elementExistence),
             "Browser did not reappear after closing Bookmarks.", file: file, line: line)
+    }
+
+    func dismissBookmarks(file: StaticString = #filePath, line: UInt = #line) {
+        buttons["Bookmarks.Done"].tapWhenHittable(in: self, file: file, line: line)
+        XCTAssertTrue(
+            searchEntry.wait(for: NSPredicate(format: "isHittable == true"), timeout: UITestTimeouts.elementExistence),
+            "Browser did not reappear after dismissing Bookmarks.", file: file, line: line)
     }
 
     func resetBookmarks(file: StaticString = #filePath, line: UInt = #line) {

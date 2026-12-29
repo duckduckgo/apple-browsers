@@ -20,7 +20,9 @@
 import Foundation
 import AuthenticationServices
 import BrowserServicesKit
-import Core
+import BrowserPrivacy
+import EmbeddedPrivacyConfiguration
+import InstallStatistics
 import Persistence
 import PrivacyConfig
 import FeatureFlags_iOS

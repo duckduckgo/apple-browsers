@@ -28,7 +28,7 @@ import PrivacyConfig
 /// before the one preceding it, all prompt timings fall back to their defaults.
 public struct MoreProminentUpdatesSettings: Equatable {
 
-    public struct Defaults {
+    public struct Defaults: Sendable {
         public let hoursUntilFirstPrompt: Double
         public let hoursUntilSecondPrompt: Double
         public let hoursUntilThirdPrompt: Double

@@ -20,7 +20,7 @@
 import SwiftUI
 import VPN
 import Subscription
-import Core
+import AppTelemetry
 import PixelKit
 
 struct NetworkProtectionRootView: View {

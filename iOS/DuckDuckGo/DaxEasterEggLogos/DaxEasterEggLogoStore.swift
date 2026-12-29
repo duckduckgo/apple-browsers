@@ -17,7 +17,7 @@
 //  limitations under the License.
 //
 
-import Core
+import AppEnvironment
 import Foundation
 
 /// Persists the user's selected Dax Easter Egg logo URL for display on SERP pages.

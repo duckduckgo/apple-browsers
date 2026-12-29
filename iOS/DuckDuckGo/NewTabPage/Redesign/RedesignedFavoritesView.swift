@@ -273,6 +273,7 @@ private struct RedesignedFavoritesSection: View {
                 .buttonStyle(.plain)
                 .opacity(isVisible ? 1 : 0)
                 .allowsHitTesting(isVisible)
+                .accessibilityIdentifier("Favorites.Item")
                 .accessibilityHidden(!isVisible)
                 if expandButtonID == favorite.id {
                     // Both tiles participate in sizing so See All fits without a separate measurement.

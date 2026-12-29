@@ -19,7 +19,9 @@
 
 import SwiftUI
 import AppIntents
-import Core
+import AppEnvironment
+import AppRouting
+import AppTelemetry
 import PixelKit
 
 @available(iOS 17.0, *)
@@ -36,6 +38,7 @@ struct SearchInAppIntent: AppIntent {
     
     @MainActor
     func perform() async throws -> some IntentResult & OpensIntent {
+        OpenedWithIntentSignal.send()
         PixelKit.fire(Pixel.Event.appIntentPerformed, options: .parameters(["type": "search"]))
         await UIApplication.shared.open(AppDeepLinkSchemes.newSearch.url)
         return .result()

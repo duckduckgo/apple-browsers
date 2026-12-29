@@ -17,10 +17,11 @@
 //  limitations under the License.
 //
 
+import AppExtensionTelemetry
 import Foundation
 import BrowserServicesKit
 import Networking
-import Core
+import AppTelemetry
 import PixelKit
 
 // MARK: - EmailManagerRequestDelegate

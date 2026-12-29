@@ -46,7 +46,7 @@ extension SubscriptionURL {
     ///
     /// Remote config supplies these, so the frontend can move the pages without an app release. The
     /// values in ``default`` are the fallback for when config carries no path.
-    public struct PerformanceOptimizedPaywallPaths: Equatable {
+    public struct PerformanceOptimizedPaywallPaths: Equatable, Sendable {
 
         public static let `default` = PerformanceOptimizedPaywallPaths(vpn: "/subscriptions/new/mobile/vpn",
                                                                       duckai: "/subscriptions/new/mobile/duckai",

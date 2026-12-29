@@ -17,9 +17,10 @@
 //  limitations under the License.
 //
 
+import UIKit
 import Foundation
 import BrowserServicesKit
-import Core
+import AppStatistics
 import RemoteMessaging
 
 struct HomeMessageViewModelBuilder {

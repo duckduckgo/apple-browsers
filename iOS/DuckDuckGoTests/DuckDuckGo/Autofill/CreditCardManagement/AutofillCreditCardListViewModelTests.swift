@@ -19,7 +19,7 @@
 
 import XCTest
 @testable import DuckDuckGo
-import Core
+import AppAuthentication
 import BrowserServicesKit
 import Combine
 

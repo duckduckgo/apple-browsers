@@ -17,7 +17,8 @@
 //  limitations under the License.
 //
 
-import Core
+import AppTelemetry
+import BrowserDataMigration
 import Common
 import FoundationExtensions
 import DDGSync
@@ -156,7 +157,6 @@ class FireExecutor: FireExecuting {
     private let favicons: FaviconManaging
     private let historyManager: HistoryManaging
     private let fireModeCapability: FireModeCapable
-    private let dataClearingCapability: DataClearingCapable
     private let appSettings: AppSettings
     private let aiChatSyncCleaner: AIChatSyncCleaning
     let pixelsReporter: any DataClearingInstrumentation
@@ -219,7 +219,6 @@ class FireExecutor: FireExecuting {
         self.idManager = idManager
         self.dataStoreWarmupWorker = dataStoreWarmupWorker
         self.fireModeCapability = FireModeCapability.create()
-        self.dataClearingCapability = DataClearingCapability.create(using: featureFlagger)
         self.historyCleanerProvider = historyCleanerProvider ??
         { dataStore, isFireMode in
             let nativeHandler: DuckAiNativeStorageHandling? = isFireMode
@@ -542,11 +541,13 @@ class FireExecutor: FireExecuting {
             dataClearingWideEventService?.start(.clearFaviconCache)
             let faviconResult = favicons.clearCache(.tabs)
             dataClearingWideEventService?.update(.clearFaviconCache, result: faviconResult)
+            favicons.forgetFailedFaviconLoads()
         case .fireMode:
             tabManager.prepareCurrentTabForDataClearing(browsingMode: .fire)
             dataClearingWideEventService?.start(.clearTabs)
             let removeAllResult = tabManager.removeAll(browsingMode: .fire)
             dataClearingWideEventService?.update(.clearTabs, result: removeAllResult)
+            favicons.forgetFailedFaviconLoads()
         case .normalMode:
             tabManager.prepareCurrentTabForDataClearing(browsingMode: .normal)
             dataClearingWideEventService?.start(.clearTabs)
@@ -584,8 +585,7 @@ class FireExecutor: FireExecuting {
             return .navigateToHomepage
         }
 
-        let mustOpenNewChat = dataClearingCapability.isFireButtonRefinementsEnabled && viewModel.tab.isAITab
-        return mustOpenNewChat ? .openNewChat : .navigateToHomepage
+        return viewModel.tab.isAITab ? .openNewChat : .navigateToHomepage
     }
 
     // MARK: - Clear Data Helpers

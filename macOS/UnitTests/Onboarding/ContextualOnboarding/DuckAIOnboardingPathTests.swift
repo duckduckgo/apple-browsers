@@ -31,6 +31,7 @@ struct DuckAIOnboardingPathTests {
     let sut: DuckAIOnboardingPath
 
     init() {
+        progress.pathKind = .duckAI
         sut = DuckAIOnboardingPath(progress: progress, subscriptionManager: subscriptionManager)
     }
 
@@ -48,7 +49,7 @@ struct DuckAIOnboardingPathTests {
     @Test("Before That's Duck.ai!, other tabs get nothing", .timeLimit(.minutes(1)))
     func otherTabsBeforeThatsDuckAIGetNothing() async throws {
         let site = await Tab(content: .url(try #require(URL(string: "https://example.com")), credential: nil, source: .ui))
-        let newTab = await Tab(content: .newtab)
+        let newTab = Tab(content: .newtab)
 
         #expect(sut.dialog(for: site) == ContextualOnboardingDecision.none)
         #expect(sut.dialog(for: newTab) == ContextualOnboardingDecision.none)
@@ -62,7 +63,7 @@ struct DuckAIOnboardingPathTests {
         let site = try #require(URL(string: "https://example.com"))
         let tab: Tab
         switch page {
-        case "newtab": tab = await Tab(content: .newtab)
+        case "newtab": tab = Tab(content: .newtab)
         case "site": tab = await Tab(content: .url(site, credential: nil, source: .ui))
         default: tab = try await duckAITab()
         }
@@ -76,9 +77,9 @@ struct DuckAIOnboardingPathTests {
         subscriptionManager.hasAppStoreProductsAvailable = true
         progress.markSeen(.thatsDuckAI)
         progress.markSeen(.highFive)
-        let newTab = await Tab(content: .newtab)
+        let newTab = Tab(content: .newtab)
 
-        #expect(sut.dialog(for: newTab) == .next(.subscriptionUpsell))
+        #expect(sut.dialog(for: newTab) == .next(.subscriptionUpsell(.duckAI)))
     }
 
     @available(iOS 16, macOS 13, *)
@@ -97,7 +98,7 @@ struct DuckAIOnboardingPathTests {
         subscriptionManager.hasAppStoreProductsAvailable = true
 
         #expect(sut.gotItPressed(lastDialog: .thatsDuckAI) == ContextualOnboardingDecision.none)
-        #expect(sut.gotItPressed(lastDialog: .highFive) == .next(.subscriptionUpsell))
-        #expect(sut.gotItPressed(lastDialog: .subscriptionUpsell) == .completed)
+        #expect(sut.gotItPressed(lastDialog: .highFive) == .next(.subscriptionUpsell(.duckAI)))
+        #expect(sut.gotItPressed(lastDialog: .subscriptionUpsell(.duckAI)) == .completed)
     }
 }

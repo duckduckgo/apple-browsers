@@ -20,7 +20,11 @@
 import AIChat
 import BrowserServicesKit
 import WidgetKit
-import Core
+import AppEnvironment
+import AppStatistics
+import AppTelemetry
+import BrowserPrivacy
+import InstallStatistics
 import Networking
 import Configuration
 import Persistence

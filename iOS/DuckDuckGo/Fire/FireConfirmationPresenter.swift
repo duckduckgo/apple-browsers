@@ -22,7 +22,6 @@ import UIKit
 import SwiftUI
 import Common
 import FoundationExtensions
-import Core
 import MetricBuilder
 
 struct FireConfirmationPresenter {

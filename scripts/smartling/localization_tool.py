@@ -237,9 +237,7 @@ class SmartlingClient:
         """Upload file to batch."""
         form = aiohttp.FormData()
         form.add_field('fileUri', file_uri)
-        form.add_field(
-            'fileType', 'xliff' if file_path.suffix == '.xliff' else 'stringsdict'
-        )
+        form.add_field('fileType', smartling_file_type(file_path))
         for locale in locales:
             form.add_field('localeIdsToAuthorize[]', locale)
         form.add_field('file', file_path.read_bytes(), filename=file_path.name)
@@ -302,9 +300,7 @@ class SmartlingClient:
         """Upload a file outside any job, without authorizing any locale."""
         form = aiohttp.FormData()
         form.add_field('fileUri', file_uri)
-        form.add_field(
-            'fileType', 'xliff' if file_path.suffix == '.xliff' else 'stringsdict'
-        )
+        form.add_field('fileType', smartling_file_type(file_path))
         form.add_field('file', file_path.read_bytes(), filename=file_path.name)
         data = await self._request(
             'POST',
@@ -427,6 +423,17 @@ class SmartlingClient:
 # ============================================================================
 # CLI Commands
 # ============================================================================
+
+SMARTLING_FILE_TYPES = {'.xliff': 'xliff', '.stringsdict': 'stringsdict', '.xcstrings': 'xcstrings'}
+
+
+def smartling_file_type(file_path: Path) -> str:
+    """Smartling's fileType for an exported file, from its extension."""
+    try:
+        return SMARTLING_FILE_TYPES[file_path.suffix]
+    except KeyError:
+        raise ValueError(f"Smartling has no file type for {file_path.name}") from None
+
 
 def error_reason(error: Exception) -> str:
     """An error message on one line, short enough for step outputs and annotations."""
@@ -1246,7 +1253,7 @@ def build_parser() -> argparse.ArgumentParser:
     release_status_parser.add_argument('--job-name', required=True,
                                        help="The release's job, e.g. 'Release iOS 7.200.0', linked when it exists")
     release_status_parser.add_argument('--file-uris', nargs='+', required=True,
-                                       help='The release files, e.g. release/ios/7.200.0/en.xliff')
+                                       help='The release files, e.g. release/macos/1.221.0/en.xcstrings')
     release_status_parser.add_argument('--result-file', default='release_status.json')
 
     # Refresh files

@@ -19,7 +19,7 @@
 
 import Foundation
 import Common
-import Core
+import BrowserUtilities
 
 /// Provides access to the iPad Duck.ai bar controls (the address-bar model picker).
 protocol IPadDuckAIControlsFeatureProviding {

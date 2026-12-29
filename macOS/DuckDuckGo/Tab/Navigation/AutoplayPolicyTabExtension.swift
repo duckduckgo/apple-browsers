@@ -24,7 +24,7 @@ import UserScript
 import WebKit
 
 protocol WebTelemetryUserScriptProvider {
-    var webTelemetryScript: WebTelemetryUserScript { get }
+    @MainActor var webTelemetryScript: WebTelemetryUserScript { get }
 }
 extension UserScripts: WebTelemetryUserScriptProvider {}
 

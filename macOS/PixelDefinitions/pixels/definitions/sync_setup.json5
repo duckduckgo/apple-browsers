@@ -2,7 +2,7 @@
     "sync_setup_barcode_screen_shown_mac": {
         "description": "Fired when the Sync setup QR/code screen is shown.",
         "owners": ["amddg44"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "parameters": [
             "appVersion",
             "pixelSource",
@@ -29,7 +29,7 @@
     "sync_setup_barcode_code_copied_mac": {
         "description": "Fired when the user copies the Sync setup code.",
         "owners": ["amddg44"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "parameters": [
             "appVersion",
             "pixelSource",
@@ -56,7 +56,7 @@
     "sync_setup_manual_code_entry_screen_shown_mac": {
         "description": "Fired when the Sync setup manual code-entry screen is shown.",
         "owners": ["amddg44"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "parameters": [
             "appVersion",
             "pixelSource",
@@ -78,7 +78,7 @@
     "sync_setup_manual_code_entered_success_mac": {
         "description": "Fired when Sync setup recognizes a manually entered or pasted code.",
         "owners": ["amddg44"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "parameters": [
             "appVersion",
             "pixelSource",
@@ -117,7 +117,7 @@
     "sync_setup_manual_code_entered_failed_mac": {
         "description": "Fired when Sync setup rejects a manually entered or pasted code.",
         "owners": ["amddg44"],
-        "triggers": ["other"],
+        "triggers": ["exception"],
         "parameters": [
             "appVersion",
             "pixelSource",
@@ -150,7 +150,7 @@
     "sync_setup_ended_abandoned_mac": {
         "description": "Fired when the user abandons Sync setup before completion. When closing the Sync with another device dialog offers to sync only this computer, fired when that dialog ends without syncing instead of when it is shown.",
         "owners": ["amddg44"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "parameters": [
             "appVersion",
             "pixelSource",
@@ -184,7 +184,7 @@
     "sync_setup_ended_failed_mac": {
         "description": "Fired when Sync setup started from a recognized code but failed before completion.",
         "owners": ["amddg44"],
-        "triggers": ["other"],
+        "triggers": ["exception"],
         "parameters": [
             "appVersion",
             "pixelSource",
@@ -301,7 +301,7 @@
     "sync_setup_ended_successful_mac": {
         "description": "Fired when Sync setup completes successfully.",
         "owners": ["amddg44"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction", "feature_lifecycle"],
         "parameters": [
             "appVersion",
             "pixelSource",
@@ -527,7 +527,7 @@
     "sync_computer_name_unavailable_mac": {
         "description": "Fired when macOS cannot read the user-assigned computer name and Sync falls back to ProcessInfo.hostName.",
         "owners": ["amddg44"],
-        "triggers": ["other"],
+        "triggers": ["exception"],
         "suffixes": ["daily_count"],
         "parameters": ["appVersion", "pixelSource", "channel"]
     },
@@ -580,7 +580,7 @@
     "sync_setup_joiner_recovery_code_done_success_mac": {
         "description": "Fired by the joiner after successfully sending a recovery_code_done success report to the host.",
         "owners": ["amddg44"],
-        "triggers": ["other"],
+        "triggers": ["feature_lifecycle"],
         "suffixes": ["daily_count"],
         "parameters": [
             "appVersion",
@@ -618,7 +618,7 @@
     "sync_setup_joiner_recovery_code_done_failed_mac": {
         "description": "Fired by the joiner after successfully sending a recovery_code_done failed report to the host.",
         "owners": ["amddg44"],
-        "triggers": ["other"],
+        "triggers": ["feature_lifecycle"],
         "suffixes": ["daily_count"],
         "parameters": [
             "appVersion",
@@ -656,19 +656,19 @@
     "m_mac_sync_signup_direct": {
         "description": "Fired when the app creates a Sync account for this device.",
         "owners": ["amddg44"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "parameters": ["appVersion", "pixelSource", "syncSignupSource"]
     },
     "m_mac_sync_signup_connect": {
         "description": "Fired when the app creates a Sync account while connecting devices.",
         "owners": ["amddg44"],
-        "triggers": ["other"],
+        "triggers": ["feature_lifecycle"],
         "parameters": ["appVersion", "pixelSource", "syncSignupSource"]
     },
     "m_mac_sync_login": {
         "description": "Fired when the app logs in to an existing Sync account.",
         "owners": ["amddg44"],
-        "triggers": ["other"],
+        "triggers": ["feature_lifecycle"],
         "parameters": ["appVersion", "pixelSource", "syncSignupSource"]
     }
 }

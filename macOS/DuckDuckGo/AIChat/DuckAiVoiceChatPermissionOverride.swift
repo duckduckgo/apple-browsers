@@ -16,31 +16,22 @@
 //  limitations under the License.
 //
 
-import FeatureFlags_macOS
 import Foundation
-import PrivacyConfig
 
 /// Forces duck.ai's per-site microphone decision to `.allow` at read time without writing anything
-/// to storage. Gated by `aiChatNativeVoicePermissionFlow` so the flag is a true kill switch for
-/// the new flow: with the flag off, the override returns nil and the underlying persisted state
-/// (or lack thereof) is used. Keeping the grant out of storage means no migration, fresh installs
-/// stay clean, and turning the flag off restores any pre-existing persisted decision
-/// (`.deny`/`.ask`) without leaving behind ghost `.allow` entries.
+/// to storage. Keeping the grant out of storage means no migration and fresh installs stay clean.
 final class DuckAiVoiceChatPermissionOverride: PermissionDecisionOverriding {
 
-    private let featureFlagger: FeatureFlagger
     private let aiChatHost: String?
 
-    init(featureFlagger: FeatureFlagger, aiChatURL: URL = .duckAi) {
-        self.featureFlagger = featureFlagger
+    init(aiChatURL: URL = .duckAi) {
         self.aiChatHost = aiChatURL.host
     }
 
     func decision(forDomain domain: String, permissionType: PermissionType) -> PersistedPermissionDecision? {
         guard permissionType == .microphone,
               let aiChatHost,
-              domain == aiChatHost,
-              featureFlagger.isFeatureOn(.aiChatNativeVoicePermissionFlow) else {
+              domain == aiChatHost else {
             return nil
         }
         return .allow

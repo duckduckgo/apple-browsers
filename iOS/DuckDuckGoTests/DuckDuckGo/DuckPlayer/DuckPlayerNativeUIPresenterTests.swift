@@ -23,7 +23,7 @@ import SwiftUI
 import UIKit
 import WebKit
 import BrowserServicesKit
-import Core
+import AppTelemetry
 import PrivacyConfig
 @_spi(Testing) import Persistence
 

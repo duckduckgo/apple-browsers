@@ -24,9 +24,8 @@ with what they need.
   - iPhone: `Browser.OmniBar.Button.AIChat` on the address bar and the new-tab page. On a blank tab its menu has
     "New Chat" and "Chats"; its "Ask About Page" items belong to [contextual chat](./duck-ai-contextual.md).
   - iPad: `Browser.TabsBar.AIChatMenuButton` (label "Open Duck.ai"), with the same menu. It shows only when the
-    Duck.ai settings' "Tab Bar" toggle, `aiChatChromeShortcutIPad` (on by default) and the internal-only
-    `aiChatChromeMenuButtonIPad` flag are all on; debug builds have all three. Without the menu flag the tab bar can
-    show the older `Browser.TabsBar.AIChatChip` instead.
+    Duck.ai settings' "Tab Bar" toggle and the internal-only `aiChatChromeMenuButtonIPad` flag are both on; debug
+    builds have both. Without the menu flag the tab bar shows the older `Browser.TabsBar.AIChatChip` instead.
   - "Chats" opens history: the native Chats sheet on iPhone (empty, it offers "Open Duck.ai"), Duck.ai's web sidebar
     on iPad.
 - Tab switcher Duck.ai button: `TabSwitcher.Button.DuckChat`, or the icon label `Ai Chat 24` in the switcher layout
@@ -63,10 +62,7 @@ Preconditions:
 - A proof that reads storage or history pins where chats live:
   `FLAGS = {"aiChatNativeStorage": True, "aiChatNativeDataAccess": True}`, as production ships. With them off, chats
   live only in the web page's IndexedDB and the iPhone Chats sheet has nothing to read.
-- A proof that deletes a chat also pins `fireButtonRefinements: True` and `fireMode: True` (both on by default,
-  remote; on iOS 17+ the first needs the second, which the app reads once at launch). Together they give a Duck.ai
-  tab its own "Delete This Chat" sheet. If either is off, the Fire button shows "Delete All" and, below it, "Delete This
-  Tab" (same id, `Fire.Confirmation.Button.ThisTab`).
+- A Duck.ai tab gets its own "Delete This Chat" sheet (`Fire.Confirmation.Button.ThisTab`).
 
 ### Steps
 

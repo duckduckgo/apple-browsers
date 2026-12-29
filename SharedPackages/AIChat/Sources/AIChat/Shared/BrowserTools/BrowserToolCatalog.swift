@@ -31,7 +31,7 @@ public final class BrowserToolCatalog {
     /// - Parameter tools: registration order is the order the front end sees, so it stays stable
     ///   across launches rather than following dictionary ordering.
     public init(tools: [any BrowserTool], configuration: BrowserToolsConfiguration,
-                capabilities: [ClientToolCapability] = ClientToolCapability.browserTools) {
+                capabilities: [ClientToolCapability] = ClientToolCapability.browserTools + [.loadUserSkill]) {
         self.orderedTools = tools
         self.configuration = configuration
         self.toolsByName = Dictionary(tools.map { ($0.name, $0) }, uniquingKeysWith: { first, _ in first })
@@ -39,10 +39,9 @@ public final class BrowserToolCatalog {
         self.clientToolCapabilitiesByName = Dictionary(uniqueKeysWithValues: capabilities.map { ($0.name, $0) })
     }
 
-    /// Enabled tools, in registration order. Empty when the parent feature is off.
+    /// Enabled tools, in registration order. Only tools that aren't browser actions remain when the parent feature is off.
     public var enabledTools: [any BrowserTool] {
-        guard configuration.isEnabled else { return [] }
-        return orderedTools.filter { configuration.isToolEnabled(named: $0.name) }
+        orderedTools.filter(isAvailable)
     }
 
     public var enabledClientToolCapabilities: [ClientToolCapability] {
@@ -58,9 +57,14 @@ public final class BrowserToolCatalog {
         return configuration
     }
 
-    /// `requestAccess` is offered only alongside at least one tool.
+    /// `requestAccess` is offered only alongside at least one browser action, the only tools it can grant.
     public var offersRequestAccess: Bool {
-        configuration.isRequestAccessEnabled && !enabledTools.isEmpty
+        configuration.isRequestAccessEnabled && hasBrowserActions
+    }
+
+    /// Whether any browser action is enabled. Browser-tools pixels count only these.
+    public var hasBrowserActions: Bool {
+        enabledTools.contains { $0.isBrowserAction }
     }
 
     public func tool(for capability: ClientToolCapability) -> (any BrowserTool)? {
@@ -71,7 +75,12 @@ public final class BrowserToolCatalog {
     /// Resolves a tool for invocation. `nil` covers an unknown name and a disabled sub-feature
     /// alike — both are `unavailable` to the caller.
     public func tool(named name: String) -> (any BrowserTool)? {
-        guard configuration.isEnabled, let tool = toolsByName[name] else { return nil }
-        return configuration.isToolEnabled(named: name) ? tool : nil
+        guard let tool = toolsByName[name], isAvailable(tool) else { return nil }
+        return tool
+    }
+
+    private func isAvailable(_ tool: any BrowserTool) -> Bool {
+        guard tool.isBrowserAction else { return configuration.isToolEnabled(named: tool.name) }
+        return configuration.isEnabled && configuration.isToolEnabled(named: tool.name)
     }
 }

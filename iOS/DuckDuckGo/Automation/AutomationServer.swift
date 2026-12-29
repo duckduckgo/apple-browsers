@@ -18,7 +18,7 @@
 //
 
 import AutomationServer
-import Core
+import BrowserPrivacy
 import Foundation
 import WebKit
 import os.log

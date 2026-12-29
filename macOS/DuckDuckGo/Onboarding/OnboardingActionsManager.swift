@@ -22,6 +22,7 @@ import AppKitExtensions
 import AIChat
 import Combine
 import Common
+import ConcurrencyExtensions
 import FeatureFlags_macOS
 import DuckPlayer
 import FoundationExtensions
@@ -53,10 +54,22 @@ enum OnboardingSteps: String, CaseIterable {
     static let segmentedSteps: Set<OnboardingSteps> = [.downloadReason, .aiModel, .aiSearchSettings, .adBlocking, .keepDuckAI, .newTabMode]
 }
 
+/// What the segmented onboarding saves: the reason the user picked, and where to restart after a relaunch
+struct OnboardingResumeSettings: StoringKeys {
+    /// Kept after onboarding ends, for features that tailor to the reason later
+    let downloadReason = StorageKey<String>(.onboardingDownloadReason)
+    /// The step the page showed last once a reason was picked, as the page names it
+    let step = StorageKey<String>(.onboardingResumeStep)
+}
+
 enum OnboardingRow: String, Decodable {
     case dock
     case dockInstructions = "dock-instructions"
     case dataImport = "import"
+    case theme
+    case bookmarks
+    case sessionRestore = "session-restore"
+    case homeShortcut = "home-shortcut"
 }
 
 enum OnboardingOption: String {
@@ -68,6 +81,7 @@ protocol OnboardingActionsManaging {
     var configuration: OnboardingConfiguration { get }
 
     /// Used for any setup necessary for during the onboarding
+    @MainActor
     func onboardingStarted()
 
     /// At the end of the onboarding the user will be taken to the DuckDuckGo search page
@@ -94,6 +108,10 @@ protocol OnboardingActionsManaging {
     /// At user imput set the session restoration on startup
     func setHomeButtonPosition(enabled: Bool)
 
+    /// Applies and persists the browser colour picked by the onboarding page.
+    @MainActor
+    func setThemeVariant(_ themeVariant: ThemeName)
+
     /// At user input set the Duck.ai toggle visibility in the address bar
     func setDuckAiInAddressBar(enabled: Bool)
 
@@ -117,6 +135,14 @@ protocol OnboardingActionsManaging {
     @MainActor
     func searchOrChatMode() -> OnboardingUserScript.SearchOrChatMode
 
+    /// The models the AI model step offers. Never waits for the fetch.
+    @MainActor
+    func aiModels() -> OnboardingUserScript.AIModels
+
+    /// Remembers the model picked on the AI model step, by the page's model id.
+    @MainActor
+    func setAIModel(_ id: String)
+
     /// At user input installs the Chrome browser extension
     func installChromeExtension()
 
@@ -126,10 +152,14 @@ protocol OnboardingActionsManaging {
     /// It is called every time the user ends an onboarding step with another step to show next
     func stepShown(step _: OnboardingSteps)
 
+    /// The step the page moves on to, or nil after the last one; saved so the segmented flow can resume there
+    func nextStep(_ next: String?)
+
     /// It is called in case of error loading the pages
     func reportException(with param: [String: String])
 
     /// Used for any event sent exclusively for telemetry
+    @MainActor
     func reportTelemetryEvent(_ event: OnboardingUserScript.TelemetryEvent)
 
     /// At the end of the onboarding the user submits a search or a Duck.ai prompt
@@ -166,20 +196,31 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
     private let homepageSearchModeSeedPersistor: HomepageSearchModeSeedPersistor
     private let featureFlagger: FeatureFlagger
     private let topSitesPickerExperiment: TopSitesPickerExperimentProtocol
+    private let themeVariantExperiment: ThemeVariantExperimentInstrumentation
     private let topSitesPickerFaviconSeeder: TopSitesPickerFaviconSeederProtocol
     /// Read when the page starts: the OS region as an ISO 3166-1 alpha-2 code
     private let regionCode: () -> String?
     private let onboardingSharedPixelHandler: OnboardingSharedPixelHandling
     private let chromeExtensionInstaller: ThirdPartyBrowserExtensionInstalling
     private let makePersonalizationManager: @MainActor () -> OnboardingPersonalizationManaging
+    /// Shared by every manager, so the models fetched while picking a reason are there for the AI model step.
+    private let aiModelsPrefetcher: @MainActor () -> OnboardingAIModelsPrefetching
+    /// Hands Duck.ai the onboarding chat's first prompt, with the picked model.
+    private let setNativePrompt: (AIChatNativePrompt) -> Void
     /// Built on first use: this manager can be created off the main thread, the settings behind it can't.
-    /// The reason the user picked in the segmented onboarding, if any. Kept for this session only.
-    @MainActor private var downloadReason: OnboardingDownloadReason?
+    private let resumeStorage: any KeyedStoring<OnboardingResumeSettings>
+    /// The reason the user picked in the segmented onboarding, if any.
+    private var downloadReason: OnboardingDownloadReason? {
+        resumeStorage.downloadReason.flatMap(OnboardingDownloadReason.init(rawValue:))
+    }
     @MainActor private lazy var personalizationManager: OnboardingPersonalizationManaging = makePersonalizationManager()
     private var cancellables = Set<AnyCancellable>()
 
     @UserDefaultsWrapper(key: .onboardingFinished, defaultValue: false)
     static var isOnboardingFinished: Bool
+
+    // Skip arrives before the page restores the starting color. Both script managers need the same snapshot.
+    @MainActor private static var themeVariantAtRowStart: ThemeName?
 
     /// Keys written by the retired non-blocking onboarding experiment.
     static let retiredNonBlockingOnboardingKeys = ["onboarding-experiment.outcome", "onboarding-experiment.contextual-initialized"]
@@ -213,7 +254,8 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
         }
         let stepDefinitions = StepDefinitions(
             systemSettings: systemSettings,
-            getStarted: GetStarted(options: getStartedOptions)
+            getStarted: GetStarted(options: getStartedOptions),
+            themeVariantCustomization: themeVariantCustomization()
         )
         let preferredLocale = Bundle.main.preferredLocalizations.first ?? "en"
         var env: String
@@ -224,7 +266,8 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
             env = "production"
         }
 
-        let flow = stepsAndPaths(for: resolveSegmentedCohort())
+        let cohort = resolveSegmentedCohort()
+        let flow = stepsAndPaths(for: cohort)
 
         return OnboardingConfiguration(stepDefinitions: stepDefinitions,
                                        steps: flow.steps.map(\.rawValue),
@@ -233,7 +276,41 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
                                        locale: preferredLocale,
                                        region: regionCode(),
                                        platform: platform,
-                                       paths: flow.paths)
+                                       paths: flow.paths,
+                                       resume: resume(for: cohort))
+    }
+
+    /// Only treatment resumes: once the flag is off, for example, the saved step is dropped and onboarding starts over.
+    private func resume(for cohort: FeatureFlag.OnboardingSegmentedCohort?) -> OnboardingResume? {
+        guard cohort == .treatment else {
+            clearResumeStep()
+            return nil
+        }
+        guard let reason = downloadReason, let step = resumeStorage.step else { return nil }
+        if reason == .privateAIChat {
+            // The reason step is skipped on resume: fetch so a saved model Duck.ai no longer offers is dropped.
+            Task { @MainActor [weak self] in self?.aiModelsPrefetcher().prefetch() }
+        }
+        return OnboardingResume(step: OnboardingSteps.downloadReason.rawValue, path: reason.rawValue, substep: step)
+    }
+
+    private func clearResumeStep() {
+        resumeStorage.step = nil
+        onMainThreadIfNeeded { [self] in
+            MainActor.assumeMainThread { personalizationManager.clearAIChatModel() }
+        }
+    }
+
+    /// Enrols unfinished onboarding when the page asks for `init`; the framework reuses an existing cohort on resume.
+    private func themeVariantCustomization() -> Customize? {
+        guard !Self.isOnboardingFinished else { return nil }
+        let cohort = themeVariantExperiment.resolveCohort(initialThemeVariant: appearancePreferences.themeName)
+        guard cohort == .treatment else { return nil }
+
+        return Customize(
+            rows: [OnboardingRow.theme, .bookmarks, .sessionRestore, .homeShortcut].map(\.rawValue),
+            themeVariant: appearancePreferences.themeName.rawValue
+        )
     }
 
     /// Enrols when the page asks for `init`, before the first screen. On resume it returns the same cohort.
@@ -332,7 +409,8 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
         featureFlagger: FeatureFlagger,
         reinstallUserDetection: ReinstallingUserDetecting,
         installDateProvider: @escaping () -> Date,
-        topSitesPickerFaviconSeeder: TopSitesPickerFaviconSeederProtocol
+        topSitesPickerFaviconSeeder: TopSitesPickerFaviconSeederProtocol,
+        aiModelsPrefetcher: OnboardingAIModelsPrefetching
     ) {
         let chromeExtensionInstaller = ChromeExtensionInstaller(
             buildType: StandardApplicationBuildType(),
@@ -362,11 +440,13 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
                 installDateProvider: installDateProvider
              )),
             chromeExtensionInstaller: chromeExtensionInstaller,
+            aiModelsPrefetcher: { aiModelsPrefetcher },
             makePersonalizationManager: {
                 OnboardingPersonalizationManager.make(
                     cookiePopupProtectionPreferences: NSApp.delegateTyped.cookiePopupProtectionPreferences,
                     keyValueStore: NSApp.delegateTyped.keyValueStore,
-                    adBlockingAvailability: NSApp.delegateTyped.adBlockingAvailability
+                    adBlockingAvailability: NSApp.delegateTyped.adBlockingAvailability,
+                    aiModelsPrefetcher: aiModelsPrefetcher
                 )
             }
         )
@@ -386,10 +466,14 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
         homepageSearchModeSeedPersistor: HomepageSearchModeSeedPersistor = HomepageSearchModeSeedUserDefaultsPersistor(),
         featureFlagger: FeatureFlagger,
         topSitesPickerExperiment: TopSitesPickerExperimentProtocol,
+        themeVariantExperiment: ThemeVariantExperimentInstrumentation? = nil,
         topSitesPickerFaviconSeeder: TopSitesPickerFaviconSeederProtocol,
         regionCode: @escaping () -> String? = { Locale.current.regionCode },
         onboardingSharedPixelHandler: OnboardingSharedPixelHandling,
         chromeExtensionInstaller: ThirdPartyBrowserExtensionInstalling,
+        resumeStorage: any KeyedStoring<OnboardingResumeSettings> = UserDefaults.standard.keyedStoring(),
+        aiModelsPrefetcher: @escaping @MainActor () -> OnboardingAIModelsPrefetching,
+        setNativePrompt: @escaping (AIChatNativePrompt) -> Void = { AIChatPromptHandler.shared.setData($0) },
         makePersonalizationManager: @escaping @MainActor () -> OnboardingPersonalizationManaging
     ) {
         self.navigation = navigationDelegate
@@ -405,14 +489,22 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
         self.homepageSearchModeSeedPersistor = homepageSearchModeSeedPersistor
         self.featureFlagger = featureFlagger
         self.topSitesPickerExperiment = topSitesPickerExperiment
+        self.themeVariantExperiment = themeVariantExperiment ?? ThemeVariantExperiment(
+            featureFlagger: featureFlagger,
+            keyValueStore: Application.appDelegate.keyValueStore
+        )
         self.topSitesPickerFaviconSeeder = topSitesPickerFaviconSeeder
         self.regionCode = regionCode
         self.onboardingSharedPixelHandler = onboardingSharedPixelHandler
         self.chromeExtensionInstaller = chromeExtensionInstaller
+        self.resumeStorage = resumeStorage
         self.makePersonalizationManager = makePersonalizationManager
+        self.aiModelsPrefetcher = aiModelsPrefetcher
+        self.setNativePrompt = setNativePrompt
     }
 
     func onboardingStarted() {
+        Self.themeVariantAtRowStart = nil
         navigation.updatePreventUserInteraction(prevent: true)
 
         stepShown(step: .welcome)
@@ -449,9 +541,16 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
             pathStarter().startPath(.search, query: text)
             _ = leaveOnboarding(content: .url(URL.makeSearchUrl(from: text) ?? .duckDuckGo, source: .ui))
         case .duckAi:
+            // Read before leaving onboarding, which clears it. Dropped only once a finished fetch shows Duck.ai no longer offers it.
+            let offered = aiModelsPrefetcher().fetchedModel?.models.map(\.id)
+            let modelId = personalizationManager.selectedAIChatModelID.flatMap { offered?.contains($0) == false ? nil : $0 }
+            if let modelId {
+                // The URL keeps onboarding mode; the native prompt makes the picked model answer it.
+                setNativePrompt(.queryPrompt(text, autoSubmit: true, modelId: modelId))
+            }
             // After the tab changes: the Duck.ai path will lock the UI, and a locked window can't replace its tab.
             _ = leaveOnboarding(content: .aiChat(AIChatURLParameters.desktopOnboardingPromptURL(from: aiChatURL(), prompt: text)))
-            pathStarter().startPath(.duckAI, query: text)
+            pathStarter().startPath(.duckAI, query: text, modelID: modelId)
         }
     }
 
@@ -542,9 +641,14 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
         }
     }
 
+    @MainActor
+    func setThemeVariant(_ themeVariant: ThemeName) {
+        appearancePreferences.themeName = themeVariant
+        themeVariantExperiment.record(.themeVariantChanged)
+    }
+
     func setDuckAiInAddressBar(enabled: Bool) {
         aiChatPreferencesStorage.showSearchAndDuckAIToggle = enabled
-        guard featureFlagger.isFeatureOn(.aiChatOnboardingToggleAffectsNtpAndDdg) else { return }
         aiChatPreferencesStorage.showShortcutOnNewTabPage = enabled
         homepageSearchModeSeedPersistor.pendingShowSearchModeToggle = enabled
     }
@@ -567,11 +671,29 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
 
     @MainActor
     func setDownloadReason(_ reason: OnboardingDownloadReason) {
-        downloadReason = reason
+        resumeStorage.downloadReason = reason.rawValue
+        clearResumeStep()
         personalizationManager.applyDefaults(for: reason)
         if reason == .privateAIChat {
             // As on iOS, private AI chat turns the address bar Search | Duck.ai toggle on.
             setDuckAiInAddressBar(enabled: true)
+            aiModelsPrefetcher().prefetch()
+        }
+    }
+
+    @MainActor
+    func aiModels() -> OnboardingUserScript.AIModels {
+        OnboardingUserScript.AIModels(models: aiModelsPrefetcher().resolvedModel.models.map { OnboardingUserScript.AIModel($0.provider) })
+    }
+
+    /// Saves the first model of the picked provider; an unknown pick saves none, so the chat uses the default model.
+    @MainActor
+    func setAIModel(_ id: String) {
+        let provider = OnboardingAIProvider.allCases.first { OnboardingUserScript.AIModel($0).id == id }
+        if let option = aiModelsPrefetcher().resolvedModel.models.first(where: { $0.provider == provider }) {
+            personalizationManager.setAIChatModel(OnboardingAIModel(option))
+        } else {
+            personalizationManager.clearAIChatModel()
         }
     }
 
@@ -616,9 +738,22 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
     }
 
     func stepCompleted(step: OnboardingSteps) {
+        if step == .customize {
+            themeVariantExperiment.record(.customizeStepCompleted(currentThemeVariant: appearancePreferences.themeName.rawValue))
+        }
         Logger.general.debug("Onboarding step completed: \("\(step)", privacy: .public)")
         fireStepCompletedPixel(for: step)
         fireSharedPixelOnStepCompletion(for: step)
+    }
+
+    func nextStep(_ next: String?) {
+        guard let next else {
+            clearResumeStep()
+            return
+        }
+        if downloadReason != nil {
+            resumeStorage.step = next
+        }
     }
 
     private func fireStepCompletedPixel(for step: OnboardingSteps) {
@@ -696,6 +831,7 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
     }
 
     func stepShown(step: OnboardingSteps) {
+        if step == .customize { themeVariantExperiment.record(.customizeStepShown) }
         let pixel: OnboardingSharedPixelEvent?
         switch step {
         case .welcome:
@@ -747,13 +883,33 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
                 onboardingSharedPixelHandler.fire(.addToDock(.shown))
             case .dataImport:
                 onboardingSharedPixelHandler.fire(.importData(.shown))
+            case .theme:
+                if Self.themeVariantAtRowStart == nil {
+                    Self.themeVariantAtRowStart = appearancePreferences.themeName
+                }
+                themeVariantExperiment.record(.themeRowShown)
+            case .bookmarks, .sessionRestore, .homeShortcut:
+                break
             }
+        case .rowCompleted(let row):
+            guard row == .theme else { return }
+            Self.themeVariantAtRowStart = nil
+            let theme = appearancePreferences.themeName
+            if theme != .default && !appearancePreferences.syncAppIconWithTheme {
+                appearancePreferences.syncAppIconWithTheme = true
+            }
+            themeVariantExperiment.record(.themeRowCompleted(currentThemeVariant: theme.rawValue))
         case .rowSkipped(let row):
             switch row {
             case .dock, .dockInstructions:
                 onboardingSharedPixelHandler.fire(.addToDock(.clicked(.dismiss)))
             case .dataImport:
                 onboardingSharedPixelHandler.fire(.importData(.clicked(.dismiss)))
+            case .theme:
+                themeVariantExperiment.record(.themeRowSkipped(themeVariantAtRowStart: Self.themeVariantAtRowStart?.rawValue))
+                Self.themeVariantAtRowStart = nil
+            case .bookmarks, .sessionRestore, .homeShortcut:
+                break
             }
         }
     }
@@ -763,6 +919,7 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
     private func finishOnboarding() {
         guard !Self.isOnboardingFinished else { return }
         Self.isOnboardingFinished = true
+        clearResumeStep()
         navigation.updatePreventUserInteraction(prevent: false)
         Self.applyAdBlockingRolloutDuckPlayerDefaultIfNeeded(featureFlagger: featureFlagger)
         aiChatPreferencesStorage.userDidSeeToggleOnboarding = true
@@ -788,6 +945,7 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
             fireSharedPixelOnStepCompletion(for: .addressBarMode)
         }
         topSitesPickerExperiment.fireOnboardingCompletedMetric()
+        themeVariantExperiment.record(.onboardingCompleted(currentThemeVariant: appearancePreferences.themeName.rawValue))
 
         let togglePixel: AIChatPixel = aiChatPreferencesStorage.showSearchAndDuckAIToggle
             ? .aiChatOnboardingFinishedToggleOn
@@ -795,6 +953,40 @@ final class OnboardingActionsManager: OnboardingActionsManaging {
         PixelKit.fire(togglePixel, frequency: .dailyAndCount, includeAppVersionParameter: true)
     }
 
+}
+
+extension OnboardingAIModelsPrefetcher {
+    /// One per app, so the actions managers and the model adapter share a fetch. Falls back to the list in remote config.
+    @MainActor static func make(privacyConfigurationManager: PrivacyConfigurationManaging) -> OnboardingAIModelsPrefetcher {
+        OnboardingAIModelsPrefetcher(
+            service: OnboardingAIChatModelsFetcher(service: AIChatModelsService()),
+            fallback: OnboardingAIModelsFallback(remoteSettings: {
+                privacyConfigurationManager.privacyConfig.settings(for: .macOSBrowserConfig)
+            })
+        )
+    }
+}
+
+/// Feeds the onboarding AI model picker from the AI Chat `/models` API.
+private struct OnboardingAIChatModelsFetcher: OnboardingAIModelsFetching {
+    let service: AIChatModelsProviding
+
+    func fetchModels() async throws -> [OnboardingRemoteAIModel] {
+        try await service.fetchModels().models.map {
+            OnboardingRemoteAIModel(id: $0.id, provider: $0.provider, modelShortName: $0.modelShortName, hasAccess: $0.entityHasAccess)
+        }
+    }
+}
+
+extension OnboardingUserScript.AIModel {
+    /// How the page names each provider's models.
+    init(_ provider: OnboardingAIProvider) {
+        switch provider {
+        case .openai: self.init(id: "chatgpt", name: "ChatGPT")
+        case .anthropic: self.init(id: "claude", name: "Claude")
+        case .tinfoil: self.init(id: "gemma", name: "Gemma")
+        }
+    }
 }
 
 private extension OnboardingSharedPixelEvent.SuggestionOrCustomToggleEvent.Value {

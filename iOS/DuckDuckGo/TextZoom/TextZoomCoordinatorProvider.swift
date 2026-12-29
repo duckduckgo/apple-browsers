@@ -18,7 +18,6 @@
 //
 
 import Foundation
-import Core
 
 enum TextZoomContext: Hashable {
     case normal

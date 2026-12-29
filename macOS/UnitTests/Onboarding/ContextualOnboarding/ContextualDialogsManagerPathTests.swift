@@ -48,7 +48,7 @@ struct ContextualDialogsManagerPathTests {
         manager.startPath(.search, query: "best pizza")
 
         #expect(try store.object(forKey: "contextual-onboarding_path-kind") as? String == "search")
-        let newTab = await Tab(content: .newtab)
+        let newTab = Tab(content: .newtab)
         #expect(manager.dialogTypeForTab(newTab) == .tryASite)
     }
 
@@ -195,7 +195,7 @@ struct ContextualDialogsManagerPathTests {
         manager.startPath(.duckAI, query: "Plan a day in London")
 
         #expect(try store.object(forKey: "contextual-onboarding_path-kind") as? String == "duckAI")
-        let newTab = await Tab(content: .newtab)
+        let newTab = Tab(content: .newtab)
         #expect(manager.dialogTypeForTab(newTab) == nil)
     }
 
@@ -228,6 +228,10 @@ struct ContextualDialogsManagerPathTests {
         get throws { try store.object(forKey: "contextual-onboarding_duck-ai-prompt") as? String }
     }
 
+    private var savedModelID: String? {
+        get throws { try store.object(forKey: "contextual-onboarding_duck-ai-model") as? String }
+    }
+
     @available(iOS 16, macOS 13, *)
     @Test("Only the Duck.ai path saves the prompt", .timeLimit(.minutes(1)))
     func onlyDuckAIPathSavesThePrompt() throws {
@@ -239,33 +243,47 @@ struct ContextualDialogsManagerPathTests {
     }
 
     @available(iOS 16, macOS 13, *)
+    @Test("The Duck.ai path saves the picked model with the prompt", .timeLimit(.minutes(1)))
+    func duckAIPathSavesTheModel() throws {
+        manager.startPath(.duckAI, query: "Plan a day in London", modelID: "claude-sonnet")
+        #expect(try savedModelID == "claude-sonnet")
+        #expect(manager.duckAIModelID == "claude-sonnet")
+
+        manager.startPath(.duckAI, query: "Plan a day in London")
+        #expect(try savedModelID == nil)
+    }
+
+    @available(iOS 16, macOS 13, *)
     @Test("Fire clears the saved prompt", .timeLimit(.minutes(1)))
     func fireClearsThePrompt() throws {
-        manager.startPath(.duckAI, query: "Plan a day in London")
+        manager.startPath(.duckAI, query: "Plan a day in London", modelID: "claude-sonnet")
 
         manager.fireButtonUsed()
 
         #expect(try savedPrompt == nil)
+        #expect(try savedModelID == nil)
     }
 
     @available(iOS 16, macOS 13, *)
     @Test("Completing onboarding clears the saved prompt", .timeLimit(.minutes(1)))
     func completionClearsThePrompt() throws {
-        manager.startPath(.duckAI, query: "Plan a day in London")
+        manager.startPath(.duckAI, query: "Plan a day in London", modelID: "claude-sonnet")
 
         manager.turnOffFeature()
 
         #expect(try savedPrompt == nil)
+        #expect(try savedModelID == nil)
     }
 
     @available(iOS 16, macOS 13, *)
     @Test("Restarting onboarding clears the saved prompt", .timeLimit(.minutes(1)))
     func restartClearsThePrompt() throws {
-        manager.startPath(.duckAI, query: "Plan a day in London")
+        manager.startPath(.duckAI, query: "Plan a day in London", modelID: "claude-sonnet")
 
         manager.state = .notStarted
 
         #expect(try savedPrompt == nil)
+        #expect(try savedModelID == nil)
     }
 
     // MARK: - Reopened Duck.ai chat
@@ -287,15 +305,16 @@ struct ContextualDialogsManagerPathTests {
     @available(iOS 16, macOS 13, *)
     @Test("Falling back from Duck.ai starts the search path at Try a search, unlocked", .timeLimit(.minutes(1)))
     func fallBackStartsTheSearchPath() async throws {
-        manager.startPath(.duckAI, query: "Plan a day in London")
+        manager.startPath(.duckAI, query: "Plan a day in London", modelID: "claude-sonnet")
 
         manager.fallBackToSearchPath()
 
         #expect(try store.object(forKey: "contextual-onboarding_path-kind") as? String == "search")
         #expect(try savedPrompt == nil)
+        #expect(try savedModelID == nil)
         #expect(!manager.isWaitingForDuckAIChatDeletion)
         #expect(manager.uiLock == .unlocked)
-        let newTab = await Tab(content: .newtab)
+        let newTab = Tab(content: .newtab)
         #expect(manager.dialogTypeForTab(newTab) == .tryASearch)
     }
 }

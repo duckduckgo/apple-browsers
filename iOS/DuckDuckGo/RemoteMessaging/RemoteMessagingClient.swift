@@ -22,7 +22,7 @@ import Common
 import FoundationExtensions
 import Configuration
 import Foundation
-import Core
+import AppEnvironment
 import BackgroundTasks
 import PrivacyConfig
 import Persistence

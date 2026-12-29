@@ -277,13 +277,16 @@ final class AIChatUsageWarningCardView: NSView {
         case attachmentPrivacy
         case error(String)
 
-        /// With the flag on, a temporary error is the newest news and takes the row. The privacy check is a
-        /// closure because asking the attachment privacy gate to show claims its one display.
+        /// With the flag on, a temporary error is the newest news and takes the row; a persistent one only when no
+        /// disclosure needs it. The privacy check is a closure because asking the attachment privacy gate to show
+        /// claims its one display.
         static func underTermsOfService(pageContextErrorsEnabled: Bool,
                                         temporaryError: String?,
+                                        persistentError: String? = nil,
                                         showsAttachmentPrivacy: () -> Bool) -> StackedLine? {
             if pageContextErrorsEnabled, let temporaryError { return .error(temporaryError) }
-            return showsAttachmentPrivacy() ? .attachmentPrivacy : nil
+            if showsAttachmentPrivacy() { return .attachmentPrivacy }
+            return pageContextErrorsEnabled ? persistentError.map(StackedLine.error) : nil
         }
     }
 

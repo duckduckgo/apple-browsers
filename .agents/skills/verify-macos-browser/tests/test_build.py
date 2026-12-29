@@ -104,6 +104,14 @@ class BuildResolvesPackagesTests(unittest.TestCase):
         self.assertEqual(calls, ["build", "resolve"])
         self.assertIn("Could not resolve package dependencies", p.stdout)
 
+    def test_a_missing_verify_home_does_not_block_the_build_lock(self):
+        """A fresh Mac with --evidence-dir has no verify home yet: build creates it instead of waiting on the lock."""
+        self.home = os.path.join(self.home, "fresh")
+        self.env = {**self.env, "VERIFY_MACOS_HOME": self.home}
+        p, calls = self.build("stale-cache")
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        self.assertNotIn("waiting for another verify build", p.stdout)
+
 
 class BuildStaleSealTests(unittest.TestCase):
     """The VPN agent's script phase copies the system extension into it on every build, and Xcode doesn't re-sign the

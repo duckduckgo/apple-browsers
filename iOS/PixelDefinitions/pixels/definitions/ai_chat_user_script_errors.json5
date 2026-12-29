@@ -2,7 +2,7 @@
     "m_aichat_report_metric_decode_error": {
         "description": "Fired when the Duck.ai frontend sends a reportMetric payload that native code cannot decode",
         "owners": ["aataraxiaa", "Bunn", "samsymons"],
-        "triggers": ["other"],
+        "triggers": ["exception"],
         "suffixes": ["first_daily_count", "platform", "form_factor"],
         "parameters": [
             "appVersion",
@@ -21,7 +21,7 @@
     "m_aichat_response_state_decode_error": {
         "description": "Fired when the Duck.ai frontend sends a response state payload that native code cannot decode",
         "owners": ["aataraxiaa", "Bunn", "samsymons"],
-        "triggers": ["other"],
+        "triggers": ["exception"],
         "suffixes": ["first_daily_count", "platform", "form_factor"],
         "parameters": [
             "appVersion",

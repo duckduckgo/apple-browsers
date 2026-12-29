@@ -22,6 +22,7 @@ name: test_contextual_web_uti_manual_attach_regression
         ff.contextualDuckAIMode: "true"
         ff.aiChatContextualUnifiedToggleInput: "false"
         ff.aiChatAutoAttachContextByDefault: "false"
+        ff.unifiedToggleInputSimplifiedPromptBox: "true"
 - runFlow: ../shared/dismiss_launch_keyboard.yaml
 
 - runFlow:
@@ -58,7 +59,7 @@ name: test_contextual_web_uti_manual_attach_regression
 - runFlow:
     file: ../shared/expand_contextual_uti.yaml
 - extendedWaitUntil:
-    visible: "Attach"
+    visible: "^Add$"
     timeout: 30000
 - assertNotVisible:
     id: "AIChat.ContextChip.Placeholder"
@@ -83,7 +84,7 @@ name: test_contextual_web_uti_manual_attach_regression
     file: ../shared/expand_contextual_uti.yaml
 - assertNotVisible:
     id: "AIChat.ContextChip.AttachedTitle"
-- tapOn: "Attach"
+- tapOn: "^Add$"
 - assertVisible: "Ask About Page"
 - tapOn: "Ask About Page"
 - extendedWaitUntil:
@@ -116,5 +117,5 @@ name: test_contextual_web_uti_manual_attach_regression
     timeout: 10000
 - assertNotVisible:
     id: "AIChat.ContextChip.Placeholder"
-- tapOn: "Attach"
+- tapOn: "^Add$"
 - assertVisible: "Ask About Page"

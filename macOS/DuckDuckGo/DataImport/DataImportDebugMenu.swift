@@ -44,6 +44,7 @@ final class DataImportDebugMenu: NSMenu, NSMenuDelegate {
 
     private let forceMacOS27PermissionsFixMenuItem = NSMenuItem(title: "Force macOS 27 Permissions Fix", action: #selector(toggleForceMacOS27PermissionsFix))
     private let keychainPermissionsMenuItem = NSMenuItem(title: "Show Keychain Permissions Prompt", action: #selector(showKeychainPermissionsPrompt))
+    private let resetDetectedPasswordManagersMenuItem = NSMenuItem(title: "Reset Detected Password Manager Extensions", action: #selector(resetDetectedPasswordManagers))
 
     init(title: String, pinningManager: PinningManager) {
         self.pinningManager = pinningManager
@@ -52,6 +53,7 @@ final class DataImportDebugMenu: NSMenu, NSMenuDelegate {
         buildItems {
             forceMacOS27PermissionsFixMenuItem.targetting(self)
             keychainPermissionsMenuItem.targetting(self)
+            resetDetectedPasswordManagersMenuItem.targetting(self)
         }
     }
 
@@ -73,5 +75,17 @@ final class DataImportDebugMenu: NSMenu, NSMenuDelegate {
     private func showKeychainPermissionsPrompt(_ sender: NSMenuItem) {
         DataImportFlowLauncher(pinningManager: pinningManager)
             .launchDataImport(at: .passwordEntryHelp)
+    }
+
+    @MainActor
+    @objc
+    private func resetDetectedPasswordManagers(_ sender: NSMenuItem) {
+        let appDelegate = NSApp.delegateTyped
+        DetectedPasswordManagerExtensionsStore(keyValueStore: appDelegate.keyValueStore, featureFlagger: appDelegate.featureFlagger).reset()
+
+        // The extensions promos cache their offer.
+        for promo in appDelegate.promoService?.promos ?? [] {
+            (promo.delegate as? ExtensionsPromoDelegate)?.refreshOffer()
+        }
     }
 }

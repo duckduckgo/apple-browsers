@@ -18,7 +18,8 @@
 //
 
 import Foundation
-import Core
+import AppEnvironment
+import AppTelemetry
 import Testing
 @testable import DuckDuckGo
 @_spi(Testing) import PixelKit

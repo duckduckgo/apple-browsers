@@ -17,9 +17,13 @@
 //  limitations under the License.
 //
 
+import UIKit
 import Common
 import Foundation
-import Core
+import AppTelemetry
+import BrowserData
+import BrowserDataMigration
+import BrowserPrivacy
 import Persistence
 import BrowserServicesKit
 import os.log

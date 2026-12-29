@@ -46,7 +46,7 @@ public enum SnapshotComparisonMode: Equatable {
 
 public enum SnapshotEnvironment {
     public static let expectedIOSVersion = OperatingSystemVersion(majorVersion: 27, minorVersion: 0, patchVersion: 0)
-    public static let ciMacOSVersion = OperatingSystemVersion(majorVersion: 27, minorVersion: 0, patchVersion: 0)
+    public static let ciMacOSVersion = OperatingSystemVersion(majorVersion: 27, minorVersion: 3, patchVersion: 0)
     public static let expectedIOSDisplayScale = 3.0
 
     public static func currentComparisonMode() -> SnapshotComparisonMode {

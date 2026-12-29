@@ -24,6 +24,7 @@ import Foundation
 protocol DuckAIOnboardingResuming: AnyObject {
     var isWaitingForDuckAIChatDeletion: Bool { get }
     var duckAIPrompt: String? { get }
+    var duckAIModelID: String? { get }
     func restartDuckAIChat()
     func fallBackToSearchPath()
 }
@@ -52,6 +53,7 @@ final class OnboardingDuckAIPathWindowRestorer {
     private let clearDuckAIChats: () async -> Void
     private let aiChatURL: () -> URL
     private let pixelReporter: OnboardingDuckAIPathReporting
+    private let setNativePrompt: (AIChatNativePrompt) -> Void
     private var cancellable: AnyCancellable?
 
     init(windowDidOpen: AnyPublisher<DuckAIOnboardingWindow, Never>,
@@ -59,12 +61,14 @@ final class OnboardingDuckAIPathWindowRestorer {
          isDuckAIAvailable: @escaping () -> Bool,
          clearDuckAIChats: @escaping () async -> Void,
          aiChatURL: @escaping () -> URL,
-         pixelReporter: OnboardingDuckAIPathReporting) {
+         pixelReporter: OnboardingDuckAIPathReporting,
+         setNativePrompt: @escaping (AIChatNativePrompt) -> Void = { AIChatPromptHandler.shared.setData($0) }) {
         self.onboarding = onboarding
         self.isDuckAIAvailable = isDuckAIAvailable
         self.clearDuckAIChats = clearDuckAIChats
         self.aiChatURL = aiChatURL
         self.pixelReporter = pixelReporter
+        self.setNativePrompt = setNativePrompt
         cancellable = windowDidOpen.sink { [weak self] window in
             self?.windowDidOpen(window)
         }
@@ -86,6 +90,10 @@ final class OnboardingDuckAIPathWindowRestorer {
             guard let window, onboarding.isWaitingForDuckAIChatDeletion else { return }
             onboarding.restartDuckAIChat()
             pixelReporter.measureDuckAIChatReopened()
+            if let modelID = onboarding.duckAIModelID {
+                // As when the prompt was first sent: the URL keeps onboarding mode, the native prompt picks the model.
+                setNativePrompt(.queryPrompt(prompt, autoSubmit: true, modelId: modelID))
+            }
             let url = AIChatURLParameters.desktopOnboardingPromptURL(from: aiChatURL(), prompt: prompt)
             window.replaceTabs(with: Tab(content: .aiChat(url)))
         }

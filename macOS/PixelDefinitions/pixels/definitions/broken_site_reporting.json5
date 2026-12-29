@@ -244,11 +244,6 @@
                 "enum": ["true"]
             },
             {
-                "key": "isForceDarkModeEnabled",
-                "type": "boolean",
-                "description": "Whether force dark mode is enabled. Only sent when value is known."
-            },
-            {
                 "key": "isAfterTabTermination",
                 "type": "boolean",
                 "description": "Whether the report is associated with the tab termination error page. Only sent when true."
@@ -659,11 +654,6 @@
                 "type": "string",
                 "description": "Whether Personal Information Removal is enabled. Only sent when true.",
                 "enum": ["true"]
-            },
-            {
-                "key": "isForceDarkModeEnabled",
-                "type": "boolean",
-                "description": "Whether force dark mode is enabled. Only sent when value is known."
             },
             {
                 "key": "isAfterTabTermination",

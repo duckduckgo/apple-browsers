@@ -69,6 +69,24 @@ final class WebView: WKWebView {
         static let overrideTypeEncoding = "v@:{CGSize=dd}{CGSize=dd}{CGSize=dd}"
     }
 
+    enum ViewportResizeSelector {
+        static let begin = NSSelectorFromString("_beginAnimatedResizeWithUpdates:")
+        static let end = NSSelectorFromString("_endAnimatedResize")
+    }
+
+    func resizeViewportIfExpanding(to insets: UIEdgeInsets, updates: @escaping () -> Void) {
+        guard let previous = floatingChromeInsets?.current,
+              bounds.inset(by: insets).height > bounds.inset(by: previous).height,
+              responds(to: ViewportResizeSelector.begin), responds(to: ViewportResizeSelector.end) else {
+            updates()
+            return
+        }
+        // Publish the layout and visible rect in the same WebKit resize.
+        let updateBlock: @convention(block) () -> Void = updates
+        perform(ViewportResizeSelector.begin, with: updateBlock)
+        perform(ViewportResizeSelector.end)
+    }
+
     var floatingChromeInsets: FloatingChromeInsets? {
         didSet {
             if floatingChromeInsets == nil {

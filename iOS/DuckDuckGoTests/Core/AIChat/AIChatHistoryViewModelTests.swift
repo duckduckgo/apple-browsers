@@ -17,6 +17,7 @@
 //  limitations under the License.
 //
 
+import UIKit
 import Combine
 import XCTest
 import AIChat
@@ -24,7 +25,7 @@ import DesignResourcesKitIcons
 import FeatureFlags_iOS
 import PrivacyConfig
 @testable import DuckDuckGo
-@testable import Core
+@testable import BrowserPrivacy
 
 @MainActor
 final class AIChatHistoryViewModelTests: XCTestCase {

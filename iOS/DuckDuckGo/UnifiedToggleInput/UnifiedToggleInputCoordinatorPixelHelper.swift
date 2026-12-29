@@ -17,9 +17,12 @@
 //  limitations under the License.
 //
 
+import AppExtensionTelemetry
 import AIChat
 import BrowserServicesKit
-import Core
+import AppStatistics
+import AppTelemetry
+import BrowserUtilities
 import Foundation
 import Persistence
 import PixelKit

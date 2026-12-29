@@ -17,9 +17,10 @@
 //  limitations under the License.
 //
 
+import AppExtensionTelemetry
 import XCTest
 import enum UserScript.UserScriptError
-@testable import Core
+@testable import AppTelemetry
 @testable import BrowserServicesKit
 @_spi(Testing) import PixelKit
 

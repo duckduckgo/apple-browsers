@@ -22,12 +22,14 @@ import Foundation
 final class CapturingPathStarter: ContextualOnboardingPathStarting {
     private(set) var startedPaths: [ContextualOnboardingPathKind] = []
     private(set) var startedQueries: [String] = []
+    private(set) var startedModelIDs: [String?] = []
     /// Lets a test check what else had happened when the path started.
     var onStart: ((ContextualOnboardingPathKind) -> Void)?
 
-    func startPath(_ kind: ContextualOnboardingPathKind, query: String) {
+    func startPath(_ kind: ContextualOnboardingPathKind, query: String, modelID: String?) {
         startedPaths.append(kind)
         startedQueries.append(query)
+        startedModelIDs.append(modelID)
         onStart?(kind)
     }
 }

@@ -21,7 +21,6 @@ import AIChat
 import Bookmarks
 import BrowserServicesKit
 import Combine
-import Core
 import Onboarding
 import RemoteMessaging
 import Subscription

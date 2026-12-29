@@ -35,6 +35,8 @@ public enum AppStorePurchaseFlowError: DDGError {
     case cancelledByUser
     case missingEntitlements
     case internalError(Error?)
+    indirect case confirmationFailed(AppStorePurchaseFlowError)
+    case productNotOwned
 
     public var description: String {
         switch self {
@@ -47,6 +49,8 @@ public enum AppStorePurchaseFlowError: DDGError {
         case .transactionPendingAuthentication: "Transaction is pending authentication (e.g., Ask to Buy)"
         case .missingEntitlements: "Subscription completed but entitlements are missing"
         case .internalError(let error): "An internal error occurred during purchase: \(String(describing: error))"
+        case .confirmationFailed(let error): "Purchase succeeded but confirming it with the backend failed: \(error.description)"
+        case .productNotOwned: "This device's Apple ID does not own the subscription for the signed-in account"
         }
     }
 
@@ -63,6 +67,8 @@ public enum AppStorePurchaseFlowError: DDGError {
         case .missingEntitlements: 12906
         case .internalError: 12907
         case .transactionPendingAuthentication: 12908
+        case .confirmationFailed: 12909
+        case .productNotOwned: 12910
         }
     }
 
@@ -71,6 +77,7 @@ public enum AppStorePurchaseFlowError: DDGError {
         case .accountCreationFailed(let error): error
         case .purchaseFailed(let error): error
         case .internalError(let error): error
+        case .confirmationFailed(let error): error
         default: nil
         }
     }
@@ -83,12 +90,15 @@ public enum AppStorePurchaseFlowError: DDGError {
             (.transactionPendingAuthentication, .transactionPendingAuthentication),
             (.cancelledByUser, .cancelledByUser),
             (.missingEntitlements, .missingEntitlements),
-            (.internalError, .internalError):
+            (.internalError, .internalError),
+            (.productNotOwned, .productNotOwned):
             return true
         case let (.accountCreationFailed(lhsError), .accountCreationFailed(rhsError)):
             return String(describing: lhsError) == String(describing: rhsError)
         case let (.purchaseFailed(lhsError), .purchaseFailed(rhsError)):
             return String(describing: lhsError) == String(describing: rhsError)
+        case let (.confirmationFailed(lhsError), .confirmationFailed(rhsError)):
+            return lhsError == rhsError
         default:
             return false
         }
@@ -124,6 +134,13 @@ public protocol AppStorePurchaseFlow {
     /// - Parameter subscriptionIdentifier: The identifier of the new subscription tier to change to.
     /// - Returns: A `Result` containing the transaction JWS on success or an `AppStorePurchaseFlowError` on failure.
     func changeTier(to subscriptionIdentifier: String) async -> Result<TransactionJWS, AppStorePurchaseFlowError>
+
+    /// Turns renewal back on by re-purchasing `productID` for the signed-in account.
+    /// Fails with `noProductsFound` if the launch product list is empty or does not hold `productID`,
+    /// and with `productNotOwned` if this device's Apple ID does not own `productID` for the signed-in account.
+    /// On success, completes the purchase without its purchase side effects,
+    /// and fails with `confirmationFailed` if the backend does not confirm it.
+    @MainActor func keepSubscription(productID: String) async -> Result<TransactionJWS, AppStorePurchaseFlowError>
 }
 
 @available(iOS 15.0, *)
@@ -224,24 +241,77 @@ public final class DefaultAppStorePurchaseFlow: AppStorePurchaseFlow {
     public func changeTier(to subscriptionIdentifier: String) async -> Result<TransactionJWS, AppStorePurchaseFlowError> {
         Logger.subscriptionAppStorePurchaseFlow.log("Changing Subscription Tier")
 
-        // Get the externalID from the existing token (user already has an active subscription)
         let externalID: String
-        do {
-            let tokenContainer = try await subscriptionManager.getTokenContainer(policy: .localValid)
-            externalID = tokenContainer.decodedAccessToken.externalID
-            Logger.subscriptionAppStorePurchaseFlow.log("Retrieved externalID from existing subscription")
-        } catch {
-            Logger.subscriptionAppStorePurchaseFlow.error("Failed to get token container for tier change: \(String(describing: error), privacy: .public)")
-            return .failure(.internalError(error))
+        switch await existingAccountExternalID() {
+        case .success(let existingExternalID): externalID = existingExternalID
+        case .failure(let error): return .failure(error)
         }
 
+        let result = await purchaseWithExistingAccount(subscriptionIdentifier, externalID: externalID)
+        if case .success = result {
+            NotificationCenter.default.post(name: .userDidPurchaseSubscription, object: self)
+        }
+        return result
+    }
+
+    @MainActor
+    public func keepSubscription(productID: String) async -> Result<TransactionJWS, AppStorePurchaseFlowError> {
+        Logger.subscriptionAppStorePurchaseFlow.log("Keeping Subscription")
+
+        guard storePurchaseManager.areProductsAvailable else {
+            Logger.subscriptionAppStorePurchaseFlow.error("Keep subscription: launch product list is empty")
+            return .failure(.noProductsFound)
+        }
+        await storePurchaseManager.updatePurchasedProducts()
+        guard storePurchaseManager.purchasedProductIDs.contains(productID) else {
+            Logger.subscriptionAppStorePurchaseFlow.error("Keep subscription: \(productID, privacy: .public) is not owned by this device's Apple ID")
+            return .failure(.productNotOwned)
+        }
+        let externalID: String
+        switch await existingAccountExternalID() {
+        case .success(let existingExternalID): externalID = existingExternalID
+        case .failure(let error): return .failure(error)
+        }
+        guard let accountToken = UUID(uuidString: externalID),
+              storePurchaseManager.purchasedProductAppAccountTokens[productID] == accountToken else {
+            Logger.subscriptionAppStorePurchaseFlow.error("Keep subscription: \(productID, privacy: .public) is owned for a different account")
+            return .failure(.productNotOwned)
+        }
+
+        let result = await purchaseWithExistingAccount(productID, externalID: externalID)
+        switch result {
+        case .success(let transactionJWS):
+            if case .failure(let error) = await confirmPurchase(with: transactionJWS, experimentAttribution: nil) {
+                return .failure(.confirmationFailed(error))
+            }
+        case .failure(.purchaseFailed(StorePurchaseManagerError.productNotFound)):
+            Logger.subscriptionAppStorePurchaseFlow.error("Keep subscription: \(productID, privacy: .public) is not in the launch product list")
+            return .failure(.noProductsFound)
+        case .failure:
+            break
+        }
+        return result
+    }
+
+    private func existingAccountExternalID() async -> Result<String, AppStorePurchaseFlowError> {
+        // Get the externalID from the existing token (user already has an active subscription)
+        do {
+            let tokenContainer = try await subscriptionManager.getTokenContainer(policy: .localValid)
+            Logger.subscriptionAppStorePurchaseFlow.log("Retrieved externalID from existing subscription")
+            return .success(tokenContainer.decodedAccessToken.externalID)
+        } catch {
+            Logger.subscriptionAppStorePurchaseFlow.error("Failed to get token container for purchase with existing account: \(String(describing: error), privacy: .public)")
+            return .failure(.internalError(error))
+        }
+    }
+
+    private func purchaseWithExistingAccount(_ subscriptionIdentifier: String, externalID: String) async -> Result<TransactionJWS, AppStorePurchaseFlowError> {
         // Make the purchase with the existing account's externalID
         switch await storePurchaseManager.purchaseSubscription(with: subscriptionIdentifier, externalID: externalID) {
         case .success(let purchase):
-            NotificationCenter.default.post(name: .userDidPurchaseSubscription, object: self)
             return .success(purchase.transactionJWS)
         case .failure(let error):
-            Logger.subscriptionAppStorePurchaseFlow.error("Tier change purchase error: \(String(describing: error), privacy: .public)")
+            Logger.subscriptionAppStorePurchaseFlow.error("Purchase with existing account error: \(String(describing: error), privacy: .public)")
 
             switch error {
             case .purchaseCancelledByUser:
@@ -261,6 +331,18 @@ public final class DefaultAppStorePurchaseFlow: AppStorePurchaseFlow {
         with transactionJWS: TransactionJWS,
         isFreeTrial: Bool?,
         experimentAttribution: PurchaseExperimentAttribution?) async -> Result<PurchaseUpdate, AppStorePurchaseFlowError> {
+        let result = await confirmPurchase(with: transactionJWS, experimentAttribution: experimentAttribution)
+        if case .success = result {
+            pendingTransactionHandler?.handleSubscriptionActivated()
+            let userInfo = isFreeTrial.map { [UserDidPurchaseSubscriptionUserInfoKey.isFreeTrial: $0] }
+            NotificationCenter.default.post(name: .userDidPurchaseSubscription, object: self, userInfo: userInfo)
+        }
+        return result
+    }
+
+    private func confirmPurchase(
+        with transactionJWS: TransactionJWS,
+        experimentAttribution: PurchaseExperimentAttribution?) async -> Result<PurchaseUpdate, AppStorePurchaseFlowError> {
         Logger.subscriptionAppStorePurchaseFlow.log("Completing Subscription Purchase")
         subscriptionManager.clearSubscriptionCache()
 
@@ -273,9 +355,6 @@ public final class DefaultAppStorePurchaseFlow: AppStorePurchaseFlow {
                     Logger.subscriptionAppStorePurchaseFlow.error("Missing entitlements")
                     return .failure(.missingEntitlements)
                 } else {
-                    pendingTransactionHandler?.handleSubscriptionActivated()
-                    let userInfo = isFreeTrial.map { [UserDidPurchaseSubscriptionUserInfoKey.isFreeTrial: $0] }
-                    NotificationCenter.default.post(name: .userDidPurchaseSubscription, object: self, userInfo: userInfo)
                     return .success(.completed)
                 }
             } else {

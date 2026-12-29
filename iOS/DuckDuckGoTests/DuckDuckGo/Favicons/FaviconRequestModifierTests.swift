@@ -21,7 +21,8 @@ import PrivacyConfig
 import PrivacyConfigTestsUtils
 import XCTest
 
-@testable import Core
+@testable import BrowserPrivacy
+@testable import EmbeddedPrivacyConfiguration
 @testable import DuckDuckGo
 
 class FaviconRequestModifierTests: XCTestCase {

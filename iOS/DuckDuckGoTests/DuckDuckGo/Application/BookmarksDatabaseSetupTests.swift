@@ -24,7 +24,7 @@ import XCTest
 import CoreData
 import Bookmarks
 @testable import DuckDuckGo
-@testable import Core
+@testable import BrowserDataMigration
 
 class DummyCoreDataStoreMock: CoreDataStoring {
 

@@ -1,0 +1,23 @@
+{
+    "address-bar_home-button_pressed": {
+        "description": "Fires when the user taps the Home button in the iPad address bar, which replaces the current page with a New Tab Page. Taps on a New Tab Page do nothing and do not fire.",
+        "owners": ["dus7"],
+        "triggers": ["user_interaction"],
+        "suffixes": ["daily_count", "platform", "form_factor"],
+        "parameters": ["appVersion"]
+    },
+    "address-bar_home-button_setting_on": {
+        "description": "Fires when the user turns on the Show Home Button toggle in Settings > Appearance on iPad.",
+        "owners": ["dus7"],
+        "triggers": ["user_interaction"],
+        "suffixes": ["daily", "platform", "form_factor"],
+        "parameters": ["appVersion"]
+    },
+    "address-bar_home-button_setting_off": {
+        "description": "Fires when the user turns off the Show Home Button toggle in Settings > Appearance on iPad.",
+        "owners": ["dus7"],
+        "triggers": ["user_interaction"],
+        "suffixes": ["daily", "platform", "form_factor"],
+        "parameters": ["appVersion"]
+    }
+}

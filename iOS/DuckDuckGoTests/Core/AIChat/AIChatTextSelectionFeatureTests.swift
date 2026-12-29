@@ -19,7 +19,7 @@
 
 import XCTest
 @testable import DuckDuckGo
-import Core
+import AppStatistics
 import FeatureFlags_iOS
 
 final class AIChatTextSelectionFeatureTests: XCTestCase {

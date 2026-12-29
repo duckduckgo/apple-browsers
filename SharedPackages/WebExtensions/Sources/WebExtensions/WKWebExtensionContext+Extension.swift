@@ -106,22 +106,41 @@ extension WebExtensionMetadata {
 }
 
 @available(macOS 15.4, iOS 18.4, *)
+extension WKWebExtension {
+
+    private static var cachedManifestKey: UInt8 = 0
+
+    /// The manifest, read from WebKit once and kept as long as the extension. Use it instead of `manifest`.
+    ///
+    /// WebKit serializes and parses the whole manifest again on every `manifest` read, and that has crashed
+    /// inside WebKit. The copy can't go stale, because WebKit never changes the manifest of a created extension.
+    var cachedManifest: [String: Any] {
+        if let cached = objc_getAssociatedObject(self, &Self.cachedManifestKey) as? [String: Any] {
+            return cached
+        }
+        let manifest = manifest
+        objc_setAssociatedObject(self, &Self.cachedManifestKey, manifest, .OBJC_ASSOCIATION_RETAIN_NONATOMIC)
+        return manifest
+    }
+}
+
+@available(macOS 15.4, iOS 18.4, *)
 public extension WKWebExtension {
 
     /// Returns the extension type from manifest `browser_specific_settings.duckduckgo.id`, if present and recognized.
     var duckDuckGoWebExtensionType: DuckDuckGoWebExtensionType? {
-        WebExtensionMetadata(manifest: manifest).type
+        WebExtensionMetadata(manifest: cachedManifest).type
     }
 
     /// Whether the extension is a third-party one, which gets the Chrome-compatibility behavior
     /// such as native messaging pass-through. Extensions that declare `browser_specific_settings.duckduckgo` are ours.
     var needsChromeCompatibility: Bool {
-        !declaresDuckDuckGoSettings(inManifest: manifest)
+        !declaresDuckDuckGoSettings(inManifest: cachedManifest)
     }
 
     /// The manifest's required permissions, including the names WebKit leaves out of `requestedPermissions`.
     var requiredPermissionNames: [String] {
-        (manifest[permissionsKey] as? [Any])?.compactMap { $0 as? String } ?? []
+        (cachedManifest[permissionsKey] as? [Any])?.compactMap { $0 as? String } ?? []
     }
 
     /// Whether the manifest asks for `permission`, as a required or an optional permission.
@@ -130,7 +149,7 @@ public extension WKWebExtension {
     /// `optionalPermissions` the names it doesn't implement, such as `privacy`.
     func declaresPermission(_ permission: String) -> Bool {
         [permissionsKey, optionalPermissionsKey].contains { key in
-            (manifest[key] as? [Any])?.contains { $0 as? String == permission } ?? false
+            (cachedManifest[key] as? [Any])?.contains { $0 as? String == permission } ?? false
         }
     }
 
@@ -150,13 +169,13 @@ public extension WKWebExtension {
         if duckDuckGoWebExtensionType != nil {
             return false
         }
-        return manifest[actionKey] != nil || manifest[browserActionKey] != nil || manifest[pageActionKey] != nil
+        return cachedManifest[actionKey] != nil || cachedManifest[browserActionKey] != nil || cachedManifest[pageActionKey] != nil
     }
 
     /// Returns whether the extension requires extraction from zip before loading.
     /// Read from manifest `browser_specific_settings.duckduckgo.appleRequiresExtraction`.
     var requiresExtraction: Bool {
-        WebExtensionMetadata(manifest: manifest).requiresExtraction
+        WebExtensionMetadata(manifest: cachedManifest).requiresExtraction
     }
 
     /// Reads metadata from a web extension at the given URL without loading it into a controller.

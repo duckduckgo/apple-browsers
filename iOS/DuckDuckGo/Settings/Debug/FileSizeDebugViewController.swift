@@ -19,7 +19,9 @@
 
 import Foundation
 import UIKit
-import Core
+import AppEnvironment
+import BrowserData
+import BrowserPrivacy
 import GRDB
 
 struct FileItem {

@@ -31,7 +31,7 @@ import SpecialErrorPages
 import WebKit
 
 protocol SpecialErrorPageScriptProvider {
-    var specialErrorPageUserScript: SpecialErrorPageUserScript? { get }
+    @MainActor var specialErrorPageUserScript: SpecialErrorPageUserScript? { get }
 }
 
 extension UserScripts: SpecialErrorPageScriptProvider {}

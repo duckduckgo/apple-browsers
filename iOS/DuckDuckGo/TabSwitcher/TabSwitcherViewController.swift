@@ -17,10 +17,13 @@
 //  limitations under the License.
 //
 
+import AppExtensionTelemetry
 import UIKit
 import Common
 import FoundationExtensions
-import Core
+import AppStatistics
+import AppTelemetry
+import BrowserDataMigration
 import DDGSync
 import WebKit
 import Bookmarks
@@ -871,7 +874,10 @@ extension BrowsingMode {
     func segmentedPickerItem(tabCountModel: TabCountModel) -> ImageSegmentedPickerItem {
         switch self {
         case .normal:
-            let itemView = AnyView(TabCountBadge(model: tabCountModel))
+            let itemView = AnyView(
+                TabCountBadge(model: tabCountModel)
+                    .accessibilityIdentifier("TabSwitcher.PrivateTabCount")
+            )
             return ImageSegmentedPickerItem(text: nil,
                                             selectedCustomView: itemView,
                                             unselectedCustomView: itemView)

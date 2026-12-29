@@ -45,6 +45,10 @@ final class BadgeNotificationContainerView: NSView, NotificationBarViewAnimated 
             textGenerator: textGenerator
         ))
         view.frame = bounds
+        // In the vertical tabs layout the address bar sits in the transparent titlebar; its safe area would push the badge below the bar.
+        if #available(macOS 13.3, *) {
+            view.safeAreaRegions = []
+        }
         return view
     }()
 

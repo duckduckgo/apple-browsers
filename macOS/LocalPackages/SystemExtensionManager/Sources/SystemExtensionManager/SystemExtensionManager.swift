@@ -35,7 +35,7 @@ public enum SystemExtensionRequestError: Error, Equatable {
     case requestTimedOut
 }
 
-public enum SystemExtensionActivationState: Equatable {
+public enum SystemExtensionActivationState: Equatable, Sendable {
     case enabled
     case awaitingUserApproval
     case disabled

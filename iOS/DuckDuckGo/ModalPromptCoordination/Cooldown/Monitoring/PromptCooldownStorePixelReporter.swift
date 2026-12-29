@@ -20,7 +20,7 @@
 import Foundation
 import Common
 import FoundationExtensions
-import Core
+import AppTelemetry
 import PixelKit
 
 final class PromptCooldownStorePixelReporter: EventMapping<PromptCooldownKeyValueFilesStore.DebugEvent> {

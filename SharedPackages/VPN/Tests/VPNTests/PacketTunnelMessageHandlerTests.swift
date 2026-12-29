@@ -18,6 +18,7 @@
 
 import Common
 import Foundation
+import NetworkExtension
 import XCTest
 @testable import VPN
 
@@ -379,6 +380,33 @@ final class PacketTunnelMessageHandlerTests: XCTestCase {
         finishShutdown?.resume()
         await fulfillment(of: [completion], timeout: 1)
         XCTAssertFalse(tunnelLifecycle.cancelTunnelCalled)
+    }
+
+    func testDisconnectedRemovalResetsOnlyRegistrationKeyBeforeReply() {
+        let command = VPNCommand.cleanupBeforeRemoval(status: .disconnected)
+        let message = ExtensionMessage.request(.command(command))
+        let reply = expectation(description: "reset acknowledged")
+
+        handler.handleAppMessage(message.rawValue) { [self] data in
+            XCTAssertNil(data)
+            XCTAssertTrue(tunnelLifecycle.resetRegistrationKeyCalled)
+            reply.fulfill()
+        }
+
+        wait(for: [reply], timeout: 1)
+        XCTAssertFalse(tunnelLifecycle.removeTokenCalled)
+        XCTAssertFalse(tunnelLifecycle.cancelTunnelCalled)
+    }
+
+    func testActiveRemovalPreservesPlatformCleanup() {
+        for status in [NEVPNStatus.connected, .connecting, .reasserting] {
+            let command = VPNCommand.cleanupBeforeRemoval(status: status)
+#if os(macOS)
+            guard case .removeVPNConfiguration = command else { return XCTFail("Expected full reset") }
+#else
+            guard case .resetRegistrationKey = command else { return XCTFail("Expected key reset only") }
+#endif
+        }
     }
 
     func testResetAllStateCallsResetRegistrationKeyAndCancelTunnel() {

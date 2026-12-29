@@ -19,7 +19,7 @@
 
 import Foundation
 import FoundationExtensions
-import Core
+import AppTelemetry
 import DDGSync
 import PixelKit
 

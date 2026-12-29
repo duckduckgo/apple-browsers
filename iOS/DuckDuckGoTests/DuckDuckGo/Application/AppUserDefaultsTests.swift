@@ -22,7 +22,8 @@ import PrivacyConfig
 import FeatureFlags_iOS
 
 @testable import DuckDuckGo
-@testable import Core
+@testable import AppEnvironment
+@testable import AppStatistics
 
 class AppUserDefaultsTests: XCTestCase {
 

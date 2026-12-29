@@ -19,7 +19,9 @@
 
 import Foundation
 import Configuration
-import Core
+import AppStatistics
+import BrowserPrivacy
+import EmbeddedPrivacyConfiguration
 
 struct ConfigurationStore: ConfigurationStoring {
     

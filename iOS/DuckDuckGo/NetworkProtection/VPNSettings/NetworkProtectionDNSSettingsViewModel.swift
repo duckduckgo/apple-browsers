@@ -20,7 +20,8 @@
 import Combine
 import CombineExtensions
 import ConcurrencyExtensions
-import Core
+import AppStatistics
+import AppTelemetry
 import Foundation
 import PrivacyConfig
 import VPN

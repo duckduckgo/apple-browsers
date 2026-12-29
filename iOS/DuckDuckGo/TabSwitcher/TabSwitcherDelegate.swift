@@ -17,7 +17,8 @@
 //  limitations under the License.
 //
 
-import Core
+import Foundation
+
 
 protocol TabSwitcherDelegate: AnyObject {
 
@@ -49,7 +50,7 @@ protocol TabSwitcherDelegate: AnyObject {
     func tabSwitcherDidRequestAIChatTab(tabSwitcher: TabSwitcherViewController)
 
     var tabSwitcherSupportsAIChatDrafts: Bool { get }
-    func tabSwitcher(_ tabSwitcher: TabSwitcherViewController, didRequestAIChatWith tabs: [Tab])
+    func tabSwitcher(_ tabSwitcher: TabSwitcherViewController, didRequestAIChatWith tabs: [Tab], source: AIChatEntryPointSource)
 
     func tabSwitcherDidRequestNewChatFromLongPressMenu(tabSwitcher: TabSwitcherViewController)
 

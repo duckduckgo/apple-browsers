@@ -66,18 +66,27 @@ def get_files_content_at_base(file_paths: List[str]) -> Dict[str, str]:
         return {}
 
     base = get_base_branch()
+    requests = ''.join(f'{base}:{file_path}\n' for file_path in file_paths).encode('utf-8')
+    try:
+        output = subprocess.run(['git', 'cat-file', '--batch'], input=requests, capture_output=True, check=False).stdout
+    except Exception:
+        output = b''
     contents: Dict[str, str] = {}
-
+    position = 0
     for file_path in file_paths:
-        try:
-            result = subprocess.run(
-                ['git', 'show', f'{base}:{file_path}'],
-                capture_output=True, text=True, check=False
-            )
-            contents[file_path] = result.stdout if result.returncode == 0 else ""
-        except Exception:
+        end = output.find(b'\n', position)
+        if end < 0:
             contents[file_path] = ""
-
+            continue
+        header = output[position:end].split()
+        position = end + 1
+        if len(header) != 3 or not header[2].isdigit():
+            contents[file_path] = ""
+            continue
+        size = int(header[2])
+        blob = output[position:position + size]
+        position += size + 1
+        contents[file_path] = blob.decode('utf-8', errors='replace') if header[1] == b'blob' else ""
     return contents
 
 def get_changed_files(extensions: List[str], paths: List[str]) -> List[str]:

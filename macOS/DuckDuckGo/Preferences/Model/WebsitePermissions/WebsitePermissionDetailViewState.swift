@@ -18,7 +18,6 @@
 
 import Common
 import Foundation
-import PrivacyConfig
 
 struct WebsitePermissionDetailViewState: Equatable {
     var category: WebsitePermissionCategory = .notifications
@@ -58,12 +57,11 @@ struct WebsitePermissionDetailViewState: Equatable {
         category: WebsitePermissionCategory,
         defaultDecision: PersistedPermissionDecision = .ask,
         searchQuery: String = "",
-        entries: [WebsitePermissionEntry],
-        featureFlagger: FeatureFlagger
+        entries: [WebsitePermissionEntry]
     ) {
         let sites = entries
             .filter {
-                category.contains($0.permissionType) && $0.permissionType.isUserEditable(forDomain: $0.domain, featureFlagger: featureFlagger)
+                category.contains($0.permissionType) && $0.permissionType.isUserEditable(forDomain: $0.domain)
             }
             .map { entry in
                 SiteRow(

@@ -147,6 +147,11 @@ final class VRunner: XCTestCase {
         case "activate":
             app.activate()
             out = ["ok": app.wait(for: .runningForeground, timeout: 10), "state": app.state.rawValue]
+        case "home":
+            // Leaves the app as a user does, so it runs its background transition; terminate skips it.
+            XCUIDevice.shared.press(.home)
+            let left = app.wait(for: .runningBackground, timeout: 10) || app.state == .runningBackgroundSuspended
+            out = ["ok": left, "state": app.state.rawValue]
         case "launch":
             app.launchArguments = body["args"] as? [String] ?? []
             app.launchEnvironment = body["env"] as? [String: String] ?? [:]
@@ -307,7 +312,9 @@ final class VRunner: XCTestCase {
     private func actionable(_ element: XCUIElement, timeout: Double) -> [String: Any]? {
         let end = Date().addingTimeInterval(timeout)
         repeat {
-            if element.exists && element.isEnabled && element.isHittable { return nil }
+            // XCUITest never calls a menu's or popover's dismiss region hittable, though a tap on it closes the menu.
+            let dismissRegion = element.exists && element.identifier == "PopoverDismissRegion"
+            if element.exists && element.isEnabled && (element.isHittable || dismissRegion) { return nil }
             RunLoop.current.run(until: Date().addingTimeInterval(0.1))
         } while Date() < end
         if !element.exists { return ["ok": false, "code": "NOT_FOUND", "message": "element vanished"] }
@@ -338,7 +345,14 @@ final class VRunner: XCTestCase {
         switch op {
         case "longpress": element.press(forDuration: (body["ms"] as? Double ?? 800) / 1000)
         case "doubletap": element.doubleTap()
-        default: element.tap()
+        default:
+            // `at` taps a point inside the element ([0,0] top left, [1,1] bottom right), for controls that take taps
+            // only on part of their frame, such as a SwiftUI Menu's trailing label in a row-wide button.
+            if let at = body["at"] as? [Double], at.count == 2 {
+                element.coordinate(withNormalizedOffset: CGVector(dx: at[0], dy: at[1])).tap()
+            } else {
+                element.tap()
+            }
         }
         return ["ok": true, "matched": matched, "after": after(before)]
     }
@@ -473,17 +487,21 @@ final class VRunner: XCTestCase {
         repeat {
             for root in roots where root.alerts.count > 0 {
                 let title = root.alerts.firstMatch.label
-                let buttons = root.alerts.buttons
-                let labels = (0..<buttons.count).map { buttons.element(boundBy: $0).label }
+                let query = root.alerts.buttons
+                var seen = Set<String>()
+                let buttons = (0..<query.count).map { query.element(boundBy: $0) }.filter {
+                    seen.insert("\($0.label)|\($0.frame)").inserted
+                }
+                let labels = buttons.map(\.label)
                 var target: XCUIElement?
                 if let want = body["button"] as? String {
-                    target = labels.contains(want) ? buttons[want] : nil
+                    target = buttons.first { $0.label == want }
                 } else if labels.count > 2 {
                     // e.g. "Allow Once / Allow While Using App / Don't Allow": "accept" would be a guess
                     return ["ok": false, "code": "AMBIGUOUS", "message": "alert has \(labels.count) buttons; name one with button=",
                             "alert": title, "buttons": labels]
                 } else if !labels.isEmpty {
-                    target = buttons.element(boundBy: (body["action"] as? String) == "dismiss" ? 0 : labels.count - 1)
+                    target = buttons[(body["action"] as? String) == "dismiss" ? 0 : buttons.count - 1]
                 }
                 guard let button = target else { return ["ok": false, "code": "NOT_FOUND", "message": "no button", "alert": title, "buttons": labels] }
                 if let err = actionable(button, timeout: 2) { return err.merging(["alert": title, "buttons": labels]) { old, _ in old } }

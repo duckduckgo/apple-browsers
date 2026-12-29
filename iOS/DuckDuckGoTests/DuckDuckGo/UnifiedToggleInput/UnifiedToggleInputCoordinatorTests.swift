@@ -22,7 +22,9 @@ import AIChatTestingUtilities
 import BrowserServicesKit
 import BrowserServicesKitTestsUtils
 import Combine
-import Core
+import AppStatistics
+import AppTelemetry
+import BrowserUtilities
 import JavaScriptCore
 @_spi(Testing) import PixelKit
 @_spi(Testing) import Subscription
@@ -105,12 +107,12 @@ final class UnifiedToggleInputCoordinatorTests: XCTestCase {
         }
         let attachment = UnifiedToggleInputTabAttachment(tabId: "page", title: "Example", url: url,
                                                          source: .tabPicker, isFromTabSwitcher: true)
-        coordinator.stageTabSwitcherDraft([attachment], for: "disabled")
+        coordinator.stagePageAttachmentDraft([attachment], for: "disabled")
         coordinator.activateForTab("disabled")
         XCTAssertTrue(coordinator.viewController.currentAttachments.isEmpty)
 
         flags.enabledFeatureFlags = [.aiChatTabSwitcherMenus]
-        coordinator.stageTabSwitcherDraft([attachment], for: "draft")
+        coordinator.stagePageAttachmentDraft([attachment], for: "draft")
         coordinator.activateForTab("draft")
         XCTAssertEqual(coordinator.viewController.currentAttachments.compactMap(\.tabAttachment).map(\.tabId), ["page"])
         XCTAssertNotNil(coordinator.takeTabAttachmentRequest())
@@ -131,7 +133,7 @@ final class UnifiedToggleInputCoordinatorTests: XCTestCase {
             }
             let attachment = UnifiedToggleInputTabAttachment(tabId: "page", title: "Example", url: url,
                                                              source: .tabPicker, isFromTabSwitcher: true)
-            coordinator.stageTabSwitcherDraft([attachment], for: "draft")
+            coordinator.stagePageAttachmentDraft([attachment], for: "draft")
             coordinator.activateForTab("draft")
             coordinator.setText("retained draft")
             XCTAssertEqual(coordinator.viewController.currentAttachments.compactMap(\.tabAttachment).map(\.tabId), ["page"])
@@ -148,6 +150,35 @@ final class UnifiedToggleInputCoordinatorTests: XCTestCase {
             XCTAssertEqual(coordinator.currentText, "retained draft")
             XCTAssertNil(coordinator.takeTabAttachmentRequest())
         }
+    }
+
+    func testLinkPreviewDraftDeliversCapturedPageOnlyAfterSend() async throws {
+        let flags = MockFeatureFlagger(enabledFeatureFlags: [.aiChatTabSwitcherMenus])
+        let coordinator = UnifiedToggleInputCoordinator(host: .omnibar, isToggleEnabled: true,
+                                                        preferences: mockPreferences, subscriptionManager: subscriptionManager,
+                                                        featureFlagger: flags)
+        coordinator.delegate = mockDelegate
+        coordinator.viewController.loadViewIfNeeded()
+        let page = AIChatPageContextData(title: "Example", favicon: [], url: "https://example.com/article",
+                                         content: "Article text", truncated: false, fullContentLength: 12, tabId: "preview")
+        coordinator.stagePageAttachmentDraft([try XCTUnwrap(UnifiedToggleInputTabAttachment(linkPreview: page))], for: "draft")
+        coordinator.activateForTab("draft")
+
+        XCTAssertEqual(coordinator.viewController.currentAttachments.map(\.fileName), ["Example"])
+        XCTAssertNil(mockDelegate.pendingInitialPromptRequest)
+
+        coordinator.unifiedToggleInputVC(coordinator.viewController, didSubmitText: " ", mode: .aiChat, trigger: .sendButton)
+        XCTAssertNil(mockDelegate.pendingInitialPromptRequest)
+        XCTAssertEqual(coordinator.viewController.currentAttachments.map(\.fileName), ["Example"])
+
+        coordinator.unifiedToggleInputVC(coordinator.viewController, didSubmitText: "Summarize", mode: .aiChat, trigger: .sendButton)
+
+        let request = try XCTUnwrap(mockDelegate.pendingInitialPromptRequest)
+        let contexts = await request.contexts()
+        XCTAssertEqual(request.validate(contexts), [page])
+
+        flags.enabledFeatureFlags = []
+        XCTAssertTrue(request.validate(contexts).isEmpty)
     }
 
     func testAttachmentLayoutUsesAttachMoreTabsFlagOnEveryHost() throws {
@@ -1091,6 +1122,15 @@ final class UnifiedToggleInputCoordinatorTests: XCTestCase {
                        "Unlocking must restore normal showExpanded behaviour")
     }
 
+    func test_setOnboardingControlsLocked_disablesTheChatsButtonUntilUnlocked() {
+        sut.setOnboardingControlsLocked(true)
+        XCTAssertFalse(sut.viewController.aiTabChatsButton.isEnabled,
+                       "The iPad Chats button must not open the chats list while the onboarding lock is active")
+
+        sut.setOnboardingControlsLocked(false)
+        XCTAssertTrue(sut.viewController.aiTabChatsButton.isEnabled)
+    }
+
     // MARK: - Display State: hide
 
     func test_hide_setsDisplayState() {
@@ -1197,6 +1237,46 @@ final class UnifiedToggleInputCoordinatorTests: XCTestCase {
         XCTAssertEqual(sut.inputMode, .search)
     }
 
+    func testModePickedOnTheRestingCardIsReportedOnceAndStartsTheSessionInThatMode() {
+        let pixelKit = PixelKitMock()
+        sut = makeVoiceInChatCoordinator(flagOn: false, pixelKit: pixelKit)
+        sut.parkOnNewTabPage(inputMode: .search)
+        var published: [TextEntryMode] = []
+        var userPicks: [TextEntryMode] = []
+        sut.modeChangePublisher.sink { published.append($0) }.store(in: &cancellables)
+        sut.userModeChangePublisher.sink { userPicks.append($0) }.store(in: &cancellables)
+
+        sut.unifiedToggleInputVC(sut.viewController, didChangeMode: .aiChat)
+        sut.activateFromOmnibar(inputMode: sut.inputMode, placement: .top)
+
+        let switches = pixelKit.actualFireCalls.filter { $0.pixel.name == Pixel.Event.aiChatExperimentalOmnibarModeSwitched.name }
+        XCTAssertEqual(switches.count, 1)
+        XCTAssertEqual(switches.first?.additionalParameters?["direction"], "to_duckai")
+        XCTAssertEqual(published, [.aiChat])
+        XCTAssertEqual(userPicks, [.aiChat])
+        XCTAssertEqual(sut.inputMode, .aiChat)
+    }
+
+    func testModePickedOnTheRestingCardIsTheCoordinatorsModeEvenWhenNoSessionStarts() {
+        sut.parkOnNewTabPage(inputMode: .search)
+
+        sut.unifiedToggleInputVC(sut.viewController, didChangeMode: .aiChat)
+
+        XCTAssertTrue(sut.isParkedOnNewTabPage)
+        XCTAssertEqual(sut.inputMode, .aiChat)
+    }
+
+    func testContentKeepsTheSessionsPlacementWhileItFadesAndTakesTheNextSessions() {
+        sut.activateFromOmnibar(inputMode: .aiChat, placement: .aboveKeyboardUnderTopBar)
+        XCTAssertEqual(sut.contentViewController.inputPlacement, .aboveKeyboardUnderTopBar)
+
+        _ = sut.completeOmnibarDeactivation(resetView: false)
+        XCTAssertEqual(sut.contentViewController.inputPlacement, .aboveKeyboardUnderTopBar)
+
+        sut.activateFromOmnibar(inputMode: .search, placement: .top)
+        XCTAssertEqual(sut.contentViewController.inputPlacement, .top)
+    }
+
     func testWhenInactiveSearchSwitchesToDuckAIThenOnlyTheDestinationInputGainsFocus() throws {
         func findToggle(in view: UIView) -> UnifiedToggleInputToggleView? {
             if let toggle = view as? UnifiedToggleInputToggleView { return toggle }
@@ -1206,7 +1286,7 @@ final class UnifiedToggleInputCoordinatorTests: XCTestCase {
         var scheduledFocus: [() -> Void] = []
         sut = makeAppOpenCoordinator(schedule: { scheduledFocus.append($0) })
         showAppOpenInput()
-        sut.activateFromOmnibar(inputMode: .search, cardPosition: .bottom)
+        sut.activateFromOmnibar(inputMode: .search, placement: .bottom)
         try XCTUnwrap(scheduledFocus.first)()
         sut.viewController.deactivateInput()
         sut.updateOmnibarInputVisibility(false)
@@ -1382,7 +1462,7 @@ final class UnifiedToggleInputCoordinatorTests: XCTestCase {
         showAppOpenInput()
         var intents: [UnifiedToggleInputIntent] = []
         sut.intentPublisher.sink { intents.append($0) }.store(in: &cancellables)
-        sut.activateFromOmnibar(inputMode: .aiChat, cardPosition: .bottom)
+        sut.activateFromOmnibar(inputMode: .aiChat, placement: .bottom)
         seedAppOpenDraftAndTool()
         XCTAssertEqual(scheduledFocus.count, 1)
         scheduledFocus.removeFirst()()
@@ -1405,7 +1485,7 @@ final class UnifiedToggleInputCoordinatorTests: XCTestCase {
                 var scheduledFocus: [() -> Void] = []
                 sut = makeAppOpenCoordinator(isFloatingUIEnabled: isFloatingUIEnabled, schedule: { scheduledFocus.append($0) })
                 showAppOpenInput()
-                sut.activateFromOmnibar(inputMode: .aiChat, cardPosition: .bottom)
+                sut.activateFromOmnibar(inputMode: .aiChat, placement: .bottom)
                 seedAppOpenDraftAndTool()
                 scheduledFocus.removeFirst()()
                 XCTAssertTrue(sut.viewController.isInputFirstResponder)
@@ -1443,7 +1523,7 @@ final class UnifiedToggleInputCoordinatorTests: XCTestCase {
             if case .showOmnibarEditing = intent { showIntentCount += 1 }
         }.store(in: &cancellables)
         var completions: [Bool] = []
-        sut.activateFromOmnibar(inputMode: .aiChat, cardPosition: .bottom, onFocus: { completions.append($0) })
+        sut.activateFromOmnibar(inputMode: .aiChat, placement: .bottom, onFocus: { completions.append($0) })
         seedAppOpenDraftAndTool()
         XCTAssertFalse(sut.viewController.isInputFirstResponder)
 
@@ -1463,7 +1543,7 @@ final class UnifiedToggleInputCoordinatorTests: XCTestCase {
         var scheduledFocus: [() -> Void] = []
         sut = makeAppOpenCoordinator(schedule: { scheduledFocus.append($0) })
         showAppOpenInput()
-        sut.activateFromOmnibar(inputMode: .aiChat, cardPosition: .bottom)
+        sut.activateFromOmnibar(inputMode: .aiChat, placement: .bottom)
         seedAppOpenDraftAndTool()
         XCTAssertFalse(sut.viewController.isInputFirstResponder)
         var isRequestValid = true
@@ -1483,7 +1563,7 @@ final class UnifiedToggleInputCoordinatorTests: XCTestCase {
         var scheduledFocus: [() -> Void] = []
         sut = makeAppOpenCoordinator(schedule: { scheduledFocus.append($0) })
         showAppOpenInput()
-        sut.activateFromOmnibar(inputMode: .aiChat, cardPosition: .bottom)
+        sut.activateFromOmnibar(inputMode: .aiChat, placement: .bottom)
         scheduledFocus.removeFirst()()
         XCTAssertTrue(sut.viewController.isInputFirstResponder)
         sut.viewController.deactivateInput()
@@ -1506,7 +1586,7 @@ final class UnifiedToggleInputCoordinatorTests: XCTestCase {
         var scheduledFocus: [() -> Void] = []
         sut = makeAppOpenCoordinator(schedule: { scheduledFocus.append($0) })
         showAppOpenInput()
-        sut.activateFromOmnibar(inputMode: .aiChat, cardPosition: .bottom)
+        sut.activateFromOmnibar(inputMode: .aiChat, placement: .bottom)
         seedAppOpenDraftAndTool()
         scheduledFocus.removeFirst()()
         XCTAssertTrue(sut.viewController.isInputFirstResponder)
@@ -1529,7 +1609,7 @@ final class UnifiedToggleInputCoordinatorTests: XCTestCase {
             sut = makeAppOpenCoordinator(schedule: { scheduledFocus.append($0) })
             showAppOpenInput()
             var completions: [Bool] = []
-            sut.activateFromOmnibar(inputMode: .aiChat, cardPosition: .bottom,
+            sut.activateFromOmnibar(inputMode: .aiChat, placement: .bottom,
                                     allowsInactiveFocus: allowsInactiveFocus, onFocus: { completions.append($0) })
             XCTAssertTrue(sut.isOmnibarEditing)
             XCTAssertFalse(sut.viewController.isInputFirstResponder)
@@ -1548,7 +1628,7 @@ final class UnifiedToggleInputCoordinatorTests: XCTestCase {
         sut = makeAppOpenCoordinator(schedule: { scheduledFocus.append($0) })
         showAppOpenInput()
         var completions: [Bool] = []
-        sut.activateFromOmnibar(inputMode: .aiChat, cardPosition: .bottom, onFocus: { completions.append($0) })
+        sut.activateFromOmnibar(inputMode: .aiChat, placement: .bottom, onFocus: { completions.append($0) })
         sut.updateOmnibarInputVisibility(false)
         XCTAssertEqual(sut.displayState, .omnibar(.inactive))
 
@@ -1565,7 +1645,7 @@ final class UnifiedToggleInputCoordinatorTests: XCTestCase {
             sut = makeAppOpenCoordinator(isFloatingUIEnabled: isFloatingUIEnabled, schedule: { scheduledFocus.append($0) })
             showAppOpenInput()
             var completions: [Bool] = []
-            sut.activateFromOmnibar(inputMode: .aiChat, cardPosition: .bottom,
+            sut.activateFromOmnibar(inputMode: .aiChat, placement: .bottom,
                                     allowsInactiveFocus: true, onFocus: { completions.append($0) })
             seedAppOpenDraftAndTool()
             sut.updateOmnibarInputVisibility(false)
@@ -1587,7 +1667,7 @@ final class UnifiedToggleInputCoordinatorTests: XCTestCase {
         showAppOpenInput()
         var isRequestValid = true
         var completions: [Bool] = []
-        sut.activateFromOmnibar(inputMode: .aiChat, cardPosition: .bottom,
+        sut.activateFromOmnibar(inputMode: .aiChat, placement: .bottom,
                                 allowsInactiveFocus: true,
                                 isFocusRequestValid: { isRequestValid }, onFocus: { completions.append($0) })
         sut.updateOmnibarInputVisibility(false)
@@ -1605,7 +1685,7 @@ final class UnifiedToggleInputCoordinatorTests: XCTestCase {
         sut = makeAppOpenCoordinator(schedule: { scheduledFocus.append($0) })
         showAppOpenInput()
         var completions: [Bool] = []
-        sut.activateFromOmnibar(inputMode: .aiChat, cardPosition: .bottom, onFocus: { completions.append($0) })
+        sut.activateFromOmnibar(inputMode: .aiChat, placement: .bottom, onFocus: { completions.append($0) })
         sut.restoreOmnibarInputOnAppOpen { completions.append($0) }
 
         sut.completeOmnibarDeactivation()
@@ -1629,6 +1709,126 @@ final class UnifiedToggleInputCoordinatorTests: XCTestCase {
         XCTAssertTrue(scheduledFocus.isEmpty)
         XCTAssertEqual(sut.displayState, .hidden)
         XCTAssertFalse(sut.viewController.isInputFirstResponder)
+    }
+
+    func test_submitAIChat_whenTabSwitcherMenusAreOff_sendsFromTextEntryAndToolbar() async {
+        let flags = MockFeatureFlagger(enabledFeatureFlags: [])
+        sut = UnifiedToggleInputCoordinator(host: .omnibar, isToggleEnabled: true,
+                                            preferences: mockPreferences, subscriptionManager: subscriptionManager,
+                                            featureFlagger: flags)
+        sut.delegate = mockDelegate
+        sut.viewController.loadViewIfNeeded()
+        sut.activateForTab("tab-A")
+        sut.updateInputMode(.aiChat, animated: false)
+        configureImageAttachments()
+
+        sut.unifiedToggleInputVC(sut.viewController, didSubmitText: "Text entry prompt", mode: .aiChat, trigger: .textEntry)
+        XCTAssertEqual(mockDelegate.submittedPrompt, "Text entry prompt")
+
+        let submitted = expectation(description: "Toolbar prompt is delivered")
+        mockDelegate.onPromptSubmit = { submitted.fulfill() }
+        sut.setText("Toolbar prompt")
+        sut.unifiedToggleInputVCDidRequestSubmitCurrentInput(sut.viewController)
+
+        await fulfillment(of: [submitted], timeout: 1)
+        XCTAssertEqual(mockDelegate.submittedPrompt, "Toolbar prompt")
+    }
+
+    func test_submitAIChat_whenContextualImageIsLoading_blocksTextEntryAndToolbarUntilItAttaches() async {
+        let flags = MockFeatureFlagger(enabledFeatureFlags: [.aiChatTabSwitcherMenus])
+        sut = UnifiedToggleInputCoordinator(host: .contextualChat, isToggleEnabled: false,
+                                            preferences: mockPreferences, subscriptionManager: subscriptionManager,
+                                            contextualStart: .expandedPreSubmit, featureFlagger: flags)
+        sut.delegate = mockDelegate
+        sut.viewController.loadViewIfNeeded()
+        sut.beginContextualInputPresentation()
+        configureImageAttachments()
+        let limits = makeLimits()
+        let files = AIChatAttachmentFileLimits(maxPerConversation: limits.files.maxPerConversation, maxFileSizeMB: 9,
+                                               maxTotalFileSizeBytes: limits.files.maxTotalFileSizeBytes, maxPagesPerFile: limits.files.maxPagesPerFile)
+        sut.modelStore.attachmentLimits = AIChatAttachmentTierLimits(files: files, images: limits.images)
+        sut.setText("Prompt with image")
+        XCTAssertNil(sut.currentTabUID)
+
+        let (downloadFinished, completeDownload) = AsyncStream<Void>.makeStream()
+        defer { completeDownload.finish() }
+        let bounds = CGRect(x: 0, y: 0, width: 10, height: 10)
+        let image = UIGraphicsImageRenderer(bounds: bounds).image { context in
+            UIColor.red.setFill()
+            context.fill(bounds)
+        }
+        sut.prepareLongPressImage { fileLimits in
+            XCTAssertEqual(fileLimits?.maxFileSizeMB, 9)
+            var pendingDownload = downloadFinished.makeAsyncIterator()
+            guard await pendingDownload.next() != nil else { return nil }
+            return image
+        }
+
+        var toolbarSubmissions: [String] = []
+        sut.viewController.handler.textSubmissionPublisher
+            .sink { toolbarSubmissions.append($0.text) }
+            .store(in: &cancellables)
+
+        sut.unifiedToggleInputVC(sut.viewController, didSubmitText: "Text entry prompt", mode: .aiChat, trigger: .textEntry)
+        sut.unifiedToggleInputVCDidRequestSubmitCurrentInput(sut.viewController)
+        XCTAssertNil(mockDelegate.submittedPrompt)
+        XCTAssertTrue(toolbarSubmissions.isEmpty)
+
+        let imageAttached = expectation(description: "Downloaded image is attached")
+        sut.attachmentsChangePublisher
+            .filter { [weak coordinator = sut] in
+                coordinator?.viewController.currentAttachments.contains(where: \.isImage) == true
+            }
+            .prefix(1)
+            .sink { imageAttached.fulfill() }
+            .store(in: &cancellables)
+        completeDownload.yield(())
+        await fulfillment(of: [imageAttached], timeout: 1)
+
+        let submitted = expectation(description: "Prompt with image is delivered")
+        mockDelegate.onPromptSubmit = { submitted.fulfill() }
+        sut.unifiedToggleInputVCDidRequestSubmitCurrentInput(sut.viewController)
+
+        await fulfillment(of: [submitted], timeout: 1)
+        XCTAssertEqual(toolbarSubmissions, ["Prompt with image"])
+        XCTAssertEqual(mockDelegate.submittedPrompt, "Prompt with image")
+        XCTAssertEqual(mockDelegate.submittedAttachments?.images?.count, 1)
+    }
+
+    func test_contextualImageLoadingIsClearedWhenTheInputIsDismissedAndReopened() throws {
+        let flags = MockFeatureFlagger(enabledFeatureFlags: [.aiChatTabSwitcherMenus])
+        sut = UnifiedToggleInputCoordinator(host: .contextualChat, isToggleEnabled: false,
+                                            preferences: mockPreferences, subscriptionManager: subscriptionManager,
+                                            contextualStart: .expandedPreSubmit, featureFlagger: flags)
+        sut.viewController.loadViewIfNeeded()
+        sut.beginContextualInputPresentation()
+        let strip = try XCTUnwrap(firstDescendant(of: UnifiedToggleInputAttachmentsStripView.self, in: sut.viewController.view))
+
+        sut.prepareLongPressImage { _ in nil }
+        XCTAssertTrue(strip.showsLongPressImageLoading)
+
+        sut.endContextualInputPresentation()
+        sut.beginContextualInputPresentation()
+
+        XCTAssertFalse(strip.showsLongPressImageLoading)
+    }
+
+    func test_longPressImageLoadingIsClearedWhenADifferentExistingChatOpens() throws {
+        sut.activateForTab("tab-A")
+        sut.activateFromOmnibar(inputMode: .aiChat)
+        let strip = try XCTUnwrap(firstDescendant(of: UnifiedToggleInputAttachmentsStripView.self, in: sut.viewController.view))
+
+        sut.prepareLongPressImage(for: "tab-A") { _ in nil }
+        XCTAssertTrue(strip.showsLongPressImageLoading)
+
+        sut.handleNavigationCommit(tabUID: "tab-A", didChangeChat: false, isExistingChat: true)
+        XCTAssertTrue(strip.showsLongPressImageLoading)
+
+        sut.handleNavigationCommit(tabUID: "tab-A", didChangeChat: true, isExistingChat: false)
+        XCTAssertTrue(strip.showsLongPressImageLoading)
+
+        sut.handleNavigationCommit(tabUID: "tab-A", didChangeChat: true, isExistingChat: true)
+        XCTAssertFalse(strip.showsLongPressImageLoading)
     }
 
     // MARK: - New chats start on the default (flag on)
@@ -2038,13 +2238,13 @@ final class UnifiedToggleInputCoordinatorTests: XCTestCase {
     }
 
     func test_activateFromOmnibar_topPosition_setsVCProperties() {
-        sut.activateFromOmnibar(cardPosition: .top)
+        sut.activateFromOmnibar(placement: .top)
         XCTAssertEqual(sut.viewController.cardPosition, .top)
         XCTAssertTrue(sut.viewController.usesOmnibarMargins)
     }
 
     func test_activateFromOmnibar_bottomPosition_setsVCProperties() {
-        sut.activateFromOmnibar(cardPosition: .bottom)
+        sut.activateFromOmnibar(placement: .bottom)
         XCTAssertEqual(sut.viewController.cardPosition, .bottom)
         XCTAssertFalse(sut.viewController.usesOmnibarMargins)
     }
@@ -2052,7 +2252,7 @@ final class UnifiedToggleInputCoordinatorTests: XCTestCase {
     func test_activateFromSearchTopPosition_withVoiceSearchDisabled_hidesInlineVoiceButton() {
         sut.updateVoiceSearchAvailability(false)
 
-        sut.activateFromOmnibar(inputMode: .search, cardPosition: .top)
+        sut.activateFromOmnibar(inputMode: .search, placement: .top)
 
         XCTAssertEqual(sut.viewController.handler.buttonState, .noButtons)
     }
@@ -2060,7 +2260,7 @@ final class UnifiedToggleInputCoordinatorTests: XCTestCase {
     func test_activateFromSearchBottomPosition_withVoiceSearchDisabled_hidesInlineVoiceButton() {
         sut.updateVoiceSearchAvailability(false)
 
-        sut.activateFromOmnibar(inputMode: .search, cardPosition: .bottom)
+        sut.activateFromOmnibar(inputMode: .search, placement: .bottom)
 
         XCTAssertEqual(sut.viewController.handler.buttonState, .noButtons)
     }
@@ -2068,7 +2268,7 @@ final class UnifiedToggleInputCoordinatorTests: XCTestCase {
     func test_activateFromSearchTopPosition_withVoiceSearchEnabled_showsInlineVoiceButton() {
         sut.updateVoiceSearchAvailability(true)
 
-        sut.activateFromOmnibar(inputMode: .search, cardPosition: .top)
+        sut.activateFromOmnibar(inputMode: .search, placement: .top)
 
         XCTAssertEqual(sut.viewController.handler.buttonState, .voiceOnly)
     }
@@ -2076,7 +2276,7 @@ final class UnifiedToggleInputCoordinatorTests: XCTestCase {
     func test_activateFromSearchBottomPosition_withVoiceSearchEnabled_showsInlineVoiceButton() {
         sut.updateVoiceSearchAvailability(true)
 
-        sut.activateFromOmnibar(inputMode: .search, cardPosition: .bottom)
+        sut.activateFromOmnibar(inputMode: .search, placement: .bottom)
 
         XCTAssertEqual(sut.viewController.handler.buttonState, .voiceOnly)
     }
@@ -2125,7 +2325,7 @@ final class UnifiedToggleInputCoordinatorTests: XCTestCase {
     }
 
     func test_activateFromOmnibar_bottomPosition_leavesBarInCollapsedStartPose() {
-        sut.activateFromOmnibar(cardPosition: .bottom)
+        sut.activateFromOmnibar(placement: .bottom)
         // Bottom pre-stages to collapsed; the show animation expands it.
         XCTAssertFalse(sut.viewController.isInputExpanded)
     }
@@ -2142,12 +2342,12 @@ final class UnifiedToggleInputCoordinatorTests: XCTestCase {
             }
             .store(in: &cancellables)
 
-        sut.activateFromOmnibar(cardPosition: .bottom)
+        sut.activateFromOmnibar(placement: .bottom)
         waitForExpectations(timeout: 1)
     }
 
     func test_deactivateToOmnibar_resetsVCProperties() {
-        sut.activateFromOmnibar(cardPosition: .top)
+        sut.activateFromOmnibar(placement: .top)
         sut.deactivateToOmnibar()
 
         XCTAssertEqual(sut.viewController.cardPosition, .bottom)
@@ -2226,7 +2426,7 @@ final class UnifiedToggleInputCoordinatorTests: XCTestCase {
     // MARK: - Omnibar Editing Input Visibility
 
     func test_updateOmnibarInputVisibility_activeToInactive() {
-        sut.activateFromOmnibar(cardPosition: .bottom)
+        sut.activateFromOmnibar(placement: .bottom)
 
         sut.updateOmnibarInputVisibility(false)
 
@@ -2234,7 +2434,7 @@ final class UnifiedToggleInputCoordinatorTests: XCTestCase {
     }
 
     func testKeyboardHideDuringOmnibarDismissKeepsDismissalInControl() {
-        sut.activateFromOmnibar(cardPosition: .bottom)
+        sut.activateFromOmnibar(placement: .bottom)
         var intents: [UnifiedToggleInputIntent] = []
         sut.intentPublisher.sink { intents.append($0) }.store(in: &cancellables)
 
@@ -2247,7 +2447,7 @@ final class UnifiedToggleInputCoordinatorTests: XCTestCase {
     }
 
     func test_updateOmnibarInputVisibility_topOmnibarAwaitFallbackTransitionsToInactive() {
-        sut.activateFromOmnibar(cardPosition: .top)
+        sut.activateFromOmnibar(placement: .top)
 
         sut.updateOmnibarInputVisibility(false)
 
@@ -2263,7 +2463,7 @@ final class UnifiedToggleInputCoordinatorTests: XCTestCase {
     }
 
     func test_updateOmnibarInputVisibility_inactiveToActive() {
-        sut.activateFromOmnibar(cardPosition: .bottom)
+        sut.activateFromOmnibar(placement: .bottom)
         sut.updateOmnibarInputVisibility(false)
 
         sut.updateOmnibarInputVisibility(true)
@@ -2272,7 +2472,7 @@ final class UnifiedToggleInputCoordinatorTests: XCTestCase {
     }
 
     func test_updateOmnibarInputVisibility_emitsInactiveIntent() {
-        sut.activateFromOmnibar(cardPosition: .bottom)
+        sut.activateFromOmnibar(placement: .bottom)
         let exp = expectation(description: "showOmnibarInactive intent emitted")
         sut.intentPublisher
             .sink { if $0 == .showOmnibarInactive { exp.fulfill() } }
@@ -2284,7 +2484,7 @@ final class UnifiedToggleInputCoordinatorTests: XCTestCase {
     }
 
     func test_updateOmnibarInputVisibility_emitsActiveIntent() {
-        sut.activateFromOmnibar(cardPosition: .bottom)
+        sut.activateFromOmnibar(placement: .bottom)
         sut.updateOmnibarInputVisibility(false)
         let exp = expectation(description: "showOmnibarActive intent emitted")
         sut.intentPublisher
@@ -2310,7 +2510,7 @@ final class UnifiedToggleInputCoordinatorTests: XCTestCase {
     }
 
     func test_deactivateToOmnibar_fromInactive_hidesOmnibarEditing() {
-        sut.activateFromOmnibar(cardPosition: .bottom)
+        sut.activateFromOmnibar(placement: .bottom)
         sut.updateOmnibarInputVisibility(false)
 
         sut.deactivateToOmnibar()
@@ -2319,7 +2519,7 @@ final class UnifiedToggleInputCoordinatorTests: XCTestCase {
     }
 
     func test_isOmnibarSession_trueForInactiveState() {
-        sut.activateFromOmnibar(cardPosition: .bottom)
+        sut.activateFromOmnibar(placement: .bottom)
         sut.updateOmnibarInputVisibility(false)
 
         XCTAssertEqual(sut.displayState, .omnibar(.inactive))
@@ -2333,14 +2533,14 @@ final class UnifiedToggleInputCoordinatorTests: XCTestCase {
     }
 
     func test_dismissOmnibarKeyboard_guardsWhenOmnibarInactive() {
-        sut.activateFromOmnibar(cardPosition: .bottom)
+        sut.activateFromOmnibar(placement: .bottom)
         sut.updateOmnibarInputVisibility(false)
         sut.dismissOmnibarKeyboard()
         XCTAssertEqual(sut.displayState, .omnibar(.inactive))
     }
 
     func test_submitSearch_fromOmnibarInactive_deactivates() {
-        sut.activateFromOmnibar(inputMode: .search, cardPosition: .bottom)
+        sut.activateFromOmnibar(inputMode: .search, placement: .bottom)
         sut.updateOmnibarInputVisibility(false)
 
         sut.unifiedToggleInputVC(sut.viewController, didSubmitText: "query", mode: .search, trigger: .sendButton)
@@ -2384,7 +2584,7 @@ final class UnifiedToggleInputCoordinatorTests: XCTestCase {
     }
 
     func test_updateInputMode_firstModeChangeFromBottomOmnibar_keepsActivePresentation() {
-        sut.activateFromOmnibar(inputMode: .search, cardPosition: .bottom)
+        sut.activateFromOmnibar(inputMode: .search, placement: .bottom)
 
         sut.updateInputMode(.aiChat, animated: false)
 
@@ -3550,8 +3750,8 @@ final class UnifiedToggleInputCoordinatorTests: XCTestCase {
                   case .subscriptionFlow(let components) = deepLink else {
                 return false
             }
-            return self.hasQueryItem(in: components, name: "featurePage", value: "duckai")
-                && self.hasQueryItem(in: components, name: "origin", value: "funnel_addressbar_ios__modelpicker")
+            return Self.hasQueryItem(in: components, name: "featurePage", value: "duckai")
+                && Self.hasQueryItem(in: components, name: "origin", value: "funnel_addressbar_ios__modelpicker")
         }
 
         sut.handleModelSelection("plus-model")
@@ -3572,8 +3772,8 @@ final class UnifiedToggleInputCoordinatorTests: XCTestCase {
                   case .subscriptionPlanChangeFlow(let components) = deepLink else {
                 return false
             }
-            return self.hasQueryItem(in: components, name: "featurePage", value: "duckai")
-                && self.hasQueryItem(in: components, name: "origin", value: "funnel_addressbar_ios__modelpicker")
+            return Self.hasQueryItem(in: components, name: "featurePage", value: "duckai")
+                && Self.hasQueryItem(in: components, name: "origin", value: "funnel_addressbar_ios__modelpicker")
         }
 
         sut.handleModelSelection("pro-model")
@@ -3622,8 +3822,8 @@ final class UnifiedToggleInputCoordinatorTests: XCTestCase {
                   case .subscriptionFlow(let components) = deepLink else {
                 return false
             }
-            return self.hasQueryItem(in: components, name: "featurePage", value: "duckai")
-                && self.hasQueryItem(in: components, name: "origin", value: "funnel_addressbar_ios__modelpicker")
+            return Self.hasQueryItem(in: components, name: "featurePage", value: "duckai")
+                && Self.hasQueryItem(in: components, name: "origin", value: "funnel_addressbar_ios__modelpicker")
         }
 
         sut.handleModelSelection("pro-model")
@@ -3659,8 +3859,8 @@ final class UnifiedToggleInputCoordinatorTests: XCTestCase {
                   case .subscriptionFlow(let components) = deepLink else {
                 return false
             }
-            return self.hasQueryItem(in: components, name: "featurePage", value: "duckai")
-                && self.hasQueryItem(in: components, name: "origin", value: "funnel_duckai_ios__modelpicker")
+            return Self.hasQueryItem(in: components, name: "featurePage", value: "duckai")
+                && Self.hasQueryItem(in: components, name: "origin", value: "funnel_duckai_ios__modelpicker")
         }
 
         sut.handleModelSelection("plus-model")
@@ -3682,8 +3882,8 @@ final class UnifiedToggleInputCoordinatorTests: XCTestCase {
                   case .subscriptionPlanChangeFlow(let components) = deepLink else {
                 return false
             }
-            return self.hasQueryItem(in: components, name: "featurePage", value: "duckai")
-                && self.hasQueryItem(in: components, name: "origin", value: "funnel_duckai_ios__modelpicker")
+            return Self.hasQueryItem(in: components, name: "featurePage", value: "duckai")
+                && Self.hasQueryItem(in: components, name: "origin", value: "funnel_duckai_ios__modelpicker")
         }
 
         sut.handleModelSelection("pro-model")
@@ -4527,6 +4727,120 @@ final class UnifiedToggleInputCoordinatorTests: XCTestCase {
         XCTAssertEqual(coordinator.modelStore.persistedModelId, "image-capable")
     }
 
+    func testPreparingImageEditKeepsImageAndWaitsForTextBeforeSending() throws {
+        let coordinator = makeContextualImageEditCoordinator()
+        let imageID = try XCTUnwrap(coordinator.singleImageAttachmentID)
+
+        coordinator.prepareImageEdit(attachmentID: imageID)
+
+        XCTAssertEqual(coordinator.selectedTool, .imageGeneration)
+        XCTAssertEqual(coordinator.viewController.placeholderState.imageMode, .edit)
+        XCTAssertEqual(coordinator.singleImageAttachmentID, imageID)
+        XCTAssertTrue(coordinator.currentText.isEmpty)
+        XCTAssertNil(mockDelegate.submittedPrompt)
+
+        coordinator.unifiedToggleInputVC(coordinator.viewController, didSubmitText: "Make it blue", mode: .aiChat, trigger: .sendButton)
+
+        XCTAssertEqual(mockDelegate.submittedPrompt, "Make it blue")
+        XCTAssertEqual(mockDelegate.submittedTools, [.imageGeneration])
+        XCTAssertEqual(mockDelegate.submittedModelId, "edit-capable")
+        XCTAssertEqual(mockDelegate.submittedAttachments?.images?.count, 1)
+        XCTAssertEqual(coordinator.viewController.placeholderState.imageMode, .none)
+    }
+
+    func testSubmittingImageDescriptionDuringImageEditSendsTheImageWithoutTools() throws {
+        let coordinator = makeContextualImageEditCoordinator()
+        let imageID = try XCTUnwrap(coordinator.singleImageAttachmentID)
+        guard case .image(let attachment)? = coordinator.viewController.currentAttachments.first else {
+            return XCTFail("Expected an attached image")
+        }
+        let imageData = try XCTUnwrap(attachment.image.jpegData(compressionQuality: 0.85))
+        let prompt = UserText.aiChatSuggestionDescribeImagePrompt
+
+        coordinator.prepareImageEdit(attachmentID: imageID)
+        XCTAssertEqual(coordinator.selectedTool, .imageGeneration)
+        XCTAssertEqual(coordinator.viewController.placeholderState.imageMode, .edit)
+
+        coordinator.submitProgrammatic(text: prompt, trigger: .suggestedPrompt)
+
+        XCTAssertEqual(mockDelegate.submittedPrompt, prompt)
+        XCTAssertEqual(mockDelegate.submittedAttachments?.images, [.init(data: imageData.base64EncodedString(), format: "jpeg")])
+        XCTAssertNil(mockDelegate.submittedTools)
+        XCTAssertNil(coordinator.selectedTool)
+        XCTAssertEqual(coordinator.viewController.placeholderState.imageMode, .none)
+    }
+
+    func testContextualImageEditWithLegacyCreateImageRequiresCompatibleSelection() throws {
+        let coordinator = makeContextualImageEditCoordinator(isUpdatedCreateImageEnabled: false)
+        let imageID = try XCTUnwrap(coordinator.singleImageAttachmentID)
+        XCTAssertFalse(coordinator.canEditAttachedImage)
+
+        coordinator.updateSelectedModel("edit-capable")
+
+        XCTAssertTrue(coordinator.canEditAttachedImage)
+        coordinator.prepareImageEdit(attachmentID: imageID)
+        XCTAssertEqual(coordinator.viewController.placeholderState.imageMode, .edit)
+    }
+
+    func testContextualImageEditRequiresAnAccessibleFallbackWithBothCapabilities() {
+        let coordinator = makeContextualImageEditCoordinator()
+        XCTAssertTrue(coordinator.canEditAttachedImage)
+
+        coordinator.modelStore.models.removeAll { $0.id == "edit-capable" }
+        coordinator.modelStore.models.append(
+            makeModel(id: "paid-edit", access: false, supportsImageUpload: true, supportedTools: [.imageGeneration])
+        )
+
+        XCTAssertFalse(coordinator.canEditAttachedImage)
+    }
+
+    func testRemovingImageOrToolClearsEditingPlaceholder() throws {
+        let coordinator = makeContextualImageEditCoordinator()
+        let imageID = try XCTUnwrap(coordinator.singleImageAttachmentID)
+        coordinator.prepareImageEdit(attachmentID: imageID)
+
+        coordinator.unifiedToggleInputVCDidClearSelectedTool(coordinator.viewController)
+
+        XCTAssertNil(coordinator.selectedTool)
+        XCTAssertEqual(coordinator.viewController.placeholderState.imageMode, .none)
+        XCTAssertEqual(coordinator.singleImageAttachmentID, imageID)
+
+        coordinator.prepareImageEdit(attachmentID: imageID)
+        coordinator.removeAttachment(id: imageID)
+
+        XCTAssertNil(coordinator.selectedTool)
+        XCTAssertEqual(coordinator.viewController.placeholderState.imageMode, .none)
+        XCTAssertNil(coordinator.singleImageAttachmentID)
+    }
+
+    private func makeContextualImageEditCoordinator(isUpdatedCreateImageEnabled: Bool = true) -> UnifiedToggleInputCoordinator {
+        let coordinator = UnifiedToggleInputCoordinator(
+            host: .contextualChat,
+            isToggleEnabled: false,
+            preferences: MockAIChatPreferences(),
+            toggleModeStorage: mockToggleModeStorage,
+            contextualStart: .expandedPreSubmit,
+            updatedCreateImageFeature: MockUpdatedCreateImageFeature(isAvailable: isUpdatedCreateImageEnabled)
+        )
+        coordinator.delegate = mockDelegate
+        coordinator.modelStore.models = [
+            makeModel(id: "original", access: true, supportsImageUpload: true),
+            makeModel(id: "generation-only", access: true, supportedTools: [.imageGeneration], label: .everydayUse),
+            makeModel(id: "edit-capable", access: true, supportsImageUpload: true, supportedTools: [.imageGeneration])
+        ]
+        coordinator.modelStore.updateSelectedModel("original", isNewChatContext: true)
+        coordinator.modelStore.attachmentLimits = makeLimits()
+        coordinator.viewController.loadViewIfNeeded()
+        coordinator.beginContextualInputPresentation()
+        let bounds = CGRect(x: 0, y: 0, width: 10, height: 10)
+        let image = UIGraphicsImageRenderer(bounds: bounds).image { context in
+            UIColor.red.setFill()
+            context.fill(bounds)
+        }
+        coordinator.addImageAttachment(image: image, fileName: "Image")
+        return coordinator
+    }
+
     // MARK: - "New Image" from the chat header
 
     func test_newImageEntryPoint_onAModelWithoutImageSupport_switchesTheModelAndSelectsTheTool() {
@@ -4650,7 +4964,7 @@ final class UnifiedToggleInputCoordinatorTests: XCTestCase {
                     label: label)
     }
 
-    private func hasQueryItem(in components: URLComponents?, name: String, value: String) -> Bool {
+    private nonisolated static func hasQueryItem(in components: URLComponents?, name: String, value: String) -> Bool {
         components?.queryItems?.contains { $0.name == name && $0.value == value } == true
     }
 
@@ -5455,7 +5769,7 @@ private final class VoicePushRecordingWebView: WKWebView {
     var onVoicePush: (([String: Any]) -> Void)?
     private let javaScriptContext = JSContext()!
 
-    override func evaluateJavaScript(_ javaScriptString: String, completionHandler: ((Any?, Error?) -> Void)? = nil) {
+    override func evaluateJavaScript(_ javaScriptString: String, completionHandler: (@MainActor @Sendable (Any?, Error?) -> Void)? = nil) {
         javaScriptContext.evaluateScript("""
             var capturedVoice = null;
             var navigator = { duckduckgo: { messageHandlers: {

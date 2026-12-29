@@ -1103,7 +1103,7 @@ private final class PromptRecordingWebView: WKWebView {
     var onPrompt: ((AIChatNativePrompt) -> Void)?
     private let javaScriptContext = JSContext()!
 
-    override func evaluateJavaScript(_ javaScriptString: String, completionHandler: ((Any?, Error?) -> Void)? = nil) {
+    override func evaluateJavaScript(_ javaScriptString: String, completionHandler: (@MainActor @Sendable (Any?, Error?) -> Void)? = nil) {
         javaScriptContext.evaluateScript("""
             var capturedPrompt = null;
             var navigator = { duckduckgo: { messageHandlers: {

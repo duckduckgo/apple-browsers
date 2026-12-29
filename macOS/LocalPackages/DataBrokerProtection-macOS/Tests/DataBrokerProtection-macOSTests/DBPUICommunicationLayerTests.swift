@@ -86,6 +86,7 @@ final class DBPUICommunicationLayerTests: XCTestCase {
         XCTAssertEqual(webViewB.reloadCount, 1)
     }
 
+    @MainActor
     func testWhenHandshakeCalled_andDelegateAuthenticatedUserTrue_thenHandshakeUserDataTrue() async throws {
         // Given
         let mockDelegate = MockDelegate()
@@ -111,6 +112,7 @@ final class DBPUICommunicationLayerTests: XCTestCase {
         XCTAssertEqual(resultUserData.userdata.isAuthenticatedUser, true)
     }
 
+    @MainActor
     func testWhenHandshakeCalled_andDelegateAuthenticatedUserFalse_thenHandshakeUserDataFalse() async throws {
         // Given
         let mockDelegate = MockDelegate()
@@ -136,6 +138,7 @@ final class DBPUICommunicationLayerTests: XCTestCase {
         XCTAssertEqual(resultUserData.userdata.isAuthenticatedUser, false)
     }
 
+    @MainActor
     func testWhenHandshakeCalled_andDelegateUserElgibleFreeTrialTrue_thenHandshakeUserDataTrue() async throws {
         // Given
         let mockDelegate = MockDelegate()
@@ -161,6 +164,7 @@ final class DBPUICommunicationLayerTests: XCTestCase {
         XCTAssertEqual(resultUserData.userdata.isUserEligibleForFreeTrial, true)
     }
 
+    @MainActor
     func testWhenHandshakeCalled_andDelegateUserElgibleFreeTrialFalse_thenHandshakeUserDataFalse() async throws {
         // Given
         let mockDelegate = MockDelegate()
@@ -186,6 +190,7 @@ final class DBPUICommunicationLayerTests: XCTestCase {
         XCTAssertEqual(resultUserData.userdata.isUserEligibleForFreeTrial, false)
     }
 
+    @MainActor
     func testWhenHandshakeCalled_andHandshakeDelegateReturnsNil_thenHandshakeUserDataIsDefaultTrue() async throws {
         // Given
         let mockDelegate = MockDelegate()
@@ -207,6 +212,7 @@ final class DBPUICommunicationLayerTests: XCTestCase {
         XCTAssertEqual(resultUserData.userdata.isUserEligibleForFreeTrial, false)
     }
 
+    @MainActor
     func testWhenGetFeatureConfigCalled_thenReturnsProperObjectStructure() async throws {
         // Given
         let mockPrivacyConfig = PrivacyConfigurationManagingMock()
@@ -619,7 +625,7 @@ private final class AssistedRecordingWebView: WKWebView {
     var scripts: [String] = []
     var onPush: (() -> Void)?
     override var window: NSWindow? { pollingWindow }
-    override func evaluateJavaScript(_ javaScriptString: String, completionHandler: ((Any?, Error?) -> Void)? = nil) {
+    override func evaluateJavaScript(_ javaScriptString: String, completionHandler: (@MainActor @Sendable (Any?, Error?) -> Void)? = nil) {
         scripts.append(javaScriptString)
         onPush?()
         completionHandler?(nil, nil)

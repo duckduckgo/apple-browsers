@@ -20,7 +20,8 @@
 import XCTest
 import BackgroundTasks
 @testable import Configuration
-@testable import Core
+@testable import AppEnvironment
+@testable import BrowserPrivacy
 @testable import DuckDuckGo
 
 class AppConfigurationFetchTests: XCTestCase {

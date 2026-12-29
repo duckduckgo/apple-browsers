@@ -21,7 +21,7 @@ import Foundation
 import Persistence
 
 /// The user's choice, shown in Settings and the address bar popover.
-public enum SegmentSkipSetting: String, CaseIterable {
+public enum SegmentSkipSetting: String, CaseIterable, Sendable {
     case always
     case askToSkip
     case off

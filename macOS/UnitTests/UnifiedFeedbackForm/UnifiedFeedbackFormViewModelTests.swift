@@ -84,7 +84,8 @@ final class UnifiedFeedbackFormViewModelTests: XCTestCase {
         XCTAssertTrue(delegate.receivedDismissedViewCallback)
     }
 
-    func testWhenSubscriptionIncludesPaidAIChat_ThenDuckAiCategoryIsAvailable() async throws {
+    @MainActor
+    func testWhenSubscriptionIncludesPaidAIChat_ThenDuckAiCategoryIsAvailable() async {
         let subscriptionManager = SubscriptionManagerMock()
         subscriptionManager.resultFeatures = [.paidAIChat]
 
@@ -93,29 +94,24 @@ final class UnifiedFeedbackFormViewModelTests: XCTestCase {
                                                      dbpMetadataCollector: MockDBPMetadataCollector(),
                                                      feedbackSender: MockVPNFeedbackSender())
 
-        let expectation = XCTestExpectation(description: "Wait for DuckAi category to become available")
-        let pollingInterval: TimeInterval = 0.1
-        Task {
-            while !viewModel.availableCategories.contains(.duckAi) {
-                try await Task.sleep(nanoseconds: UInt64(pollingInterval * 1_000_000_000))
-            }
-            expectation.fulfill()
-        }
-        await fulfillment(of: [expectation], timeout: 2)
-        XCTAssertTrue(viewModel.availableCategories.contains(.duckAi))
+        await viewModel.process(action: .reportShow)
+
+        XCTAssertEqual(viewModel.availableCategories, [.selectFeature, .subscription, .duckAi])
     }
 
-    func testWhenSubscriptionDoesNotIncludePaidAIChat_ThenDuckAiCategoryIsNotAvailable() async throws {
+    @MainActor
+    func testWhenSubscriptionDoesNotIncludePaidAIChat_ThenDuckAiCategoryIsNotAvailable() async {
         let subscriptionManager = SubscriptionManagerMock()
-        subscriptionManager.resultFeatures = []
+        subscriptionManager.resultFeatures = [.networkProtection]
 
         let viewModel = UnifiedFeedbackFormViewModel(subscriptionManager: subscriptionManager,
                                                      vpnMetadataCollector: MockVPNMetadataCollector(),
                                                      dbpMetadataCollector: MockDBPMetadataCollector(),
                                                      feedbackSender: MockVPNFeedbackSender())
 
-        try await Task.sleep(nanoseconds: 500_000_000)
-        XCTAssertFalse(viewModel.availableCategories.contains(.duckAi))
+        await viewModel.process(action: .reportShow)
+
+        XCTAssertEqual(viewModel.availableCategories, [.selectFeature, .subscription, .vpn])
     }
 
     func testWhenSourceIsDuckAi_ThenDefaultCategoryIsDuckAi() throws {

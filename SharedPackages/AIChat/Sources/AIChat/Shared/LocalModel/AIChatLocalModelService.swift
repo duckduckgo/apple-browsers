@@ -54,7 +54,7 @@ public protocol AIChatLocalModelServing: AnyObject {
     func startRun(_ request: AIChatLocalRunRequest, for pusher: AIChatLocalModelPushing) throws -> AIChatLocalRunStartReply
     func cancelRun(requestId: String, for pusher: AIChatLocalModelPushing)
     func cancelRuns(ownerID: ObjectIdentifier)
-    func requestAccess(ask: @MainActor (AIChatLocalModelAccessRequest) async -> AIChatLocalModelAccessReply.Result) async throws -> AIChatLocalModelAccessReply.Result
+    func requestAccess(ask: @MainActor (AIChatLocalModelAccessRequest) async -> AIChatLocalModelAccessReply.Result?) async throws -> AIChatLocalModelAccessReply.Result
 }
 
 /// What the access prompt asks the user for.
@@ -125,6 +125,11 @@ public final class AIChatLocalModelService: AIChatLocalModelServing {
     private let instrumentation: AIChatLocalModelInstrumentation?
     private let isAutoOptInFlagOn: () -> Bool
     private let autoOptInDefaults: UserDefaults?
+    private let isAIFeaturesOn: () -> Bool
+    private let unmeteredNetwork: AnyPublisher<Bool, Never>
+    /// Watched only while the automatic opt-in waits for it.
+    private var unmeteredNetworkWatch: AnyCancellable?
+    private var isNetworkUnmetered: Bool?
     /// In the order they registered, so the newest script for a page is the last one.
     private var pushers: [WeakPusher] = []
     private var lastPushed: PushedState?
@@ -141,6 +146,8 @@ public final class AIChatLocalModelService: AIChatLocalModelServing {
     ///   - engineOverride: Forces an engine, from the debug menu. Nil picks one as described above.
     ///   - autoOptInDefaults: Where the one-time automatic opt-in remembers that it ran, or that the user
     ///     chose. Nil remembers nothing, so it never runs.
+    ///   - isAIFeaturesOn: The user's Duck.ai switch in Settings, and `aiFeaturesUpdates` its changes.
+    ///   - unmeteredNetwork: Whether the network isn't metered, for the automatic download.
     public init(isFeatureFlagOn: @escaping () -> Bool,
                 featureFlagUpdates: AnyPublisher<Void, Never>,
                 storage: AIChatPageSummariesModelStoring,
@@ -152,10 +159,15 @@ public final class AIChatLocalModelService: AIChatLocalModelServing {
                 notificationCenter: NotificationCenter = .default,
                 instrumentation: AIChatLocalModelInstrumentation? = nil,
                 isAutoOptInFlagOn: @escaping () -> Bool = { false },
-                autoOptInDefaults: UserDefaults? = nil) {
+                autoOptInDefaults: UserDefaults? = nil,
+                isAIFeaturesOn: @escaping () -> Bool = { true },
+                aiFeaturesUpdates: AnyPublisher<Void, Never> = Empty().eraseToAnyPublisher(),
+                unmeteredNetwork: AnyPublisher<Bool, Never> = AIChatLocalModelAutoOptIn.unmeteredNetworkPublisher()) {
         self.isFeatureFlagOn = isFeatureFlagOn
         self.isAutoOptInFlagOn = isAutoOptInFlagOn
         self.autoOptInDefaults = autoOptInDefaults
+        self.isAIFeaturesOn = isAIFeaturesOn
+        self.unmeteredNetwork = unmeteredNetwork
         self.featureFlagUpdates = featureFlagUpdates
         self.storage = storage
         self.engine = engine
@@ -179,7 +191,7 @@ public final class AIChatLocalModelService: AIChatLocalModelServing {
             .sink { [weak self] _ in self?.pushStateIfChanged() }
             .store(in: &cancellables)
 
-        Publishers.Merge(featureFlagUpdates, engineOverrideUpdates)
+        Publishers.Merge3(featureFlagUpdates, engineOverrideUpdates, aiFeaturesUpdates)
             .receive(on: DispatchQueue.main)
             .sink { [weak self] in self?.refreshAvailabilityAndReportState() }
             .store(in: &cancellables)
@@ -460,10 +472,13 @@ public final class AIChatLocalModelService: AIChatLocalModelServing {
         runQueue.cancelAll(ownerID: ownerID)
     }
 
-    /// `ask` shows the platform's prompt. It isn't called when the model is already on, or downloading.
-    /// For a downloadable model, Install answers `installing`: this summary uses the cloud, and the
-    /// state pushes tell Duck.ai when the model is ready.
-    public func requestAccess(ask: @MainActor (AIChatLocalModelAccessRequest) async -> AIChatLocalModelAccessReply.Result) async throws -> AIChatLocalModelAccessReply.Result {
+    /// `ask` shows the platform's prompt, and answers nil when it couldn't. It isn't called when the
+    /// model is already on, or downloading. For a downloadable model, Install answers `installing`:
+    /// this summary uses the cloud, and the state pushes tell Duck.ai when the model is ready.
+    ///
+    /// No Thanks is a choice, so the automatic opt-in never runs after it. A prompt that couldn't
+    /// show isn't one: Duck.ai gets `declined`, and nothing is saved.
+    public func requestAccess(ask: @MainActor (AIChatLocalModelAccessRequest) async -> AIChatLocalModelAccessReply.Result?) async throws -> AIChatLocalModelAccessReply.Result {
         refreshAvailability()
         guard let state = currentState, state != .unsupported else {
             throw AIChatLocalModelRequestError.unavailable
@@ -472,9 +487,11 @@ public final class AIChatLocalModelService: AIChatLocalModelServing {
         switch activeEngineKind {
         case .appleIntelligence:
             if state == .ready { return .allowed }
-            let result = await ask(.connect(model))
+            guard let result = await ask(.connect(model)) else { return .declined }
             if result == .allowed {
                 select(.appleIntelligence, source: .duckAIPromo)
+            } else {
+                recordAutoOptIn(.userChose)
             }
             return result
         case .llama:
@@ -484,8 +501,11 @@ public final class AIChatLocalModelService: AIChatLocalModelServing {
             case .notSetUp, .unsupported: break
             }
             guard let downloadableModel else { throw AIChatLocalModelRequestError.unavailable }
-            let result = await ask(.install(model, bytes: downloadableModel.installer.spec.bytes))
-            guard result == .allowed else { return result }
+            guard let result = await ask(.install(model, bytes: downloadableModel.installer.spec.bytes)) else { return .declined }
+            guard result == .allowed else {
+                recordAutoOptIn(.userChose)
+                return result
+            }
             installDownloadableModel(source: .duckAIPromo)
             return .installing
         }
@@ -493,19 +513,27 @@ public final class AIChatLocalModelService: AIChatLocalModelServing {
 
     // MARK: - Automatic opt-in
 
-    /// Runs at launch, on every return to the app and on flag updates, so a flag that turns on
-    /// mid-session or an engine that becomes available later still gets its turn.
+    /// Runs at launch, on every return to the app, on flag updates, when Duck.ai is turned on in
+    /// Settings and when the network stops being metered, so each of those still gets its turn.
     private func autoOptInIfNeeded() {
         guard let autoOptInDefaults else { return }
         let decision = AIChatLocalModelAutoOptIn.decide(isEnabled: isFeatureEnabled && isAutoOptInFlagOn(),
+                                                        isAIFeaturesOn: isAIFeaturesOn(),
+                                                        isNetworkUnmetered: isNetworkUnmetered,
                                                         outcome: autoOptInDefaults.localModelAutoOptInOutcome,
                                                         hasSavedPageSummariesModel: storage.hasSavedPageSummariesModel,
                                                         installState: downloadableModel?.installer.state ?? .notInstalled,
                                                         activeEngine: activeEngineKind,
                                                         state: currentState)
+        if decision != .waitForUnmeteredNetwork {
+            unmeteredNetworkWatch = nil
+            isNetworkUnmetered = nil
+        }
         switch decision {
         case .nothing:
             return
+        case .waitForUnmeteredNetwork:
+            watchForUnmeteredNetwork()
         case .recordUserChoice:
             recordAutoOptIn(.userChose)
         case .turnOn(let engine):
@@ -516,6 +544,17 @@ public final class AIChatLocalModelService: AIChatLocalModelServing {
             case .llama: installDownloadableModel(source: .auto)
             }
         }
+    }
+
+    /// The monitor's first report is the current network, so it also covers a device already on Wi-Fi.
+    private func watchForUnmeteredNetwork() {
+        guard unmeteredNetworkWatch == nil else { return }
+        unmeteredNetworkWatch = unmeteredNetwork
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] isUnmetered in
+                self?.isNetworkUnmetered = isUnmetered
+                self?.autoOptInIfNeeded()
+            }
     }
 
     /// Only the first outcome counts.

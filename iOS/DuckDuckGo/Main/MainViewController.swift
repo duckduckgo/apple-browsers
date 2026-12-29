@@ -7156,7 +7156,7 @@ extension MainViewController: OmniBarDelegate {
     }
 
     func omnibarTabAttachmentSource(for tab: Tab) -> MultiTabAttachmentSource? {
-        guard tab.isHomeTab, tabManager.currentTabsModel.currentTab === tab else { return nil }
+        guard tabManager.currentTabsModel.currentTab === tab else { return nil }
         return tabManager.makeTabAttachmentSource(for: tab)
     }
 

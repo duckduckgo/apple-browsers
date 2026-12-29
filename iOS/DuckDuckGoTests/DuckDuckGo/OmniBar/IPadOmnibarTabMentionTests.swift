@@ -113,6 +113,17 @@ final class IPadOmnibarTabMentionTests: XCTestCase {
         XCTAssertEqual(titles, ["Secret"])
     }
 
+    func testLoadedPageListsItsOwnTabFirst() async {
+        let current = page("Current")
+        openTabs.append(current)
+        bind(current)
+
+        await type("@")
+
+        XCTAssertEqual(titles, ["Current", "Wikipedia", "Weather"])
+        XCTAssertEqual(suggestions?.first?.candidate.isCurrentTab, true)
+    }
+
     // MARK: - Staying closed
 
     func testEmailAddressDoesNotOpenTheList() async {
@@ -136,14 +147,6 @@ final class IPadOmnibarTabMentionTests: XCTestCase {
 
         XCTAssertNil(suggestions)
         XCTAssertFalse(controller.isTabMentionListOpen)
-    }
-
-    func testListStaysClosedOnALoadedPage() async {
-        bind(page("Current"))
-
-        await type("@wiki")
-
-        XCTAssertNil(suggestions)
     }
 
     // MARK: - Closing
@@ -232,9 +235,8 @@ final class IPadOmnibarTabMentionTests: XCTestCase {
         )
         delegate = MockOmniBarDelegate()
         delegate.tabAttachmentSourceProvider = { [weak self] tab in
-            guard tab.isHomeTab else { return nil }
-            return MultiTabAttachmentSource(currentTabID: tab.uid, mode: tab.mode, tabsProvider: { self?.openTabs ?? [] },
-                                            tabsPublisher: self?.tabsChanged.eraseToAnyPublisher())
+            MultiTabAttachmentSource(currentTabID: tab.uid, mode: tab.mode, tabsProvider: { self?.openTabs ?? [] },
+                                     tabsPublisher: self?.tabsChanged.eraseToAnyPublisher())
         }
         delegate.onTabMentionSuggestionsChangedAction = { [weak self] in self?.suggestions = $0 }
         controller.omniDelegate = delegate

@@ -35,17 +35,12 @@ import PixelKit
 
 extension TabViewController {
 
-    private enum LinkMenuAskDuckAIAction {
-        case pageLink(UIAction)
-        case linkedImage(UIAction)
-    }
-
     static func makeLongPressAskDuckAIAction(_ action: @escaping () -> Void) -> UIAction {
         UIAction(title: UserText.actionAskAIChat, image: DesignSystemImages.Glyphs.Size16.aiChat) { _ in action() }
     }
 
     private func buildLinkPreviewMenu(for url: URL, withProvided providedElements: [UIMenuElement],
-                                      askDuckAIAction: LinkMenuAskDuckAIAction?) -> UIMenu {
+                                      askDuckAIAction: UIAction?) -> UIMenu {
         let isFireTab = tabModel.fireTab
         let browsingModeParam = [PixelParameters.browsingMode: tabModel.pixelParamValue]
         PixelKit.fire(Pixel.Event.linkLongPressMenuShown, options: .parameters(browsingModeParam))
@@ -66,8 +61,8 @@ extension TabViewController {
             self?.onBackgroundTabAction(url: url)
         })
 
-        if case .pageLink(let action)? = askDuckAIAction {
-            tabActions.append(action)
+        if let askDuckAIAction {
+            tabActions.append(askDuckAIAction)
         }
         sections.append(UIMenu(title: "", options: .displayInline, children: tabActions))
 
@@ -80,7 +75,7 @@ extension TabViewController {
             sections.append(UIMenu(title: "", options: .displayInline, children: [fireTabAction]))
         }
 
-        var utilityActions = [
+        let utilityActions = [
             UIAction(title: UserText.actionCopy,
                      image: DesignSystemImages.Glyphs.Size16.copy) { [weak self] _ in
                 self?.onCopyAction(forUrl: url)
@@ -92,10 +87,6 @@ extension TabViewController {
                 self?.onShareAction(forUrl: url, atPoint: shareSheetOrigin)
             }
         ]
-        if case .linkedImage(let action)? = askDuckAIAction {
-            utilityActions.insert(action, at: 1)
-            imageLongPressMenu?.reportLinkedImageMenuShown(for: action)
-        }
         sections.append(UIMenu(title: "", options: .displayInline, children: utilityActions))
 
         return UIMenu(title: url.host?.droppingWwwPrefix() ?? "", children: sections + providedElements)
@@ -169,14 +160,17 @@ extension TabViewController {
             return controller
         }, actionProvider: { [weak self] _ in
             guard let self else { return nil }
-            let askDuckAIAction = imageAction.map(LinkMenuAskDuckAIAction.linkedImage) ?? linkPreview.map { preview in
-                let action = preview.makeAskDuckAIAction { [weak self] in
+            let askDuckAIAction = imageAction ?? linkPreview.map { preview in
+                preview.makeAskDuckAIAction { [weak self] in
                     self?.openChatWithLink(preview, backgroundURL: showsPreview ? nil : url)
                 }
-                return .pageLink(action)
             }
             // We don't use provided elements as they are not built with correct URL in case of AMP links.
-            return self.buildLinkPreviewMenu(for: url, withProvided: [], askDuckAIAction: askDuckAIAction)
+            let menu = self.buildLinkPreviewMenu(for: url, withProvided: [], askDuckAIAction: askDuckAIAction)
+            if let imageAction {
+                self.imageLongPressMenu?.reportLinkedImageMenuShown(for: imageAction)
+            }
+            return menu
         })
     }
 

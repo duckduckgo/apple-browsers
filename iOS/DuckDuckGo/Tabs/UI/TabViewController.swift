@@ -3803,11 +3803,6 @@ extension TabViewController: WKNavigationDelegate {
         lastMainFramePageContextResponse.flatMap { $0.url == url ? $0.mimeType : nil }
     }
 
-    func isTopLevelImageDocument(at url: URL) -> Bool {
-        !pageContextNavigationInProgress && webView?.url == url
-            && lastMainFramePageContextMIMEType(for: url)?.lowercased().hasPrefix("image/") == true
-    }
-
     private func handleNavigationResponse(_ navigationResponse: WKNavigationResponse) async -> WKNavigationResponsePolicy {
         let httpResponse = navigationResponse.response as? HTTPURLResponse
         captureSitePermissionsMediaPolicy(from: navigationResponse.response,

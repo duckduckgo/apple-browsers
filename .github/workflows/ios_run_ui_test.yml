@@ -104,6 +104,17 @@ jobs:
           exit 1
         fi
 
+    # The first sound a simulator plays makes macOS ask for microphone access. Nobody can answer that on CI, and
+    # audio calls hang until someone does, which freezes web pages. Record "Don't Allow" before the simulator boots.
+    - name: Decline microphone access for the simulator
+      continue-on-error: true
+      run: |
+        set -euo pipefail
+        database=$(sudo lsof -a -u "$(id -un)" -c tccd -Fn | sed -n '/CoreSimulator/d; s/^n\(.*TCC\.db\)$/\1/p' | sort -u)
+        sudo sqlite3 "$database" "INSERT OR REPLACE INTO access (service, client, client_type, auth_value, auth_reason, auth_version, flags)
+          VALUES ('kTCCServiceMicrophone', 'com.apple.CoreSimulator.SimulatorTrampoline', 0, 0, 2, 1, 0);"
+        sudo killall tccd
+
     - name: Resolve and configure selected simulator logging
       id: simulator-logging
       env:

@@ -30,7 +30,7 @@ public enum AIChatLocalModelPixel: Equatable, Sendable {
     case promoShown(engine: AIChatLocalModelEngineKind)
     /// The prompt closed without Turn On or Install. Those send `selected` from the service instead.
     case promoClosed(engine: AIChatLocalModelEngineKind)
-    /// The user changed the model that writes page summaries.
+    /// The user, or the one-time automatic opt-in, changed the model that writes page summaries.
     case selected(Selection, source: SelectionSource)
     case runStarted(engine: AIChatLocalModelEngineKind, model: AIChatLocalModelInfo, task: AIChatLocalModelTask)
     /// The downloaded model's setup pixels. Only llama.cpp downloads a model.
@@ -48,6 +48,8 @@ public enum AIChatLocalModelPixel: Equatable, Sendable {
     public enum SelectionSource: String, Sendable {
         case duckAIPromo = "duckai_promo"
         case settings
+        /// The app turned it on once for someone who never chose. See `AIChatLocalModelAutoOptIn`.
+        case auto
     }
 
     public enum Frequency: Sendable {

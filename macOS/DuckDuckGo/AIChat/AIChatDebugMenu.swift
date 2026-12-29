@@ -192,12 +192,11 @@ final class AIChatDebugMenu: NSMenu {
         NSApp.delegateTyped.aiChatPromptSuggestionsProvider.resetLatch()
     }
 
-    /// Back to a Mac that never set up local summaries, so the pop-up shows again whichever engine is active.
+    /// Back to a Mac that never set up local summaries, so the pop-up shows again whichever engine is active,
+    /// until the automatic opt-in runs again on the next return to the app.
     @MainActor
     @objc private func resetLocalSummaries() {
-        let service = NSApp.delegateTyped.localModelService
-        service.optOut()
-        service.uninstallDownloadableModel()
+        NSApp.delegateTyped.localModelService.resetLocalSummaries()
     }
 
     /// Runs `requestAIChatLocalModelAccess` the way Duck.ai would, until Duck.ai sends it. It shows the

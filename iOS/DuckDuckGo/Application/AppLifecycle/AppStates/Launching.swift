@@ -196,9 +196,15 @@ struct Launching: LaunchingHandling {
         let downloadableModel = featureFlagger.internalUserDecider.isInternalUser
             ? DownloadableLlamaModel(privacyConfigurationManager: contentBlocking.privacyConfigurationManager)
             : nil
+        let localModelSettings = AIChatSettings(featureFlagger: featureFlagger)
         let localModelService = AIChatLocalModelService(featureFlagger: featureFlagger,
-                                                        storage: AIChatSettings(featureFlagger: featureFlagger),
-                                                        downloadableModel: downloadableModel?.model)
+                                                        storage: localModelSettings,
+                                                        downloadableModel: downloadableModel?.model,
+                                                        autoOptInDefaults: .standard,
+                                                        isAIFeaturesOn: { localModelSettings.isAIChatEnabled },
+                                                        aiFeaturesUpdates: NotificationCenter.default.publisher(for: .aiChatSettingsChanged)
+                                                            .map { _ in () }
+                                                            .eraseToAnyPublisher())
         let aiChatLocalModel = AIChatLocalModelDependencies(service: localModelService,
                                                             accessPrompt: LocalModelAccessPrompt(),
                                                             downloadableModelLifecycle: downloadableModel?.lifecycle)

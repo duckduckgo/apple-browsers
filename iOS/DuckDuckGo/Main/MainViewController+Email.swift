@@ -17,10 +17,13 @@
 //  limitations under the License.
 //
 
+import UIKit
+import AppExtensionTelemetry
 import Foundation
 import BrowserServicesKit
 import Networking
-import Core
+import AppStatistics
+import AppTelemetry
 import PixelKit
 
 extension MainViewController {

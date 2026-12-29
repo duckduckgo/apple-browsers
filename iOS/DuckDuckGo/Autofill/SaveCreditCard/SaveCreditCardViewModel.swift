@@ -19,7 +19,8 @@
 
 import Foundation
 import BrowserServicesKit
-import Core
+import AppEnvironment
+import AppTelemetry
 import PixelKit
 
 protocol SaveCreditCardViewModelDelegate: AnyObject {

@@ -18,7 +18,7 @@
 //
 
 import UIKit
-import Core
+import BrowserUtilities
 
 class BasicAuthenticationAlert: UIAlertController {
     

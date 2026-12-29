@@ -19,7 +19,7 @@
 
 import Foundation
 import Combine
-import Core
+import AppEnvironment
 
 protocol MaliciousSiteProtectionPreferencesStorage: AnyObject {
     var isEnabled: Bool { get set }

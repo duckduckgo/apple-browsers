@@ -19,7 +19,7 @@
 
 import SwiftUI
 import UIKit
-import Core
+import InstallStatistics
 
 struct DuckAIToggleDebugView: View {
 

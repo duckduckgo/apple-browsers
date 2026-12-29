@@ -21,7 +21,7 @@ import XCTest
 import OHHTTPStubs
 import OHHTTPStubsSwift
 import Networking
-@testable import Core
+@testable import AppStatistics
 @testable import DuckDuckGo
 import Common
 import FoundationExtensions

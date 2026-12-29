@@ -21,14 +21,23 @@ import DDGError
 import Foundation
 import os.log
 
-/// Fetches skip segments from the SponsorBlock API (https://wiki.sponsor.ajay.app/w/API_Docs).
+/// Fetches skip segments from DuckDuckGo's Segment Skip lookup service.
 ///
 /// Lookups use a SHA-256 hash prefix of the video ID, so the server never sees the exact video.
+/// The API returns every category and action type; the provider keeps only the ones the query asks for.
 /// Results are cached in memory; the app keeps one instance so every tab shares the cache.
 public actor SegmentSkipSegmentsProvider {
 
-    // Segments endpoint; the request URL is `<apiBaseURL>/<hash prefix>?categories=…&actionTypes=…`.
-    public static let apiBaseURL = URL(string: "https://duckduckgo.com/sponsorblock/v1/segments")!
+    // Lookup endpoint; the request URL is `<apiBaseURL>/<platform>/matches?hashPrefix=<hash prefix>`.
+    public static let apiBaseURL = URL(string: "https://protection.duckduckgo.com/api/protection/segmentSkip/v1/")!
+
+    private static var platform: String {
+#if os(iOS)
+        "ios"
+#else
+        "macos"
+#endif
+    }
 
     public typealias DataLoader = (URLRequest) async throws -> (Data, URLResponse)
 
@@ -96,8 +105,8 @@ public actor SegmentSkipSegmentsProvider {
         public var description: String {
             switch self {
             case .invalidParams(let name): return "Invalid getSegments param: \(name)"
-            case .invalidResponse: return "Invalid SponsorBlock response"
-            case .httpStatus(let status): return "SponsorBlock request failed with HTTP status \(status)"
+            case .invalidResponse: return "Invalid Segment Skip response"
+            case .httpStatus(let status): return "Segment Skip request failed with HTTP status \(status)"
             }
         }
     }
@@ -181,7 +190,9 @@ public actor SegmentSkipSegmentsProvider {
         }
         Logger.segmentSkip.debug("API responded with HTTP \(httpResponse.statusCode)")
         switch httpResponse.statusCode {
-        case 200: return try parseSegments(from: data, videoID: query.videoID)
+        case 200:
+            return try parseSegments(from: data, videoID: query.videoID)
+                .filter { query.categories.contains($0.category) && query.actionTypes.contains($0.actionType) }
         case 404: return []
         default: throw ProviderError.httpStatus(httpResponse.statusCode)
         }
@@ -193,22 +204,11 @@ public actor SegmentSkipSegmentsProvider {
     }
 
     static func url(for query: Query) throws -> URL {
-        let base = apiBaseURL.appendingPathComponent(hashPrefix(for: query.videoID))
-        let queryString = "categories=\(try encodedJSON(query.categories))&actionTypes=\(try encodedJSON(query.actionTypes))"
-        guard let url = URL(string: base.absoluteString + "?" + queryString) else {
+        let base = apiBaseURL.appendingPathComponent(platform).appendingPathComponent("matches")
+        guard let url = URL(string: base.absoluteString + "?hashPrefix=" + hashPrefix(for: query.videoID)) else {
             throw ProviderError.invalidParams("url")
         }
         return url
-    }
-
-    /// JSON-encodes the list, then percent-encodes everything except RFC 3986 unreserved characters.
-    private static func encodedJSON(_ list: [String]) throws -> String {
-        let unreserved = CharacterSet(charactersIn: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~")
-        guard let json = String(bytes: try JSONEncoder().encode(list), encoding: .utf8),
-              let encoded = json.addingPercentEncoding(withAllowedCharacters: unreserved) else {
-            throw ProviderError.invalidParams("url")
-        }
-        return encoded
     }
 
     private struct VideoEntry: Decodable {

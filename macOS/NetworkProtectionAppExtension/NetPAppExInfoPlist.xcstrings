@@ -65,57 +65,9 @@
       "comment" : "Bundle name",
       "extractionState" : "stale",
       "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "NetworkProtectionAppExtension"
-          }
-        },
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "NetworkProtectionAppExtension"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "NetworkProtectionAppExtension"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "NetworkProtectionAppExtension"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "NetworkProtectionAppExtension"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "NetworkProtectionAppExtension"
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "NetworkProtectionAppExtension"
-          }
-        },
-        "pt" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "NetworkProtectionAppExtension"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
             "value" : "NetworkProtectionAppExtension"
           }
         }

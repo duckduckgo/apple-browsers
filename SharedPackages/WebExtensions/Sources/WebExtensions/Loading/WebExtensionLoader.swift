@@ -219,7 +219,7 @@ public final class WebExtensionLoader: WebExtensionLoading {
     private func loadWithThirdPartyScripts(_ context: WKWebExtensionContext, identifier: String, into controller: WKWebExtensionController,
                                            beforeActivation: @MainActor (WKWebExtension) throws -> Void = { _ in }) throws {
 #if os(macOS)
-        if !declaresDuckDuckGoSettings(inManifest: context.webExtension.manifest) {
+        if !declaresDuckDuckGoSettings(inManifest: context.webExtension.cachedManifest) {
             installThirdPartyScriptsIfNeeded(on: controller)
             reportDroppedPermissions(of: context.webExtension)
         }
@@ -248,7 +248,7 @@ public final class WebExtensionLoader: WebExtensionLoading {
     @available(iOS, unavailable)
     private func reportDroppedPermissions(of webExtension: WKWebExtension) {
         let webKitPermissions = Set(webExtension.requestedPermissions.union(webExtension.optionalPermissions).map(\.rawValue))
-        let dropped = WebExtensionAPICompatibilityClassifier.droppedPermissions(inManifest: webExtension.manifest,
+        let dropped = WebExtensionAPICompatibilityClassifier.droppedPermissions(inManifest: webExtension.cachedManifest,
                                                                                  webKitPermissions: webKitPermissions)
         for permission in dropped {
             compatibilityReporter.report(

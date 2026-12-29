@@ -99,6 +99,7 @@ protocol TabExtensionDependencies {
     var eventHub: EventHubManaging { get }
     var webExtensionManagerProvider: @MainActor () -> WebExtensionManaging? { get }
     var webExtensionInitialLoadWaiterProvider: @MainActor () -> WebExtensionInitialLoadWaiter? { get }
+    var extensionsAutofillDropdownPromoDelegate: ExtensionsPromoDelegate { get }
 }
 
 // swiftlint:disable:next large_tuple
@@ -237,7 +238,9 @@ extension TabExtensionsBuilder {
             AutofillTabExtension(autofillUserScriptPublisher: userScripts.map(\.?.autofillScript),
                                  privacyConfigurationManager: dependencies.privacyFeatures.contentBlocking.privacyConfigurationManager,
                                  webTrackingProtectionPreferences: dependencies.webTrackingProtectionPreferences,
-                                 isBurner: args.isTabBurner)
+                                 isBurner: args.isTabBurner,
+                                 extensionsPromo: dependencies.extensionsAutofillDropdownPromoDelegate,
+                                 webExtensionManager: dependencies.webExtensionManagerProvider)
         }
         let selectionTools = add {
             SelectionToolsTabExtension(subfeaturePublisher: userScripts.map(\.?.selectionToolsSubfeature),

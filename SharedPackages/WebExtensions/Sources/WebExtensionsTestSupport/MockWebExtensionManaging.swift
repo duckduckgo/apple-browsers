@@ -80,6 +80,7 @@ public final class MockWebExtensionManaging: WebExtensionManaging {
     }
 
     public func unloadAllExtensions() {}
+    public func unloadEmbeddedExtensions() {}
 
     public func reloadExtension(identifier: String) async throws {}
     /// Records returned by `installedExtension(identifier:)`. Disabling and enabling update `isDisabled`.

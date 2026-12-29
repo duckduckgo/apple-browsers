@@ -17,10 +17,11 @@
 //  limitations under the License.
 //
 
+import AppExtensionTelemetry
 import UIKit
 import SwiftUI
 import BrowserServicesKit
-import Core
+import AppTelemetry
 import PixelKit
 
 final class ZipContentSelectionViewController: UIViewController {

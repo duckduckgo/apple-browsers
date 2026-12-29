@@ -66,55 +66,7 @@
       "comment" : "Bundle name",
       "extractionState" : "automatic",
       "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "com.duckduckgo.mobile.ios.vpn.agent.network-extension"
-          }
-        },
         "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "com.duckduckgo.mobile.ios.vpn.agent.network-extension"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "com.duckduckgo.mobile.ios.vpn.agent.network-extension"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "com.duckduckgo.mobile.ios.vpn.agent.network-extension"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "com.duckduckgo.mobile.ios.vpn.agent.network-extension"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "com.duckduckgo.mobile.ios.vpn.agent.network-extension"
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "com.duckduckgo.mobile.ios.vpn.agent.network-extension"
-          }
-        },
-        "pt" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "com.duckduckgo.mobile.ios.vpn.agent.network-extension"
-          }
-        },
-        "ru" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "com.duckduckgo.mobile.ios.vpn.agent.network-extension"

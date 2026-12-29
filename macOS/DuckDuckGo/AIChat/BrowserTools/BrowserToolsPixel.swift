@@ -24,8 +24,9 @@ import PixelKit
 enum BrowserToolsPixel: PixelKit.Event {
 
     /// Event Trigger: A browser tool call finished, whatever its result. `tool` is a slug from `toolSlugs`.
-    /// `resultCount` is set for a successful search or list tool only.
-    case call(tool: String, result: ClientToolError?, permissionPath: BrowserToolPermissionPath, duration: TimeInterval?, resultCount: Int?)
+    /// `resultCount` is set for a successful search or list tool only, `unavailableReason` for an `unavailable` result only.
+    case call(tool: String, result: ClientToolError?, permissionPath: BrowserToolPermissionPath, duration: TimeInterval?, resultCount: Int?,
+              unavailableReason: BrowserToolUnavailableReason?)
 
     /// Event Trigger: A browser tool call succeeded. Fired daily.
     case used
@@ -115,10 +116,11 @@ enum BrowserToolsPixel: PixelKit.Event {
 
     var parameters: [String: String]? {
         switch self {
-        case .call(let tool, let result, let permissionPath, let duration, let resultCount):
+        case .call(let tool, let result, let permissionPath, let duration, let resultCount, let unavailableReason):
             var parameters = ["tool": tool, "result": result?.rawValue ?? "success", "permission_path": permissionPath.rawValue]
             parameters["duration"] = duration.map(Self.durationBucket)
             parameters["result_count"] = resultCount.map(Self.resultCountBucket)
+            parameters["unavailable_reason"] = unavailableReason?.rawValue
             return parameters
         case .promptAnswered(let tool, let answer, let number, let timeToAnswer):
             var parameters = ["tool": tool, "answer": answer.rawValue, "time_to_answer": Self.timeToAnswerBucket(timeToAnswer)]
@@ -226,7 +228,8 @@ struct BrowserToolsPixelInstrumentation: BrowserToolsInstrumentation {
         guard let slug = BrowserToolsPixel.toolSlugs[tool] else { return }
         let error: ClientToolError? = if case .failure(_, let error) = response { error } else { nil }
         pixelFiring?.fire(BrowserToolsPixel.call(tool: slug, result: error, permissionPath: trace.permissionPath,
-                                                 duration: trace.executionDuration, resultCount: error == nil ? trace.resultCount : nil))
+                                                 duration: trace.executionDuration, resultCount: error == nil ? trace.resultCount : nil,
+                                                 unavailableReason: error == .unavailable ? trace.unavailableReason ?? .other : nil))
         guard error == nil else { return }
         pixelFiring?.fire(BrowserToolsPixel.used, frequency: .daily)
         pixelFiring?.fire(BrowserToolsPixel.usedTool(slug), frequency: .daily)

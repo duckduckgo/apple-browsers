@@ -59,9 +59,7 @@ final class AIChatSelectionSkillRunner: AIChatSelectionSkillRunning {
         }
 
         let pageContext = currentPageContextProvider()
-        let selection = AIChatSelectionContextAttacher.selectionContext(text: text, url: url)
-        let nativePrompt = AIChatNativePrompt.queryPrompt(prompt, autoSubmit: true,
-                                                          selections: [pageContext?.selectionWithEncodedFavicon(selection) ?? selection])
+        let nativePrompt = AIChatNativePrompt.selectionQueryPrompt(prompt, text: text, url: url, pageContext: pageContext)
         if !aiChatCoordinator.isChatPresentedForCurrentTab() {
             pixelFiring?.fire(
                 AIChatPixel.aiChatSidebarOpened(
@@ -76,5 +74,15 @@ final class AIChatSelectionSkillRunner: AIChatSelectionSkillRunning {
         // The selection is what the user asked about, so the input must not also auto-attach the page.
         pageContext?.suppressAutoPageContextForSelectionAction()
         aiChatCoordinator.revealChat(for: nativePrompt)
+    }
+}
+
+extension AIChatNativePrompt {
+
+    /// `prompt` as a query, auto-submitted, with `text`, selected on the page at `url`, attached.
+    @MainActor
+    static func selectionQueryPrompt(_ prompt: String, text: String, url: URL?, pageContext: PageContextProtocol?) -> AIChatNativePrompt {
+        let selection = AIChatSelectionContextAttacher.selectionContext(text: text, url: url)
+        return .queryPrompt(prompt, autoSubmit: true, selections: [pageContext?.selectionWithEncodedFavicon(selection) ?? selection])
     }
 }

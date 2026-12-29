@@ -79,7 +79,7 @@ final class PromoCoordinationServiceAppRatingPromptTests {
             appRatingPromptCoordinator: ratingCoordinator,
             promptExposureReporter: reporter
         )
-        service.presentModalPromptIfNeeded(from: presenter)
+        service.presentModalPromptIfNeeded(from: presenter, in: launchSourceManager.currentForeground)
         #expect(service.shouldRequestAppRatingPrompt())
         #expect(reporter.shownPrompts.isEmpty)
         #expect(reporter.shownCoordinatedPrompts == (coordinated ? [.modal] : []))

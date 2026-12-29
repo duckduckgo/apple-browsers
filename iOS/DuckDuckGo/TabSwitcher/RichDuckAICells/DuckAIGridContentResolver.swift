@@ -63,7 +63,7 @@ final class DuckAIGridContentResolver: DuckAIGridContentProviding {
     private let aiChatFeatureFlagProvider: AIChatFeatureFlagProviding
 
     /// - Parameters:
-    ///   - featureFlagger: Used to read `FeatureFlag.aiChatTabSwitcherRichCard`, and
+    ///   - featureFlagger: Used to read `FeatureFlag.aiChatVoiceInExistingChat`, and
     ///     internally as the source for `AIChatFeatureFlagProvider` (which gates the
     ///     `aiChatNativeDataAccess` flag).
     ///   - storageHandler: The native storage handler, or `nil` when native storage is disabled.
@@ -74,15 +74,13 @@ final class DuckAIGridContentResolver: DuckAIGridContentProviding {
         self.aiChatFeatureFlagProvider = AIChatFeatureFlagProvider(featureFlagger: featureFlagger)
     }
 
-    /// `DuckAIGridItemProviding` entry point. Applies the outer feature-flag gate, the live-voice
-    /// override, and the no-chat-ID case, then defers to `gridItem(forChatID:)`. Returns `nil` only
-    /// when the rich card can't be shown at all (flag off) — the caller falls back to the screenshot.
     var showsTypeChips: Bool {
         !featureFlagger.isFeatureOn(.aiChatVoiceInExistingChat)
     }
 
+    /// `DuckAIGridItemProviding` entry point. Applies the live-voice override and the no-chat-ID
+    /// case, then defers to `gridItem(forChatID:)`.
     func gridItem(for tab: Tab, liveVoiceActive: Bool) -> DuckAIGridItem? {
-        guard featureFlagger.isFeatureOn(.aiChatTabSwitcherRichCard) else { return nil }
         // A live voice session overrides any persisted classification
         if liveVoiceActive {
             return .voice
@@ -93,8 +91,7 @@ final class DuckAIGridContentResolver: DuckAIGridContentProviding {
     }
 
     /// Returns the grid item for the given chat id, or `nil` when native data is
-    /// unavailable, incomplete, or the chat has no meaningful content. Caller is
-    /// responsible for the outer feature-flag gate; see `gridItem(for:)`.
+    /// unavailable, incomplete, or the chat has no meaningful content.
     func gridItem(forChatID chatID: String) -> DuckAIGridItem? {
         guard let storageHandler, aiChatFeatureFlagProvider.isNativeDataAccessEnabled() else {
             return nil
@@ -135,17 +132,21 @@ final class DuckAIGridContentResolver: DuckAIGridContentProviding {
     nonisolated private static func readAndDecodeImage(fileRef: String, storageHandler: DuckAiNativeStorageHandling) -> UIImage? {
         do {
             guard let file = try storageHandler.getFile(uuid: fileRef) else { return nil }
-            return decodeImage(from: file.data)
+            return DuckAIStoredImage.thumbnail(from: file.data, maxPixelSize: Constants.thumbnailMaxPixelSize)
         } catch {
             Logger.aiChat.error("DuckAIGridContentResolver: failed to read file: \(error.localizedDescription)")
             return nil
         }
     }
+}
+
+/// Decodes an image from Duck.ai's native file store, which the tab switcher and the Recent Chats widget show small.
+enum DuckAIStoredImage {
 
     /// Native files may be raw image bytes OR a `{data: <base64>, mimeType: ...}` JSON
     /// wrapper (debug-server dashboard is the reference). Try wrapper first, then raw,
-    /// then downsample to the card's display size so the full-res bitmap is never decoded.
-    nonisolated private static func decodeImage(from data: Data) -> UIImage? {
+    /// then downsample to the display size so the full-res bitmap is never decoded.
+    static func thumbnail(from data: Data, maxPixelSize: Int) -> UIImage? {
         let bytes: Data
         if let wrapper = try? JSONDecoder().decode(FileWrapper.self, from: data),
            let decoded = Data(base64Encoded: wrapper.data) {
@@ -153,11 +154,11 @@ final class DuckAIGridContentResolver: DuckAIGridContentProviding {
         } else {
             bytes = data
         }
-        return downsample(bytes, maxPixelSize: Constants.thumbnailMaxPixelSize)
+        return downsample(bytes, maxPixelSize: maxPixelSize)
     }
 
     /// Decodes straight from the encoded bytes to a thumbnail-sized `CGImage` via ImageIO
-    nonisolated private static func downsample(_ data: Data, maxPixelSize: Int) -> UIImage? {
+    private static func downsample(_ data: Data, maxPixelSize: Int) -> UIImage? {
         guard let source = CGImageSourceCreateWithData(data as CFData, nil) else { return nil }
         let options: [CFString: Any] = [
             kCGImageSourceCreateThumbnailFromImageAlways: true,

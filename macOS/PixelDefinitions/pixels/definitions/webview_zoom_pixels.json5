@@ -2,14 +2,14 @@
     "m_mac_webview_zoom": {
         "description": "Daily pixel fired at most once per user per day when the user zooms a page from any entry point (keyboard shortcut, zoom popover, More Options menu, or Actual Size).",
         "owners": ["SabrinaTardio"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["daily"],
         "parameters": ["appVersion", "pixelSource", "channel"]
     },
     "m_mac_webview_zoom-changed": {
         "description": "Fired on each page zoom action (zoom in, zoom out, or actual size).",
         "owners": ["SabrinaTardio"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "parameters": [
             "appVersion",
             "pixelSource",

@@ -20,7 +20,7 @@
 import UIKit
 import SwiftUI
 import DesignResourcesKit
-import Core
+import AppTelemetry
 import PixelKit
 
 final class SafariExportInterstitialViewController: UIViewController {

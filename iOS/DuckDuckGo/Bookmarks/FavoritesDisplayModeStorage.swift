@@ -18,7 +18,6 @@
 //
 
 import Bookmarks
-import Core
 import Foundation
 
 final class FavoritesDisplayModeStorage: FavoritesDisplayModeStoring {

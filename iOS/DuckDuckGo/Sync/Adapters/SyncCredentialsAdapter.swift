@@ -17,6 +17,8 @@
 //  limitations under the License.
 //
 
+import Foundation
+import AppExtensionTelemetry
 import BrowserServicesKit
 import Combine
 import Common
@@ -25,7 +27,8 @@ import DDGSync
 import Persistence
 import SecureStorage
 import SyncDataProviders
-import Core
+import AppEnvironment
+import AppTelemetry
 import PixelKit
 
 public final class SyncCredentialsAdapter {

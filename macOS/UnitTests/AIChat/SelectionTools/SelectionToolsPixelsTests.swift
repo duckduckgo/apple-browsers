@@ -114,6 +114,16 @@ final class SelectionToolsPixelsTests {
                               .dailyAndCount)])
     }
 
+    // A user skill that replaces a bundled one may spell its name its own way.
+    @available(macOS 13, *)
+    @Test(.timeLimit(.minutes(1)))
+    func reportsABundledNameInAnyCase_AsTheBundledName() {
+        pixels.actionPicked("Translate-Selection", parameter: "fr", surface: .contextMenu, selectionType: nil, editable: nil)
+
+        #expect(sent.map(\.parameters) == [["surface": "context-menu", "placement": "submenu", "action": "translate-selection",
+                                             "target_language": "other"]])
+    }
+
     // The choices offer the user's language by its full tag and every other one by its primary tag.
     @available(macOS 13, *)
     @Test(.timeLimit(.minutes(1)), arguments: [

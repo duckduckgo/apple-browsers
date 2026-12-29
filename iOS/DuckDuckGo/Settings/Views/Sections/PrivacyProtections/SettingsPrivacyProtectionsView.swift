@@ -20,7 +20,7 @@
 import SwiftUI
 import UIComponents
 import UIKit
-import Core
+import AppStatistics
 import DesignResourcesKit
 import DesignResourcesKitIcons
 
@@ -73,6 +73,7 @@ struct SettingsPrivacyProtectionsView: View {
                                  image: Image(uiImage: DesignSystemImages.Color.Size24.emailProtection),
                                  statusIndicator: StatusIndicatorView(status: viewModel.emailProtectionStatus))
             }
+            .accessibilityIdentifier("Settings.ListItem.EmailProtection")
 
             // Ad Blocking
             if viewModel.state.youTubeAdBlockingAvailable {
@@ -81,6 +82,7 @@ struct SettingsPrivacyProtectionsView: View {
                                      image: Image(uiImage: DesignSystemImages.Color.Size24.adsBlocked),
                                      statusIndicator: StatusIndicatorView(status: .on))
                 }
+                .accessibilityIdentifier("Settings.YouTubeAdBlocking")
             }
         }
 

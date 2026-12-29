@@ -19,7 +19,7 @@
 
 import Foundation
 import Combine
-import Core
+import BrowserDataMigration
 import Common
 import FoundationExtensions
 import History

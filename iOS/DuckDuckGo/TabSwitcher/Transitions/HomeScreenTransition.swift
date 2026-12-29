@@ -17,7 +17,8 @@
 //  limitations under the License.
 //
 
-import Core
+import UIKit
+
 
 protocol HomeScreenTransitionSource: AnyObject {
     var snapshotView: UIView { get }

@@ -20,7 +20,7 @@
 import Foundation
 import Testing
 import PixelExperimentKit
-@testable import Core
+@testable import AppStatistics
 
 @Suite("Onboarding VPN download-reason experiment metrics")
 final class OnboardingVPNDownloadReasonExperimentMetricsTests {

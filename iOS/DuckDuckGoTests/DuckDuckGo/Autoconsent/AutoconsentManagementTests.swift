@@ -21,7 +21,6 @@ import UIKit
 import XCTest
 import WebExtensions
 @testable import DuckDuckGo
-@testable import Core
 import PixelKit
 
 final class AutoconsentManagementTests: XCTestCase {

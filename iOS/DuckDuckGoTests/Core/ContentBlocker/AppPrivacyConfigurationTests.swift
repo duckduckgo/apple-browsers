@@ -18,7 +18,8 @@
 //
 
 import XCTest
-@testable import Core
+@testable import BrowserPrivacy
+@testable import EmbeddedPrivacyConfiguration
 import PrivacyConfig
 import PrivacyConfigTestsUtils
 

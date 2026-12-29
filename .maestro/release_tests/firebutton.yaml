@@ -137,7 +137,8 @@ tags:
 - waitForAnimationToEnd:
     timeout: 5000
 - tapOn: "Settings"
-- tapOn: "Done"
+- tapOn:
+    id: "Settings.Button.Done"
 
 - assertNotVisible: "https://privacy-test-pages.site/features/local-storage.html"
 - assertVisible: "Search or enter address"

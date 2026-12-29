@@ -38,7 +38,8 @@ final class SubscriptionUITests: XCTestCase {
         XCTAssertEqual(model.status, .off)
     }
 
-    func testPreferencesPaidAIChatModel_UserEvents() async {
+    @MainActor
+    func testPreferencesPaidAIChatModel_UserEvents() {
         var receivedEvents: [PreferencesPaidAIChatModel.UserEvent] = []
 
         let model = PreferencesPaidAIChatModel(
@@ -50,7 +51,7 @@ final class SubscriptionUITests: XCTestCase {
         )
 
         // Test didAppear
-        await model.didAppear()
+        model.didAppear()
         XCTAssertEqual(receivedEvents.count, 1)
         if case .didOpenAICPreferencePane = receivedEvents[0] {
             // Expected event
@@ -59,7 +60,7 @@ final class SubscriptionUITests: XCTestCase {
         }
 
         // Test openPaidAIChat
-        await model.openPaidAIChat()
+        model.openPaidAIChat()
         XCTAssertEqual(receivedEvents.count, 2)
         if case .openAIC = receivedEvents[1] {
             // Expected event
@@ -68,7 +69,7 @@ final class SubscriptionUITests: XCTestCase {
         }
 
         // Test openFAQ
-        await model.openFAQ()
+        model.openFAQ()
         XCTAssertEqual(receivedEvents.count, 3)
         if case .openURL(let url) = receivedEvents[2] {
             XCTAssertEqual(url, .faq)
@@ -77,7 +78,7 @@ final class SubscriptionUITests: XCTestCase {
         }
 
         // Test open AI Features settings
-        await model.openAIFeaturesSettings()
+        model.openAIFeaturesSettings()
         XCTAssertEqual(receivedEvents.count, 4)
         if case .openAIFeaturesSettings = receivedEvents[3] {
             // Expected event
@@ -85,6 +86,28 @@ final class SubscriptionUITests: XCTestCase {
             XCTFail("Unexpected event type")
         }
 
+    }
+
+    @MainActor
+    func testAIFeaturesSettingsButtonFollowsFlagOnEachAppearance() {
+        var flagOn = false
+        let model = PreferencesPaidAIChatModel(
+            userEventHandler: { _ in },
+            statusUpdates: Just(.off).eraseToAnyPublisher(),
+            aiFeaturesEnabledUpdates: Just(true).eraseToAnyPublisher(),
+            isNativeSettingsEnabled: { flagOn }
+        )
+
+        model.didAppear()
+        XCTAssertFalse(model.showsAIFeaturesSettingsButton)
+
+        flagOn = true
+        model.didAppear()
+        XCTAssertTrue(model.showsAIFeaturesSettingsButton)
+
+        flagOn = false
+        model.didAppear()
+        XCTAssertFalse(model.showsAIFeaturesSettingsButton)
     }
 
     func testPreferencesPaidAIChatModel_StatusUpdates() {

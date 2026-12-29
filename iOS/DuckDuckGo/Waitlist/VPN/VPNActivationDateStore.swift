@@ -18,7 +18,7 @@
 //
 
 import Foundation
-import Core
+import AppEnvironment
 
 protocol VPNActivationDateStore {
 

@@ -21,7 +21,7 @@ import BackgroundTasks
 import BrowserServicesKit
 import Combine
 import Common
-import Core
+import AppEnvironment
 import FeatureFlags_iOS
 import FoundationExtensions
 import os.log

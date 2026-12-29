@@ -108,18 +108,16 @@ final class BrowsingUITests: UITestCase {
 
             if let (_, frame) = footer {
                 let distance = frame.midY - viewport.midY
-                if abs(distance) > viewport.height {
-                    if distance > 0 {
-                        webView.swipeUp()
-                    } else {
-                        webView.swipeDown()
-                    }
-                } else {
-                    let startY: CGFloat = distance > 0 ? 0.7 : 0.3
-                    let start = webView.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: startY))
-                    let end = webView.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
-                    start.press(forDuration: 0.1, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0)
+                if distance > viewport.height {
+                    // The live home page spans many screens. Cover several at a time until the footer is close.
+                    webView.swipeUp(velocity: XCUIGestureVelocity(rawValue: 5000))
+                    continue
                 }
+                // Stop the drag before lifting to avoid flinging past a nearby link.
+                let offset = max(-0.35, min(0.35, distance / webView.frame.height / 2))
+                let start = webView.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5 + offset))
+                let end = webView.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5 - offset))
+                start.press(forDuration: 0.1, thenDragTo: end, withVelocity: .default, thenHoldForDuration: 0.2)
             } else {
                 webView.swipeUp()
             }

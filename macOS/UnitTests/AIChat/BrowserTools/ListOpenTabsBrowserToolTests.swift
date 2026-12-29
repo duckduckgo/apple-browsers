@@ -137,7 +137,7 @@ final class ListOpenTabsBrowserToolTests: XCTestCase {
 
         let result = await tool.execute(arguments: nil, context: context)
 
-        XCTAssertEqual(result, .failure(.unavailable))
+        XCTAssertEqual(result, .failure(.unavailableBecause(.noWindow)))
     }
 
     /// The invoker refuses Fire first; the tool refuses again so a direct call cannot bypass it.

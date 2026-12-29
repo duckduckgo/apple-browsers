@@ -22,13 +22,16 @@ import Testing
 
 struct AIChatSkillTemplateTests {
 
-    // A locale arrives as a full tag; the name comes from its primary subtag, in that language.
+    // A locale arrives as a full tag; the name comes from its language and script, in that language.
     @available(iOS 16, macOS 13, *)
     @Test(.timeLimit(.minutes(1)), arguments: [
         ("fr", "français"),
         ("pt-BR", "português"),
         ("EN-us", "English"),
         ("  de-DE  ", "Deutsch"),
+        ("zh-Hant-TW", "繁體中文"),
+        ("zh-Hans-CN", "简体中文"),
+        ("sr-Latn", "srpski (latinica)"),
     ])
     func namesTheLanguageInItself(_ tag: String, _ expected: String) {
         #expect(AIChatSkillTemplate.applyingLanguage(tag, to: "Translate into {language}.") == "Translate into \(expected).")

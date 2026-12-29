@@ -18,7 +18,7 @@
 //
 
 import Foundation
-import Core
+import AppEnvironment
 import BrowserServicesKit
 import Combine
 import FeatureFlags_iOS

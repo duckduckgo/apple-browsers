@@ -17,6 +17,7 @@
 //  limitations under the License.
 //
 
+import UIKit
 import Foundation
 import FoundationExtensions
 import Combine
@@ -25,7 +26,8 @@ import NetworkExtension
 import VPN
 import WidgetKit
 import BrowserServicesKit
-import Core
+import AppEnvironment
+import AppTelemetry
 import PrivacyConfig
 import Subscription
 import TipKit

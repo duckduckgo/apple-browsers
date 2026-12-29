@@ -19,7 +19,6 @@
 
 import UIKit
 import SwiftUI
-import Core
 import MetricBuilder
 
 /// Presenter for the Win-back offer prompt.

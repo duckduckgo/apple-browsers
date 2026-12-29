@@ -18,7 +18,7 @@
 //
 
 import AIChat
-import Core
+import AppStatistics
 import XCTest
 @testable import DuckDuckGo
 
@@ -121,17 +121,17 @@ final class ListOpenTabsBrowserToolTests: XCTestCase {
         guard case .success = initial else { return XCTFail("Expected available owner") }
         available = false
         let blocked = await tool.execute(arguments: [:], context: context(scope))
-        XCTAssertEqual(blocked, .failure(.unavailable))
+        XCTAssertEqual(blocked, .failure(.unavailableBecause(.noWindow)))
         available = true
         let fire = await tool.execute(arguments: [:], context: context(scope, burner: true))
         XCTAssertEqual(fire, .failure(.unavailable))
         tabs = [Tab(uid: owner.uid, fireTab: false)]
         let replaced = await tool.execute(arguments: [:], context: context(scope))
-        XCTAssertEqual(replaced, .failure(.unavailable))
+        XCTAssertEqual(replaced, .failure(.unavailableBecause(.noWindow)))
         tabs = [owner]
         scope.revoke()
         let revoked = await tool.execute(arguments: [:], context: context(scope))
-        XCTAssertEqual(revoked, .failure(.unavailable))
+        XCTAssertEqual(revoked, .failure(.unavailableBecause(.noWindow)))
     }
 
     func testClientResultClipsUnicodeScalarsAndPreservesAdditionalTabFields() throws {
@@ -148,7 +148,7 @@ final class ListOpenTabsBrowserToolTests: XCTestCase {
                                              "url": .string(String(repeating: "😀", count: 1279) + "e"),
                                              "isCurrentTab": true, "isAttachable": false, "extra": "secret"]]]
         XCTAssertEqual(result, .success(expected))
-        XCTAssertEqual(tool.clientToolResult(from: [:]), .failure(.unavailable))
+        XCTAssertEqual(tool.clientToolResult(from: [:]), .failure(.unavailableBecause(.invalidOutput)))
         XCTAssertEqual(tool.clientToolResult(from: ["tabs": [[:]]]), .success(["tabs": [[:]]]))
     }
 }

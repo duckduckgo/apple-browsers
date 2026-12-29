@@ -47,7 +47,6 @@ final class SuggestionContainerTests: XCTestCase {
                                                       suggestionLoading: suggestionLoadingMock,
                                                       historyProvider: historyCoordinatingMock,
                                                       bookmarkProvider: bookmarkProviderMock,
-                                                      featureFlagger: MockFeatureFlagger(),
                                                       burnerMode: .regular,
                                                       isUrlIgnored: { _ in false })
 
@@ -78,7 +77,6 @@ final class SuggestionContainerTests: XCTestCase {
                                                       suggestionLoading: suggestionLoadingMock,
                                                       historyProvider: historyCoordinatingMock,
                                                       bookmarkProvider: bookmarkProviderMock,
-                                                      featureFlagger: MockFeatureFlagger(),
                                                       burnerMode: .regular,
                                                       isUrlIgnored: { _ in false })
 
@@ -91,40 +89,41 @@ final class SuggestionContainerTests: XCTestCase {
     }
 
     @MainActor
-    func testSuggestionLoadingCacheClearing() {
+    func testSuggestionLoadingCacheClearing() async {
+        let responseData = Data("[]".utf8)
+        MockURLProtocol.requestHandler = { _ in (HTTPURLResponse.ok, responseData) }
+        defer { MockURLProtocol.requestHandler = nil }
+
         let suggestionLoadingMock = SuggestionLoadingMock()
         let historyCoordinatingMock = HistoryProviderMock()
         let bookmarkProviderMock = SuggestionsBookmarkProvider(bookmarkManager: MockBookmarkManager())
         let suggestionContainer = SuggestionContainer(openTabsProvider: { [] },
                                                       suggestionLoading: suggestionLoadingMock,
+                                                      urlSession: .mock(),
                                                       historyProvider: historyCoordinatingMock,
                                                       bookmarkProvider: bookmarkProviderMock,
-                                                      featureFlagger: MockFeatureFlagger(),
                                                       burnerMode: .regular,
                                                       isUrlIgnored: { _ in false })
 
         XCTAssertNil(suggestionContainer.suggestionDataCache)
-        let e = expectation(description: "Suggestions updated")
+        let loaded = expectation(description: "Suggestion data loaded")
         suggestionContainer.suggestionLoading(suggestionLoadingMock, suggestionDataFromUrl: URL.duckDuckGo, withParameters: [:]) { data, error in
-            XCTAssertNotNil(suggestionContainer.suggestionDataCache)
-            e.fulfill()
-
-            // Test the cache is not cleared if useCachedData is true
-            XCTAssertFalse(suggestionLoadingMock.getSuggestionsCalled)
-            suggestionContainer.getSuggestions(for: "test", useCachedData: true)
-            XCTAssertNotNil(suggestionContainer.suggestionDataCache)
-            XCTAssert(suggestionLoadingMock.getSuggestionsCalled)
-
-            suggestionLoadingMock.getSuggestionsCalled = false
-
-            // Test the cache is cleared if useCachedData is false
-            XCTAssertFalse(suggestionLoadingMock.getSuggestionsCalled)
-            suggestionContainer.getSuggestions(for: "test", useCachedData: false)
-            XCTAssertNil(suggestionContainer.suggestionDataCache)
-            XCTAssert(suggestionLoadingMock.getSuggestionsCalled)
+            XCTAssertNil(error)
+            XCTAssertEqual(data, responseData)
+            loaded.fulfill()
         }
+        await fulfillment(of: [loaded], timeout: 1)
+        XCTAssertEqual(suggestionContainer.suggestionDataCache, responseData)
 
-        waitForExpectations(timeout: 1)
+        XCTAssertFalse(suggestionLoadingMock.getSuggestionsCalled)
+        suggestionContainer.getSuggestions(for: "test", useCachedData: true)
+        XCTAssertEqual(suggestionContainer.suggestionDataCache, responseData)
+        XCTAssertTrue(suggestionLoadingMock.getSuggestionsCalled)
+
+        suggestionLoadingMock.getSuggestionsCalled = false
+        suggestionContainer.getSuggestions(for: "test", useCachedData: false)
+        XCTAssertNil(suggestionContainer.suggestionDataCache)
+        XCTAssertTrue(suggestionLoadingMock.getSuggestionsCalled)
     }
 
     @MainActor
@@ -206,13 +205,10 @@ final class SuggestionContainerTests: XCTestCase {
                                                                         tabCollectionViewModels: tabCollectionViewModels,
                                                                         selectedWindow: selectedWindow)
 
-        let mockFeatureFlagger = MockFeatureFlagger()
-
         // Tested object
         let suggestionContainer = SuggestionContainer(urlSession: .mock(),
                                                       historyProvider: HistoryProviderMock(history: input.history),
                                                       bookmarkProvider: BookmarkProviderMock(bookmarks: input.bookmarks),
-                                                      featureFlagger: mockFeatureFlagger,
                                                       burnerMode: tabCollectionViewModels[selectedWindow].burnerMode,
                                                       isUrlIgnored: testScenario.input.isURLIgnored,
                                                       windowControllersManager: windowControllersManagerMock)

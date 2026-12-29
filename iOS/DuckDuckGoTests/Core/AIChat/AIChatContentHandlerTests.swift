@@ -29,7 +29,7 @@ import XCTest
 import WebKit
 @_spi(Testing) import Subscription
 @testable import DuckDuckGo
-@testable import Core
+@testable import AppStatistics
 
 @MainActor
 final class AIChatContentHandlerTests: XCTestCase {
@@ -1261,7 +1261,7 @@ final class MockAIChatUserScriptHandling: AIChatUserScriptHandling {
 
     var displayMode: AIChatDisplayMode?
     var isFireModeProvider: (() -> Bool)?
-    var isTabSwitcherAttachmentChat: (() -> Bool)?
+    var isBrowserMenuAttachmentChat: (() -> Bool)?
     var focusChatInputHandler: (@MainActor () -> Void)?
 
     func setPageContextProvider(_ provider: PageContextAsyncProvider?) {}

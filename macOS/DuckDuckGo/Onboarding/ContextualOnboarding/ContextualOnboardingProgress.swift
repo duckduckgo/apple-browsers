@@ -22,11 +22,13 @@ import Persistence
 protocol ContextualOnboardingProgressReading: AnyObject {
     func hasSeen(_ dialog: ContextualDialogType) -> Bool
     var fireButtonUsedOnce: Bool { get }
+    var pathKind: ContextualOnboardingPathKind? { get }
 }
 
 struct ContextualOnboardingSettings: StoringKeys {
     let pathKind = StorageKey<ContextualOnboardingPathKind>(.contextualOnboardingPathKind)
     let duckAIPrompt = StorageKey<String>(.contextualOnboardingDuckAIPrompt)
+    let duckAIModelID = StorageKey<String>(.contextualOnboardingDuckAIModel)
 }
 
 /// Saved contextual onboarding state. Paths read it through `ContextualOnboardingProgressReading`; only the manager writes.
@@ -57,9 +59,19 @@ final class ContextualOnboardingProgress: ContextualOnboardingProgressReading {
     }
 
     /// The prompt sent from the junction, kept until Fire so the Duck.ai tab can be opened again.
-    var duckAIPrompt: String? {
-        get { try? settings.duckAIPrompt }
-        set { try? settings.set(newValue, for: \.duckAIPrompt) }
+    var duckAIPrompt: String? { try? settings.duckAIPrompt }
+
+    /// The model picked for the prompt, `nil` for Duck.ai's default. Saved and cleared with the prompt.
+    var duckAIModelID: String? { try? settings.duckAIModelID }
+
+    func saveDuckAIPrompt(_ prompt: String, modelID: String?) {
+        try? settings.set(prompt, for: \.duckAIPrompt)
+        try? settings.set(modelID, for: \.duckAIModelID)
+    }
+
+    func clearDuckAIPrompt() {
+        try? settings.removeValue(for: \.duckAIPrompt)
+        try? settings.removeValue(for: \.duckAIModelID)
     }
 
     func hasSeen(_ dialog: ContextualDialogType) -> Bool {
@@ -80,6 +92,6 @@ final class ContextualOnboardingProgress: ContextualOnboardingProgressReading {
         storage.contextualDialogsSeen = []
         storage.fireButtonUsedOnce = false
         try? settings.removeValue(for: \.pathKind)
-        try? settings.removeValue(for: \.duckAIPrompt)
+        clearDuckAIPrompt()
     }
 }

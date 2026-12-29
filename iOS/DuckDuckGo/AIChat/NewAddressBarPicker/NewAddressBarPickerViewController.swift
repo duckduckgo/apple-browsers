@@ -20,7 +20,7 @@
 import UIKit
 import SwiftUI
 import AIChat
-import Core
+import AppTelemetry
 import PixelKit
 
 final class NewAddressBarPickerViewController: UIViewController {

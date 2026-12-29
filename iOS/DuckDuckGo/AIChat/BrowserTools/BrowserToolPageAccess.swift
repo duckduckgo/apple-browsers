@@ -37,7 +37,7 @@ enum BrowserToolTargetTab {
             tabID = trimmed.isEmpty ? context.ownerTabID : trimmed
         default: return .failure(.invalidArguments)
         }
-        guard scope.accepts(context) else { return .failure(.unavailable) }
+        guard scope.accepts(context) else { return .failure(.unavailableBecause(.noWindow)) }
         guard let tab = scope.source.tabsProvider().first(where: { $0.uid == tabID }) else { return .failure(.notFound) }
         guard scope.contains(tab) else { return .failure(.unavailable) }
         return .resolved(tab)
@@ -46,7 +46,7 @@ enum BrowserToolTargetTab {
 
 @MainActor
 protocol BrowserToolPageContentReading: AnyObject {
-    func pageContext(for tab: Tab, in scope: BrowserToolScope) async -> AIChatPageContextData?
+    func pageContext(for tab: Tab, in scope: BrowserToolScope) async -> Result<AIChatPageContextData, BrowserToolFailure>
 }
 
 @MainActor
@@ -57,19 +57,17 @@ final class BrowserToolPageContentReader: BrowserToolPageContentReading {
         self.timeout = timeout
     }
 
-    func pageContext(for tab: Tab, in scope: BrowserToolScope) async -> AIChatPageContextData? {
-        guard !Task.isCancelled, scope.canRead(tab), let url = tab.link?.url,
-              !AIChatTabMetadata.shouldExcludeFromTabPicker(url),
-              let reservation = scope.source.acquirePage(tab) else {
-            return nil
+    func pageContext(for tab: Tab, in scope: BrowserToolScope) async -> Result<AIChatPageContextData, BrowserToolFailure> {
+        guard !Task.isCancelled, scope.canRead(tab), let reservation = scope.source.acquirePage(tab) else {
+            return .failure(scope.unreadableReason(tab).map { .unavailableBecause($0) } ?? .unavailable)
         }
         defer { reservation.release() }
 
-        guard let page = scope.source.pageProvider(tab) else { return nil }
+        guard let page = scope.source.pageProvider(tab) else { return .failure(.unavailableBecause(.suspended)) }
         page.loadIfNeeded()
 
         guard let initial = page.state(), !initial.hasTerminatedProcess else {
-            return nil
+            return .failure(.unavailableBecause(.suspended))
         }
 
         let lease = BrowserToolDocumentLease(tab: tab, scope: scope, page: page, initial: initial)
@@ -86,7 +84,7 @@ final class BrowserToolPageContentReader: BrowserToolPageContentReading {
         defer { subscriptions.removeAll() }
 
         guard !Task.isCancelled, lease.isValid, let loaded = page.state(),
-              loaded.isLoaded || loaded.isLoading, timeout > 0 else { return nil }
+              loaded.isLoaded || loaded.isLoading, timeout > 0 else { return .failure(.unavailableBecause(.pageUnreadable)) }
 
         if loaded.isLoading {
             let finished = lease.events.prepend(())
@@ -94,13 +92,14 @@ final class BrowserToolPageContentReader: BrowserToolPageContentReading {
                 .eraseToAnyPublisher()
 
             let readiness = await MultiTabAttachmentWaiter.firstValue(from: finished, timeout: timeout)
-            guard case .value = readiness else { return nil }
+            guard case .value = readiness else { return .failure(.unavailableBecause(readiness.unavailableReason)) }
         }
 
         guard !Task.isCancelled, lease.isValid, let ready = page.state(), ready.isLoaded,
-              !ready.isLoading, ready.isAttachable, let documentURL = ready.url else {
-            return nil
+              !ready.isLoading, let documentURL = ready.url else {
+            return .failure(.unavailableBecause(.pageUnreadable))
         }
+        guard ready.isAttachable else { return .failure(.unavailableBecause(.excludedPage)) }
 
         let completion = PassthroughSubject<MultiTabAttachmentCollectionResult, Never>()
         let outcome = completion.merge(with: lease.events.compactMap { _ in
@@ -119,13 +118,33 @@ final class BrowserToolPageContentReader: BrowserToolPageContentReading {
             }
         }
 
-        guard !Task.isCancelled, lease.isValid, case .value(.collected(let context)) = result,
-              context.url == lease.documentURL?.absoluteString,
-              context.hasAttachedPage, context.attachable != false else {
-            return nil
+        guard !Task.isCancelled, lease.isValid, case .value(let collected) = result else {
+            return .failure(.unavailableBecause(result.unavailableReason))
         }
+        return Self.pageContext(from: collected, at: lease.documentURL)
+    }
 
-        return context
+    private static func pageContext(from collected: MultiTabAttachmentCollectionResult,
+                                    at documentURL: URL?) -> Result<AIChatPageContextData, BrowserToolFailure> {
+        switch collected {
+        case .collected(let context) where context.attachable == false:
+            return .failure(.unavailableBecause(.excludedPage))
+        case .collected(let context) where context.url == documentURL?.absoluteString && context.hasAttachedPage:
+            return .success(context)
+        case .timedOut:
+            return .failure(.unavailableBecause(.pageTimeout))
+        case .failed:
+            return .failure(.unavailableBecause(.scriptError))
+        default:
+            return .failure(.unavailableBecause(.pageUnreadable))
+        }
+    }
+}
+
+private extension MultiTabAttachmentWaiter.Result {
+    var unavailableReason: BrowserToolUnavailableReason {
+        if case .timedOut = self { return .pageTimeout }
+        return .pageUnreadable
     }
 }
 

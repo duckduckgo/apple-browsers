@@ -17,7 +17,8 @@
 //  limitations under the License.
 //
 
-import Core
+import AIChatShare
+import AppEnvironment
 import UIKit
 import UniformTypeIdentifiers
 import os.log
@@ -42,7 +43,7 @@ final class ActionViewController: UIViewController {
         hasStarted = true
 
         let providers = (extensionContext?.inputItems as? [NSExtensionItem] ?? []).flatMap { $0.attachments ?? [] }
-        guard let store = AIChatSharedContentStore.appConfigurationGroup() else {
+        guard let store = AIChatSharedContentStore.appGroup(Global.appConfigurationGroupName) else {
             Logger.lifecycle.error("Ask Duck.ai: app group container unavailable")
             done()
             return

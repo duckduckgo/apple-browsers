@@ -350,6 +350,20 @@ final class AIChatLocalModelAutoOptInTests {
         #expect(pixels.selected.isEmpty)
     }
 
+    @available(iOS 16, macOS 13, *)
+    @Test("The debug reset brings back a device that never chose, so the opt-in runs again", .timeLimit(.minutes(1)))
+    func debugResetRunsItAgain() {
+        _ = service
+        service.select(.duckAI, source: .settings)
+
+        service.resetLocalSummaries()
+        comeBackToTheApp()
+
+        #expect(storage.pageSummariesModel == .appleIntelligence)
+        #expect(outcome == .optedIn)
+        #expect(pixels.selected.last == .selected(.local(.appleIntelligence), source: .auto))
+    }
+
     // MARK: - Off
 
     @available(iOS 16, macOS 13, *)
@@ -490,6 +504,11 @@ private final class SavedModelStore: AIChatPageSummariesModelStoring {
 
     var pageSummariesModelPublisher: AnyPublisher<AIChatPageSummariesModel, Never> {
         subject.eraseToAnyPublisher()
+    }
+
+    func removeSavedPageSummariesModel() {
+        hasSavedPageSummariesModel = false
+        subject.send(.duckAI)
     }
 }
 

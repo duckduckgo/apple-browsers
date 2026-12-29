@@ -188,6 +188,10 @@ public struct DefaultAIChatPreferencesStorage: AIChatPreferencesStorage {
         userDefaults.hasSavedPageSummariesModel
     }
 
+    public func removeSavedPageSummariesModel() {
+        userDefaults.removeObject(forKey: UserDefaults.Keys.pageSummariesModel)
+    }
+
     public func reset() {
         userDefaults.isAIFeaturesEnabled = UserDefaults.isAIFeaturesEnabledDefaultValue
         userDefaults.showAIChatShortcutOnNewTabPage = UserDefaults.showAIChatShortcutOnNewTabPageDefaultValue

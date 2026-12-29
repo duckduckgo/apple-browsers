@@ -118,8 +118,7 @@
                 "enum": ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "dismiss"]
             },
             "onboardingInstallType",
-            "onboardingDaysSinceInstall",
-            "onboardingVariantSearchExperience"
+            "onboardingDaysSinceInstall"
         ]
     },
     "m_mac_onboarding_search-experience": {

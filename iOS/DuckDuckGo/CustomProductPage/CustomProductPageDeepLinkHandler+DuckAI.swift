@@ -19,7 +19,7 @@
 
 import Foundation
 import AIChat
-import Core
+import AppTelemetry
 import PixelKit
 import PrivacyConfig
 import FeatureFlags_iOS

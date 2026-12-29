@@ -25,7 +25,7 @@ import WebKit
 /// Bridges the tab's web view and navigation events into a `PageSignalsMonitor`
 @MainActor
 final class PageSignalsTabExtension: NSObject {
-    static let contentRuleListActionSelectorName = "_webView:contentRuleListWithIdentifier:performedAction:forURL:"
+    nonisolated static let contentRuleListActionSelectorName = "_webView:contentRuleListWithIdentifier:performedAction:forURL:"
 
     private let monitor: PageSignalsMonitor
     private var cancellables = Set<AnyCancellable>()

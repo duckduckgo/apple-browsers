@@ -18,7 +18,7 @@
 //
 
 import AIChat
-import Core
+import BrowserPrivacy
 import Foundation
 import Testing
 import UIKit

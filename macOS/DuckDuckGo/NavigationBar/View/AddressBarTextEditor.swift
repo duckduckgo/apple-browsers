@@ -16,6 +16,7 @@
 //  limitations under the License.
 //
 
+import AddressBarPerformance
 import AppKit
 import Common
 import FoundationExtensions
@@ -23,6 +24,15 @@ import Foundation
 import QuickLookUI
 
 final class AddressBarTextEditor: NSTextView {
+
+    override func draw(_ dirtyRect: NSRect) {
+        let coordinator = addressBar?.performanceCoordinator
+        let drawID = coordinator?.pendingCharacterDrawID
+        super.draw(dirtyRect)
+        if let drawID {
+            coordinator?.charactersDidDraw(through: drawID)
+        }
+    }
 
     fileprivate var addressBar: AddressBarTextField? {
         guard let delegate else { return nil }
@@ -146,7 +156,7 @@ final class AddressBarTextEditor: NSTextView {
             return
         }
 
-        if let url = URL(trimmedAddressBarString: selectedText.trimmingWhitespace(), useUnifiedLogic: Application.appDelegate.featureFlagger.isFeatureOn(.unifiedURLPredictor)) {
+        if let url = URL.addressBarURL(from: selectedText.trimmingWhitespace()) {
             NSPasteboard.general.copy(url, withString: selectedText)
         } else {
             NSPasteboard.general.copy(selectedText)
@@ -573,18 +583,18 @@ final class AddressBarTextEditor: NSTextView {
         // allow dragging domain name without the scheme, dropping the "://" part if no scheme is selected
         guard let draggedString = session.draggingPasteboard.string(forType: .string)?
             .trimmingWhitespace().dropping(prefix: ":").dropping(prefix: "/").dropping(prefix: "/"),
-              var draggedUrl = URL(trimmedAddressBarString: draggedString, useUnifiedLogic: Application.appDelegate.featureFlagger.isFeatureOn(.unifiedURLPredictor)),
-              let navigationalScheme = draggedUrl.navigationalScheme, // `URL(trimmedAddressBarString:)` will add missing scheme if needed
+              var draggedUrl = URL.addressBarURL(from: draggedString),
+              let navigationalScheme = draggedUrl.navigationalScheme, // `URL.addressBarURL(from:)` will add missing scheme if needed
               URL.NavigationalScheme.navigationalSchemes.contains(navigationalScheme) || draggedUrl.scheme == currentUrl?.scheme else {
             // otherwise fallback to regular text dragging
             return
         }
         // if dragging e.g. "duckduckgo.com" part of currently active "https://duckduckgo.com",
-        // replace the "http" scheme automatically added by `URL(trimmedAddressBarString:)` with current scheme ("https" in our case)
+        // replace the "http" scheme automatically added by `URL.addressBarURL(from:)` with current scheme ("https" in our case)
         if let currentUrl, let scheme = currentUrl.scheme, !scheme.isEmpty, // currently loaded website url scheme
-           let editedUrl = URL(trimmedAddressBarString: self.string.trimmingWhitespace(), useUnifiedLogic: Application.appDelegate.featureFlagger.isFeatureOn(.unifiedURLPredictor)),
+           let editedUrl = URL.addressBarURL(from: self.string.trimmingWhitespace()),
            editedUrl.scheme == currentUrl.scheme, editedUrl.host == currentUrl.host, // actual edited url‘s scheme+host should match currently loaded url
-           draggedUrl.scheme != scheme { // non-matching url would mean URL(trimmedAddressBarString:) has added the scheme
+           draggedUrl.scheme != scheme { // non-matching url would mean URL.addressBarURL(from:) has added the scheme
 
             var components = URLComponents(url: draggedUrl, resolvingAgainstBaseURL: false)!
             components.scheme = scheme

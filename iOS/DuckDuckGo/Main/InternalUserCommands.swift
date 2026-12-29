@@ -17,7 +17,8 @@
 //  limitations under the License.
 //
 
-import Core
+import BrowserPrivacy
+import BrowserUtilities
 import UIKit
 import Foundation
 import PrivacyConfig

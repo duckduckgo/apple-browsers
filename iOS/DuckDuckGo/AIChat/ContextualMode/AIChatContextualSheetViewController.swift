@@ -21,7 +21,7 @@ import AIChat
 import Combine
 import Common
 import FoundationExtensions
-import Core
+import AppStatistics
 import DesignResourcesKit
 import DesignResourcesKitIcons
 import MetricBuilder
@@ -244,7 +244,7 @@ final class AIChatContextualSheetViewController: UIViewController {
     /// Tracks whether the "Ask about page" quick action chip is currently on screen, so the impression
     /// pixel fires once per appearance rather than on every view-state update.
     private var isAskAboutPageQuickActionVisible = false
-    private var areSuggestionsVisible = false
+    private var visibleSuggestionsScope: ResolvePageSuggestionsInput.Scope?
 
     /// Stops async suggestion work as soon as the sheet starts dismissing.
     private var canProcessSuggestionSubmission = false
@@ -588,7 +588,7 @@ final class AIChatContextualSheetViewController: UIViewController {
         isChangingSurface = false
         prepareForDismissal()
         windDownOnLeaving()
-        areSuggestionsVisible = false
+        visibleSuggestionsScope = nil
         finishClosing()
     }
 
@@ -602,7 +602,7 @@ final class AIChatContextualSheetViewController: UIViewController {
     override func viewDidDisappear(_ animated: Bool) {
         super.viewDidDisappear(animated)
         guard isOpeningOrClosing else { return }
-        areSuggestionsVisible = false
+        visibleSuggestionsScope = nil
         if isClosing {
             finishClosing()
         }
@@ -1075,17 +1075,32 @@ extension AIChatContextualSheetViewController: AIChatContextualInputViewControll
             }
             return
         }
+        if let attachmentID = suggestion.imageAttachmentID, sessionState.standaloneImageAttachmentID != attachmentID {
+            abandonAwaitedSubmittedChat()
+            return
+        }
+        cancelSuggestionSubmission()
+        pixelHandler.fireSuggestionSelected(suggestionId: suggestion.id, pageType: sessionState.viewState.suggestionsPageType)
+
+        let prompt: String
+        switch suggestion.action {
+        case .editImage(let attachmentID):
+            contextualInputViewController.setStartActionsDimmed(false)
+            persistentUTIHost?.prepareImageEdit(attachmentID: attachmentID)
+            return
+        case .submit(let text, _):
+            prompt = text
+        }
+
         let selectionAction = AIChatTextSelectionAction(selectionSuggestionID: suggestion.id)
         let actsOnSelection = selectionAction != nil
-        cancelSuggestionSubmission()
         delegate?.aiChatContextualSheetViewController(self, didSelectSelectionSuggestion: selectionAction)
-        pixelHandler.fireSuggestionSelected(suggestionId: suggestion.id, pageType: sessionState.viewState.suggestionsPageType)
         runSubmission { [weak self] in
             guard let self else { return true }
             let didDeliver = if actsOnSelection {
-                await self.deliverSelectionSuggestionPrompt(suggestion)
+                await self.deliverSelectionSuggestionPrompt(prompt)
             } else {
-                await self.deliverSuggestionPrompt(suggestion)
+                await self.deliverSuggestionPrompt(prompt, suggestion: suggestion)
             }
             return didDeliver
         }
@@ -1141,7 +1156,7 @@ extension AIChatContextualSheetViewController: AIChatContextualInputViewControll
         return true
     }
 
-    private func deliverSelectionSuggestionPrompt(_ suggestion: ContextualSuggestedPrompt) async -> Bool {
+    private func deliverSelectionSuggestionPrompt(_ prompt: String) async -> Bool {
         guard !sessionState.attachedSelections.isEmpty,
               let webViewController else { return false }
 
@@ -1155,15 +1170,17 @@ extension AIChatContextualSheetViewController: AIChatContextualInputViewControll
         guard !Task.isCancelled, canProcessSuggestionSubmission else { return true }
         guard !sessionState.attachedSelections.isEmpty else { return false }
 
-        submitSuggestionPrompt(suggestion.prompt)
+        submitSuggestionPrompt(prompt)
         return true
     }
 
     /// Attaches the context, waits for the frontend, then submits. Returns whether anything is still
     /// going to bring this sheet a chat — a prompt that went out, or another surface that took over.
     /// Only `false` leaves a promoted sheet with nothing coming.
-    private func deliverSuggestionPrompt(_ suggestion: ContextualSuggestedPrompt) async -> Bool {
-        await delegate?.aiChatContextualSheetViewControllerAttachContextForSuggestion(self)
+    private func deliverSuggestionPrompt(_ prompt: String, suggestion: ContextualSuggestedPrompt) async -> Bool {
+        if suggestion.imageAttachmentID == nil {
+            await delegate?.aiChatContextualSheetViewControllerAttachContextForSuggestion(self)
+        }
         guard !Task.isCancelled, canProcessSuggestionSubmission else { return true }
 
         guard let webViewController else { return false }
@@ -1172,7 +1189,8 @@ extension AIChatContextualSheetViewController: AIChatContextualInputViewControll
         guard isFrontendReady else { return false }
         guard !Task.isCancelled, canProcessSuggestionSubmission else { return true }
 
-        submitting(suggestionId: suggestion.id) { submitSuggestionPrompt(suggestion.prompt) }
+        if let attachmentID = suggestion.imageAttachmentID, sessionState.standaloneImageAttachmentID != attachmentID { return false }
+        submitting(suggestionId: suggestion.id) { submitSuggestionPrompt(prompt) }
         return true
     }
 
@@ -1426,12 +1444,14 @@ private extension AIChatContextualSheetViewController {
             isVisible = false
         }
 
-        defer { areSuggestionsVisible = isVisible }
-        guard isVisible, !areSuggestionsVisible else { return }
+        let scope = isVisible ? viewState.suggestionsScope : nil
+        defer { visibleSuggestionsScope = scope }
+        let isFirstImageAppearance = scope == .image && visibleSuggestionsScope != .image
+        guard let scope, visibleSuggestionsScope == nil || isFirstImageAppearance else { return }
         pixelHandler.fireSuggestionsViewed(
             isSmart: viewState.suggestionsAreSmart,
             pageType: viewState.suggestionsPageType,
-            scope: viewState.suggestionsScope,
+            scope: scope,
             surface: .sheet
         )
         if viewState.suggestionsScope == .selection {

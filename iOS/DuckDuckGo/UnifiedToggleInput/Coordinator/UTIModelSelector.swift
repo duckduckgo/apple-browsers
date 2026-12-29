@@ -52,6 +52,8 @@ final class UTIModelSelector {
         let hasSubmittedPrompt: () -> Bool
         let host: () -> UnifiedToggleInputHost?
         let isModelPickerForcedVisible: () -> Bool
+        /// Why picking a model would hide what's attached, which disables its row.
+        var unsupportedAttachmentsNotice: (AIChatModel) -> String? = { _ in nil }
     }
 
     /// Coordinator-owned effects a selection triggers. `onModelsUpdated` re-enters the coordinator's
@@ -297,6 +299,11 @@ final class UTIModelSelector {
         applyModelPickerAffordance()
     }
 
+    /// Rebuilds the menu so its rows reflect the attachments now on the bar.
+    func refreshModelPickerMenu() {
+        applyModelPickerAffordance()
+    }
+
     private func applyModelPickerAffordance() {
         view.setModelChipMenuIndicatorHidden(isModelChipReadOnly)
         view.setModelPickerMenu(makeModelPickerMenu(selectedId: modelStore.persistedModelId))
@@ -315,6 +322,7 @@ final class UTIModelSelector {
             userTier: modelStore.subscriptionState.userTier,
             freeTrialEligibility: modelStore.freeTrialEligibility,
             allowsSubscriptionUpsell: modelStore.allowsSubscriptionUpsell,
+            unsupportedAttachmentsNotice: environment.unsupportedAttachmentsNotice,
             onSelect: onSelect
         )
     }

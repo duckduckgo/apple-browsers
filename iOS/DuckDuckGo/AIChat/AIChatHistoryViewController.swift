@@ -432,11 +432,13 @@ final class AIChatHistoryViewController: UIViewController {
             )
             fire.isEnabled = isFireAllEnabled
             fire.accessibilityLabel = UserText.aiChatHistoryFireAllAccessibilityLabel
+            fire.accessibilityIdentifier = "AIChat.History.DeleteAll"
             let newChat = isSidebar ? makeSidebarNewItem() : makeToolbarItem(
                 title: UserText.actionNewAIChat,
                 image: DesignSystemImages.Glyphs.Size24.compose,
                 action: #selector(composeButtonTapped)
             )
+            newChat.customView?.accessibilityIdentifier = "AIChat.History.NewChat"
             // New Chat stays when there are no chats; fire has nothing to delete.
             let leadingItems = (isShowingEmptyState ? [] : [fire]) + (isSidebar && showsUpgradeButton ? [makeUpgradeItem()] : [])
             toolbarItems = leadingItems + [spacer, newChat]

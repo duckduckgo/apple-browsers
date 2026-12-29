@@ -18,7 +18,6 @@
 //
 
 import Foundation
-import Core
 import class Common.EventMapping
 import Persistence
 import BrowserServicesKit

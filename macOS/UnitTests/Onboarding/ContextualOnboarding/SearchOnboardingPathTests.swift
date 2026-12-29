@@ -46,7 +46,7 @@ struct SearchOnboardingPathTests {
     @available(iOS 16, macOS 13, *)
     @Test("Choosing a dialog doesn't write the seen list", .timeLimit(.minutes(1)))
     func choosingDoesNotMarkSeen() async {
-        let tab = await Tab(content: .newtab)
+        let tab = Tab(content: .newtab)
 
         #expect(sut.dialog(for: tab) == .next(.tryASearch))
         #expect(storage.contextualDialogsSeen.isEmpty)
@@ -57,9 +57,9 @@ struct SearchOnboardingPathTests {
     func endingDecidesFirst() async {
         subscriptionManager.hasAppStoreProductsAvailable = true
         progress.markSeen(.highFive)
-        let tab = await Tab(content: .newtab)
+        let tab = Tab(content: .newtab)
 
-        #expect(sut.dialog(for: tab) == .next(.subscriptionUpsell))
+        #expect(sut.dialog(for: tab) == .next(.subscriptionUpsell(.standard)))
     }
 
     @available(iOS 16, macOS 13, *)
@@ -68,7 +68,7 @@ struct SearchOnboardingPathTests {
         progress.markSeen(.tryASearch)
         progress.markSeen(.defaultTrackers)
         progress.markSeen(.tryFireButton)
-        let tab = await Tab(content: .newtab)
+        let tab = Tab(content: .newtab)
 
         #expect(sut.dialog(for: tab) == .next(.highFive))
     }
@@ -79,10 +79,10 @@ struct SearchOnboardingPathTests {
         subscriptionManager.hasAppStoreProductsAvailable = true
         progress.markSeen(.tryDuckAI)
         let duckAITab = await Tab(content: .aiChat(try #require(URL(string: "https://duck.ai/chat"))))
-        let newTab = await Tab(content: .newtab)
+        let newTab = Tab(content: .newtab)
 
         #expect(sut.dialog(for: duckAITab) == .none)
-        #expect(sut.dialog(for: newTab) == .next(.subscriptionUpsell))
+        #expect(sut.dialog(for: newTab) == .next(.subscriptionUpsell(.standard)))
     }
 
     @available(iOS 16, macOS 13, *)
@@ -119,7 +119,7 @@ struct SearchOnboardingPathTests {
         progress.markSeen(.tryASearch)
         progress.markSeen(.defaultTrackers)
         progress.markSeen(.tryFireButton)
-        let tab = await Tab(content: .newtab)
+        let tab = Tab(content: .newtab)
 
         #expect(sut.dialog(for: tab) == .next(expected))
     }
@@ -191,8 +191,8 @@ struct SearchOnboardingPathTests {
     func gotItOnEndingDialogs() {
         subscriptionManager.hasAppStoreProductsAvailable = true
 
-        #expect(sut.gotItPressed(lastDialog: .highFive) == .next(.subscriptionUpsell))
-        #expect(sut.gotItPressed(lastDialog: .subscriptionUpsell) == .completed)
+        #expect(sut.gotItPressed(lastDialog: .highFive) == .next(.subscriptionUpsell(.standard)))
+        #expect(sut.gotItPressed(lastDialog: .subscriptionUpsell(.standard)) == .completed)
     }
 
     @available(iOS 16, macOS 13, *)

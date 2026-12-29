@@ -24,6 +24,7 @@ import PixelKit
 import PrivacyConfig
 import SecureStorage
 import enum UserScript.UserScriptError
+import WebExtensions
 
 final class AutofillTabExtension: TabExtension {
 
@@ -72,10 +73,14 @@ final class AutofillTabExtension: TabExtension {
     init(autofillUserScriptPublisher: some Publisher<WebsiteAutofillUserScript?, Never>,
          privacyConfigurationManager: PrivacyConfigurationManaging,
          webTrackingProtectionPreferences: WebTrackingProtectionPreferences,
-         isBurner: Bool) {
+         isBurner: Bool,
+         extensionsPromo: ExtensionsPromoDelegate,
+         webExtensionManager: @escaping @MainActor () -> WebExtensionManaging?) {
         self.isBurner = isBurner
         self.privacyConfigurationManager = privacyConfigurationManager
-        self.credentialsImportManager = AutofillCredentialsImportManager(isBurnerWindow: isBurner)
+        self.credentialsImportManager = AutofillCredentialsImportManager(isBurnerWindow: isBurner,
+                                                                         extensionsPromo: extensionsPromo,
+                                                                         webExtensionManager: webExtensionManager)
         self.webTrackingProtectionPreferences = webTrackingProtectionPreferences
 
         autofillUserScriptCancellable = autofillUserScriptPublisher.sink { [weak self] autofillScript in
@@ -87,6 +92,7 @@ final class AutofillTabExtension: TabExtension {
             self.vaultManager = Self.vaultManagerProvider(self)
             autofillScript.vaultDelegate = self.vaultManager
             autofillScript.passwordImportDelegate = self.credentialsImportManager
+            autofillScript.passwordManagerPromoDelegate = self.credentialsImportManager
         }
     }
 

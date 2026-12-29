@@ -79,6 +79,7 @@ protocol TabDelegate: ContentOverlayUserScriptDelegate {
         let eventHub: EventHubManaging
         let webExtensionManagerProvider: @MainActor () -> WebExtensionManaging?
         let webExtensionInitialLoadWaiterProvider: @MainActor () -> WebExtensionInitialLoadWaiter?
+        let extensionsAutofillDropdownPromoDelegate: ExtensionsPromoDelegate
     }
 
     fileprivate weak var delegate: TabDelegate?
@@ -175,7 +176,8 @@ protocol TabDelegate: ContentOverlayUserScriptDelegate {
                      webExtensionInitialLoadWaiterProvider: @escaping @MainActor () -> WebExtensionInitialLoadWaiter? = {
                          guard #available(macOS 15.4, *) else { return nil }
                          return NSApp.delegateTyped.webExtensionLifecycleCoordinator?.initialLoadWaiter
-                     }
+                     },
+                     extensionsAutofillDropdownPromoDelegate: ExtensionsPromoDelegate? = nil
     ) {
 
         let duckPlayer = duckPlayer
@@ -247,7 +249,8 @@ protocol TabDelegate: ContentOverlayUserScriptDelegate {
                   themeManager: themeManager ?? NSApp.delegateTyped.themeManager,
                   eventHub: eventHub ?? NSApp.delegateTyped.eventHubIntegration.eventHub,
                   webExtensionManagerProvider: webExtensionManagerProvider,
-                  webExtensionInitialLoadWaiterProvider: webExtensionInitialLoadWaiterProvider
+                  webExtensionInitialLoadWaiterProvider: webExtensionInitialLoadWaiterProvider,
+                  extensionsAutofillDropdownPromoDelegate: extensionsAutofillDropdownPromoDelegate ?? NSApp.delegateTyped.extensionsAutofillDropdownPromoDelegate
         )
     }
 
@@ -302,7 +305,8 @@ protocol TabDelegate: ContentOverlayUserScriptDelegate {
          themeManager: ThemeManaging,
          eventHub: EventHubManaging,
          webExtensionManagerProvider: @escaping @MainActor () -> WebExtensionManaging?,
-         webExtensionInitialLoadWaiterProvider: @escaping @MainActor () -> WebExtensionInitialLoadWaiter?
+         webExtensionInitialLoadWaiterProvider: @escaping @MainActor () -> WebExtensionInitialLoadWaiter?,
+         extensionsAutofillDropdownPromoDelegate: ExtensionsPromoDelegate
     ) {
         self._id = id
         self.uuid = uuid ?? UUID().uuidString
@@ -392,7 +396,8 @@ protocol TabDelegate: ContentOverlayUserScriptDelegate {
                                                           webTrackingProtectionPreferences: webTrackingProtectionPreferences,
                                                           eventHub: eventHub,
                                                           webExtensionManagerProvider: webExtensionManagerProvider,
-                                                          webExtensionInitialLoadWaiterProvider: webExtensionInitialLoadWaiterProvider)
+                                                          webExtensionInitialLoadWaiterProvider: webExtensionInitialLoadWaiterProvider,
+                                                          extensionsAutofillDropdownPromoDelegate: extensionsAutofillDropdownPromoDelegate)
         let tabExtensionsBuilderArguments: TabExtensionsBuilderArguments = (tabIdentifier: instrumentation.currentTabIdentifier,
                                                                             tabID: self.uuid,
                                                                             isTabPinned: { tabGetter().map { tab in pinnedTabsManagerProvider.pinnedTabsManager(for: tab)?.isTabPinned(tab) ?? false } ?? false },
@@ -1062,12 +1067,10 @@ protocol TabDelegate: ContentOverlayUserScriptDelegate {
             // navigations) cancel it.
             let script = "location.replace('\(failingUrl.absoluteString.escapedJavaScriptString())')"
             self.content = .url(failingUrl, credential: nil, source: .reload)
-            if featureFlagger.isFeatureOn(.newErrorPageReload),
-               webView.evaluateJavaScriptWithoutUserGesture(script) {
+            if webView.evaluateJavaScriptWithoutUserGesture(script) {
                 return nil
             }
-            // Kill-switch fallback: legacy `javascript:` URL trampoline. Reintroduces the
-            // transient address-bar flash but preserves all the navigation semantics.
+            // Fall back to the legacy `javascript:` URL trampoline if the SPI is unavailable.
             if let redirectUrl = URL(string: "javascript:\(script)") {
                 webView.load(URLRequest(url: redirectUrl))
             }
@@ -1145,8 +1148,7 @@ protocol TabDelegate: ContentOverlayUserScriptDelegate {
 
     @MainActor
     private func shouldReload(_ url: URL, source: ReloadIfNeededSource) -> Bool {
-        /// Use unified logic if enabled to decide if URL is valid
-        guard url.isValid(usingUnifiedLogic: featureFlagger.isFeatureOn(.unifiedURLPredictor))
+        guard URL.addressBarURL(from: url.absoluteString) != nil
                 // treat debug:// URLs as valid hypertext URLs for reloading (used in UI tests to simulate connection errors)
                 || (featureFlagger.isFeatureOn(.debugURLScheme) && url.isDebugURLScheme) else { return false }
 

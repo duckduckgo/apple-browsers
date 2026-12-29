@@ -18,7 +18,7 @@
 
 import Foundation
 
-public enum LeakCheckTrigger: String, Codable {
+public enum LeakCheckTrigger: String, Codable, Sendable {
     case tunnelStart = "tunnel_start"
     case reassert
     case periodic
@@ -46,9 +46,9 @@ public enum LeakCheckProtocol: String {
     case stun
 }
 
-public struct LeakCheckPerTestResult: Codable, Equatable {
+public struct LeakCheckPerTestResult: Codable, Equatable, Sendable {
 
-    public enum Status: String, Codable {
+    public enum Status: String, Codable, Sendable {
         case success
         case leak
         case error
@@ -117,7 +117,7 @@ public struct LeakCheckPerTestResult: Codable, Equatable {
     }
 }
 
-public struct LeakCheckConfiguration {
+public struct LeakCheckConfiguration: Sendable {
     public let host: String
     public let httpPort: UInt16
     public let httpsPort: UInt16

@@ -18,7 +18,8 @@
 //
 
 import XCTest
-@testable import Core
+@testable import AppStatistics
+@testable import AppTelemetry
 @_spi(Testing) import PixelKit
 
 final class ProductSurfaceTelemetryTests: XCTestCase {

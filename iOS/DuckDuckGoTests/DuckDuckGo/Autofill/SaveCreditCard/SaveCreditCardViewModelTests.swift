@@ -20,7 +20,7 @@
 import XCTest
 @testable import DuckDuckGo
 import BrowserServicesKit
-import Core
+import AppEnvironment
 
 final class SaveCreditCardViewModelTests: XCTestCase {
     

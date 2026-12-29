@@ -122,7 +122,7 @@ final class SearchResultsSkeletonView: UIView {
         pulse.autoreverses = true
         pulse.repeatCount = .infinity
         pulse.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
-        pulse.beginTime = CACurrentMediaTime() + (Constants.appearDelay + Constants.appearDuration) * slowdown
+        pulse.beginTime = shapes.convertTime(CACurrentMediaTime(), from: nil) + (Constants.appearDelay + Constants.appearDuration) * slowdown
         shapes.add(pulse, forKey: "pulse")
     }
 

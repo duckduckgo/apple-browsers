@@ -56,6 +56,12 @@ final class TabContentDisplayTitleTests: XCTestCase {
         XCTAssertEqual(content.displayTitle(pageTitle: nil, pageURL: fileURL), "doc.pdf")
     }
 
+    func testExternalAppLinkDoesNotFallBackToHost() {
+        let appStoreURL = URL(string: "macappstores://apps.apple.com/app/id663592361")!
+        let content = Tab.TabContent.url(appStoreURL, source: .userEntered("macappstores://apps.apple.com/app/id663592361"))
+        XCTAssertEqual(content.displayTitle(pageTitle: nil, pageURL: appStoreURL), UserText.tabUntitledTitle)
+    }
+
     func testNoTitleNoURLReturnsUntitled() {
         let content = Tab.TabContent.url(.blankPage, source: .link)
         XCTAssertEqual(content.displayTitle(pageTitle: nil, pageURL: nil), UserText.tabUntitledTitle)

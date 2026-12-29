@@ -39,6 +39,7 @@ struct AIChatHistoryEmptyStateView: View {
                 Text(UserText.aiChatHistoryEmptyStateTitle)
                     .font(.system(size: 20, weight: .bold))
                     .multilineTextAlignment(.center)
+                    .accessibilityIdentifier("AIChat.History.Empty")
             }
 
             if showsOpenButton {

@@ -208,6 +208,20 @@ class XCUITestRunner:
     def terminate(self):
         return self.call({"op": "terminate"})
 
+    def home(self):
+        """Press Home: the app goes to the background, as when a user leaves it."""
+        r = self.call({"op": "home"})
+        if not r.get("ok"):
+            raise Failed("the app did not go to the background", runner=r)
+        return r
+
+    def activate(self):
+        """Bring the running app back to the foreground without relaunching it."""
+        r = self.call({"op": "activate"})
+        if not r.get("ok"):
+            raise Failed("the app did not come back to the foreground", runner=r)
+        return r
+
     def orientation(self, set_to=None):
         """Current orientation and app window size; with `set_to`, rotate first (portrait, landscapeLeft, …)."""
         return self.act({"op": "orientation", **({"set": set_to} if set_to else {})})
@@ -233,8 +247,8 @@ class XCUITestRunner:
         return self.act({"op": "wait", "sel": sel, "timeout": timeout, "state": state}, timeout=timeout + 60)
 
     # act -----------------------------------------------------------------------
-    def tap(self, sel):
-        return self.act({"op": "tap", "sel": sel})
+    def tap(self, sel, at=None):
+        return self.act({"op": "tap", "sel": sel} | ({"at": list(at)} if at else {}))
 
     def long_press(self, sel, ms=800):
         return self.act({"op": "longpress", "sel": sel, "ms": ms})

@@ -18,7 +18,7 @@
 //
 
 import Combine
-import Core
+import BrowserUtilities
 import Foundation
 
 /// Bridges `UnifiedToggleInput` state to `SwitchBarHandling` so `SwitchBarTextEntryView`
@@ -129,7 +129,7 @@ final class UnifiedToggleInputHandler: SwitchBarHandling {
         }
     }
 
-    var isImageGenerationSelected: Bool = false
+    var imagePromptMode: AIChatPlaceholderState.ImageMode = .none
 
     /// Mirrors the usage card's blocking state, so every path into a prompt is closed and not just
     /// the buttons that look closed.

@@ -18,7 +18,8 @@
 //
 
 import XCTest
-@testable import Core
+@testable import AppStatistics
+@testable import BrowserPrivacy
 
 class FileStoreTests: XCTestCase {
     

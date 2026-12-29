@@ -54,7 +54,7 @@ public func assertImageSnapshot(
                 perceptualPrecision: perceptualPrecision,
                 size: snapshotSize,
                 traits: configuration.traits
-            ),
+            ).normalizedToSRGB,
             named: configuration.name,
             record: SnapshotRecordMode.snapshotTestingRecord(record: record),
             snapshotDirectory: snapshotReferenceDirectory(file: file),
@@ -99,7 +99,7 @@ public func assertImageSnapshot(
                 perceptualPrecision: perceptualPrecision,
                 size: snapshotSize,
                 traits: configuration.traits
-            ),
+            ).normalizedToSRGB,
             named: configuration.name,
             record: SnapshotRecordMode.snapshotTestingRecord(record: record),
             snapshotDirectory: snapshotReferenceDirectory(file: file),
@@ -257,7 +257,7 @@ private func assertSwiftUIImageSnapshot<Value: SwiftUI.View>(
                 perceptualPrecision: perceptualPrecision,
                 layout: .sizeThatFits,
                 traits: configuration.traits
-            ),
+            ).normalizedToSRGB,
             named: configuration.name,
             record: SnapshotRecordMode.snapshotTestingRecord(record: record),
             snapshotDirectory: snapshotReferenceDirectory(file: file),
@@ -277,7 +277,7 @@ private func assertSwiftUIImageSnapshot<Value: SwiftUI.View>(
                 perceptualPrecision: perceptualPrecision,
                 layout: .sizeThatFits,
                 traits: configuration.traits
-            ),
+            ).normalizedToSRGB,
             named: configuration.name,
             record: SnapshotRecordMode.snapshotTestingRecord(record: record),
             snapshotDirectory: snapshotReferenceDirectory(file: file),
@@ -306,7 +306,7 @@ private func assertSwiftUIImageSnapshot<Value: SwiftUI.View>(
                 perceptualPrecision: perceptualPrecision,
                 layout: .fixed(width: snapshotSize.width, height: snapshotSize.height),
                 traits: configuration.traits
-            ),
+            ).normalizedToSRGB,
             named: configuration.name,
             record: SnapshotRecordMode.snapshotTestingRecord(record: record),
             snapshotDirectory: snapshotReferenceDirectory(file: file),
@@ -331,7 +331,7 @@ private func assertSwiftUIImageSnapshot<Value: SwiftUI.View>(
                 perceptualPrecision: perceptualPrecision,
                 layout: .fixed(width: snapshotSize.width, height: snapshotSize.height),
                 traits: configuration.traits
-            ),
+            ).normalizedToSRGB,
             named: configuration.name,
             record: SnapshotRecordMode.snapshotTestingRecord(record: record),
             snapshotDirectory: snapshotReferenceDirectory(file: file),
@@ -412,6 +412,46 @@ private extension SwiftUI.View {
         } else {
             padding(.bottom, length)
         }
+    }
+}
+
+extension Snapshotting where Format == UIImage {
+    var normalizedToSRGB: Snapshotting {
+        var normalizedDiffing = diffing
+        let fromData = diffing.fromData
+        normalizedDiffing.fromData = { fromData($0).normalizedToSRGB() }
+        return Snapshotting(pathExtension: pathExtension, diffing: normalizedDiffing) { value in
+            snapshot(value).map { $0.normalizedToSRGB() }
+        }
+    }
+}
+
+extension UIImage {
+    func normalizedToSRGB() -> UIImage {
+        guard let cgImage, !cgImage.isEightBitSRGB,
+              let colorSpace = CGColorSpace(name: CGColorSpace.sRGB),
+              let context = CGContext(
+                data: nil,
+                width: cgImage.width,
+                height: cgImage.height,
+                bitsPerComponent: 8,
+                bytesPerRow: cgImage.width * 4,
+                space: colorSpace,
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+              ) else { return self }
+
+        context.draw(cgImage, in: CGRect(x: 0, y: 0, width: cgImage.width, height: cgImage.height))
+        guard let normalized = context.makeImage() else { return self }
+        return UIImage(cgImage: normalized, scale: scale, orientation: imageOrientation)
+    }
+}
+
+private extension CGImage {
+    var isEightBitSRGB: Bool {
+        bitsPerComponent == 8
+            && bitsPerPixel == 32
+            && !bitmapInfo.contains(.floatComponents)
+            && colorSpace?.name == CGColorSpace.sRGB
     }
 }
 

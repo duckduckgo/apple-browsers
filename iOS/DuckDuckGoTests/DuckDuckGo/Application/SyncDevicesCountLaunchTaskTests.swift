@@ -54,7 +54,7 @@ final class SyncDevicesCountLaunchTaskTests: XCTestCase {
 
     private func makeTask() -> SyncDevicesCountLaunchTask {
         let manager = SyncPromoManager(syncService: syncService,
-                                       featureFlagger: MockFeatureFlagger(enabledFeatureFlags: [.syncPromotionSyncAnotherDevice, .sync]),
+                                       featureFlagger: MockFeatureFlagger(enabledFeatureFlags: [.sync]),
                                        storage: storage,
                                        pixelFiring: nil)
         return SyncDevicesCountLaunchTask(syncPromoManager: manager)

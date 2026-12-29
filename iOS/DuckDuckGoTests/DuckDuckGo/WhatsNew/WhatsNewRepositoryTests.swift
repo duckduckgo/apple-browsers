@@ -20,7 +20,6 @@
 import Foundation
 import Testing
 import RemoteMessaging
-import RemoteMessagingTestsUtils
 @_spi(Testing) import Persistence
 @testable import DuckDuckGo
 

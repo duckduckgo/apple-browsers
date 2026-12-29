@@ -21,7 +21,7 @@ import AIChat
 import BrowserServicesKit
 import Common
 import FoundationExtensions
-import Core
+import AppStatistics
 import os.log
 import PixelExperimentKit
 import PixelKit

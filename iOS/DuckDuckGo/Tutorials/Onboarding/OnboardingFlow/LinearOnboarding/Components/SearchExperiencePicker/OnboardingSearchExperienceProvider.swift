@@ -18,7 +18,6 @@
 //
 
 import Foundation
-import Core
 import Persistence
 
 protocol OnboardingSearchExperienceProvider {

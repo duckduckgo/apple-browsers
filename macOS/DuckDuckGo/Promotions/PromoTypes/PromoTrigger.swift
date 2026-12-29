@@ -42,6 +42,8 @@ enum PromoTrigger {
     case bookmarksManagerOpened
     case passwordsPanelOpened
     case autofillSettingsOpened
+    case dataImportStarted
+    case extensionsPromoBecameEligible
     /// Posted when a window's bookmarks bar goes from hidden, or not yet shown, to shown.
     case bookmarksBarShown
     /// Posted when the Add Bookmark popover or the Add/Edit Bookmark dialog opens.
@@ -70,6 +72,8 @@ enum PromoTrigger {
                 publisher(for: .bookmarksManagerOpened, trigger: .bookmarksManagerOpened),
                 publisher(for: .passwordsPanelOpened, trigger: .passwordsPanelOpened),
                 publisher(for: .autofillSettingsOpened, trigger: .autofillSettingsOpened),
+                publisher(for: .dataImportStarted, trigger: .dataImportStarted),
+                publisher(for: .extensionsPromoBecameEligible, trigger: .extensionsPromoBecameEligible),
                 publisher(for: .bookmarksBarShown, trigger: .bookmarksBarShown),
                 publisher(for: .bookmarkPanelShown, trigger: .bookmarkPanelShown),
                 publisher(for: .bookmarksBecameEmpty, trigger: .bookmarksBecameEmpty),
@@ -107,6 +111,7 @@ extension Notification.Name {
     static let bookmarksManagerOpened = Notification.Name("com.duckduckgo.app.bookmarksManagerOpened")
     static let passwordsPanelOpened = Notification.Name("com.duckduckgo.app.passwordsPanelOpened")
     static let autofillSettingsOpened = Notification.Name("com.duckduckgo.app.autofillSettingsOpened")
+    static let extensionsPromoBecameEligible = Notification.Name("com.duckduckgo.app.extensionsPromoBecameEligible")
     static let bookmarksBarShown = Notification.Name("com.duckduckgo.app.bookmarksBarShown")
     static let bookmarkPanelShown = Notification.Name("com.duckduckgo.app.bookmarkPanelShown")
     static let bookmarksBecameEmpty = Notification.Name("com.duckduckgo.app.bookmarksBecameEmpty")

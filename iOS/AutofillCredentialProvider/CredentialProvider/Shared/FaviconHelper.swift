@@ -17,11 +17,11 @@
 //  limitations under the License.
 //
 
-import Foundation
+import AppEnvironment
 import Common
-import FoundationExtensions
-import Core
 import FaviconCache
+import Foundation
+import FoundationExtensions
 import UIKit
 
 struct FaviconHelper {
@@ -29,7 +29,7 @@ struct FaviconHelper {
     static func loadImageFromCache(forDomain domain: String?, preferredFakeFaviconLetters: String) -> UIImage? {
         guard let domain = domain,
               let imageUrl = FaviconsCacheType.fireproofFileURL(forDomain: domain,
-                                                               bookmarksGroupID: BookmarksDatabase.Constants.bookmarksGroupID) else { return nil }
+                                                               bookmarksGroupID: Global.bookmarksGroupName) else { return nil }
 
         guard let data = (try? Data(contentsOf: imageUrl)) else {
             let image = Self.createFakeFavicon(forDomain: domain, size: 32, backgroundColor: UIColor.forDomain(domain), preferredFakeFaviconLetters: preferredFakeFaviconLetters)

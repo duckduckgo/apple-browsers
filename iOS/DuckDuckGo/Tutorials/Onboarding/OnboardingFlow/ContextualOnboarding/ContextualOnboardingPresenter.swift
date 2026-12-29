@@ -17,9 +17,9 @@
 //  limitations under the License.
 //
 
+import UIKit
 import Foundation
 import BrowserServicesKit
-import Core
 
 // Typealias for TabViewControllerType used for testing and Contextual Onboarding Delegate
 typealias TabViewOnboardingDelegate = TabViewControllerType & ContextualOnboardingDelegate

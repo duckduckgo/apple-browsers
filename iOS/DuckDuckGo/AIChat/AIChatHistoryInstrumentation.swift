@@ -17,7 +17,8 @@
 //  limitations under the License.
 //
 
-import Core
+import AppExtensionTelemetry
+import AppTelemetry
 import PixelKit
 
 /// Where the chat history screen was opened from. Sent as the `source` parameter on the

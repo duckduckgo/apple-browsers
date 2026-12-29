@@ -23,16 +23,18 @@ import SwiftUI
 struct PromptBarPreferencesView: View {
 
     @ObservedObject var preferences: PromptBarPreferences
+    let menuBarIconLabel: String
+    let keyboardShortcutLabel: String
 
     var body: some View {
-        ToggleMenuItem(UserText.promptBarMenuBarIconToggle,
+        ToggleMenuItem(menuBarIconLabel,
                        isOn: $preferences.isMenuBarIconVisible)
         .accessibilityIdentifier("Preferences.AIChat.promptBarMenuBarIconToggle")
         .onChange(of: preferences.isMenuBarIconVisible) { isVisible in
             fire(isVisible ? .settingsMenuBarIconTurnedOn : .settingsMenuBarIconTurnedOff)
         }
 
-        ToggleMenuItem(UserText.promptBarKeyboardShortcutToggle,
+        ToggleMenuItem(keyboardShortcutLabel,
                        isOn: $preferences.isKeyboardShortcutEnabled)
         .accessibilityIdentifier("Preferences.AIChat.promptBarKeyboardShortcutToggle")
         .onChange(of: preferences.isKeyboardShortcutEnabled) { isEnabled in

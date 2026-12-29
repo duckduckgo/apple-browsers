@@ -21,7 +21,8 @@ import UIKit
 import SwiftUI
 import DesignResourcesKit
 import RemoteMessaging
-import Core
+import BrowserPrivacy
+import InstallStatistics
 import CoreData
 import Combine
 import Persistence

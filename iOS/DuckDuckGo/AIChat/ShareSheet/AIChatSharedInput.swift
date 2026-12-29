@@ -18,8 +18,8 @@
 //
 
 import AIChat
-import Core
 import AIChatShare
+import BrowserPrivacy
 import Foundation
 import ImageIO
 import UIKit

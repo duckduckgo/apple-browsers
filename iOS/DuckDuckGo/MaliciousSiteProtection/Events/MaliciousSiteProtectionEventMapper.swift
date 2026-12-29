@@ -20,7 +20,7 @@
 import Foundation
 import Common
 import FoundationExtensions
-import Core
+import AppTelemetry
 import MaliciousSiteProtection
 import PixelKit
 

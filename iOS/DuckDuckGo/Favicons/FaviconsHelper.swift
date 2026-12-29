@@ -17,8 +17,11 @@
 //  limitations under the License.
 //
 
+import AppEnvironment
 import UIKit
-import Core
+import AppStatistics
+import BrowserData
+import BrowserPrivacy
 import FaviconCache
 import Kingfisher
 import Common
@@ -203,8 +206,6 @@ struct FaviconsHelper {
         return icon.withRenderingMode(.alwaysOriginal)
     }
 
-    // this function is now static and outside of Favicons, otherwise there is a circular dependency between
-    // Favicons and NotFoundCachingDownloader
     public static func defaultResource(forDomain domain: String?, sourcesProvider: FaviconSourcesProvider) -> KF.ImageResource? {
         guard let domain = domain,
               let source = sourcesProvider.mainSource(forDomain: domain) else { return nil }

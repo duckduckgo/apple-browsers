@@ -23,7 +23,7 @@ import BrowserServicesKit
 import Combine
 import Common
 import FoundationExtensions
-import Core
+import AppExtensionTelemetry
 import SwiftUI
 import PixelKit
 
@@ -142,7 +142,7 @@ final class CredentialProviderListViewController: UIViewController {
 
         navigationItem.searchController = searchController
 
-        PixelKit.fire(Pixel.Event.autofillExtensionPasswordsOpened)
+        PixelKit.fire(LegacyNamedPixel.autofillExtensionPasswordsOpened)
     }
 
     override func viewWillDisappear(_ animated: Bool) {
@@ -298,7 +298,7 @@ final class CredentialProviderListViewController: UIViewController {
 
     @objc private func doneTapped() {
         onDismiss()
-        PixelKit.fire(Pixel.Event.autofillExtensionPasswordsDismissed)
+        PixelKit.fire(LegacyNamedPixel.autofillExtensionPasswordsDismissed)
     }
 
 }
@@ -363,7 +363,7 @@ extension CredentialProviderListViewController: UITableViewDelegate {
                 presentDetailsForCredentials(item: item)
             } else {
                 onRowSelected(item)
-                PixelKit.fire(Pixel.Event.autofillExtensionPasswordSelected)
+                PixelKit.fire(LegacyNamedPixel.autofillExtensionPasswordSelected)
             }
         }
     }

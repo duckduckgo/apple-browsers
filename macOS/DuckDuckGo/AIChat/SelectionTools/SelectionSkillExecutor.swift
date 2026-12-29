@@ -53,8 +53,9 @@ final class SelectionSkillExecutor: SelectionSkillPerforming {
         switch request {
         case .ask:
             selectionContextAttacher.attach(text: text, url: websiteURL, source: source)
-        case .summarize:
-            summarizer.summarize(AIChatTextSummarizationRequest(text: text, websiteURL: websiteURL, websiteTitle: websiteTitle, source: source))
+        case .summarize(let prompt):
+            summarizer.summarize(AIChatTextSummarizationRequest(text: text, websiteURL: websiteURL, websiteTitle: websiteTitle, source: source,
+                                                                prompt: prompt))
         case .translate(let targetLanguage, let sourceLanguage):
             let translation = AIChatTextTranslationRequest(text: text,
                                                            websiteURL: websiteURL,

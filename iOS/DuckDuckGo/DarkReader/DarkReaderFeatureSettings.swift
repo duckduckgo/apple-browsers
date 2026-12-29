@@ -18,7 +18,8 @@
 //
 
 import Combine
-import Core
+import AppEnvironment
+import EmbeddedPrivacyConfiguration
 import Foundation
 import Persistence
 import PrivacyConfig

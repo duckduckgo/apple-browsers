@@ -19,7 +19,8 @@
 
 import Foundation
 import Common
-import Core
+import AppEnvironment
+import BrowserUtilities
 import PrivacyConfig
 import FeatureFlags_iOS
 

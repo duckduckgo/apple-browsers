@@ -50,7 +50,9 @@ final class DataBrokerProtectionDatabaseProviderTests: XCTestCase {
     typealias Migrations = DefaultDataBrokerProtectionDatabaseMigrationsProvider
 
     private var sut: DataBrokerProtectionDatabaseProvider!
-    private let vaultURL = DefaultDataBrokerProtectionDatabaseProvider.databaseFilePath(directoryName: "DBP", fileName: "Test-Vault.db")
+    private let temporaryDirectory = FileManager.default.temporaryDirectory
+        .appendingPathComponent("DBPDatabaseProviderTests-\(UUID().uuidString)", isDirectory: true)
+    private var vaultURL: URL { temporaryDirectory.appendingPathComponent("Test-Vault.db") }
     private let key = "9CA59EDC-5CE8-4F53-AAC6-286A7378F384".data(using: .utf8)!
 
     private let legacyV4MigrationsHandler = DefaultDataBrokerProtectionDatabaseMigrationsProvider.v4Migrations
@@ -59,25 +61,14 @@ final class DataBrokerProtectionDatabaseProviderTests: XCTestCase {
     private let mostRecentMigrationHandler = DefaultDataBrokerProtectionDatabaseMigrationsProvider.v10Migrations
 
     override func setUpWithError() throws {
-        do {
-            // Sets up a test vault and restores data (with violations) from a `test-vault.sql` file
-            sut = try DefaultDataBrokerProtectionDatabaseProvider(file: vaultURL, key: key, registerMigrationsHandler: Migrations.v2Migrations)
-            let fileURL = Bundle.module.url(forResource: "test-vault", withExtension: "sql", subdirectory: "BundleResources")!
-            try sut.restoreDatabase(from: fileURL)
-        } catch {
-            XCTFail("Failed to create test-vault and insert data")
-        }
+        try FileManager.default.createDirectory(at: temporaryDirectory, withIntermediateDirectories: true)
+        sut = try DefaultDataBrokerProtectionDatabaseProvider(file: vaultURL, key: key, registerMigrationsHandler: Migrations.v2Migrations)
+        let fileURL = try XCTUnwrap(Bundle.module.url(forResource: "test-vault", withExtension: "sql", subdirectory: "BundleResources"))
+        try sut.restoreDatabase(from: fileURL)
     }
 
     override func tearDownWithError() throws {
-        let fileManager = FileManager.default
-        if fileManager.fileExists(atPath: vaultURL.path) {
-            do {
-                try fileManager.removeItem(at: vaultURL)
-            } catch {
-                XCTFail("Failed to delete test-vault")
-            }
-        }
+        sut = nil
         MockMigrationsProvider.didCallV2Migrations = false
         MockMigrationsProvider.didCallV3Migrations = false
         MockMigrationsProvider.didCallV4Migrations = false
@@ -87,6 +78,10 @@ final class DataBrokerProtectionDatabaseProviderTests: XCTestCase {
         MockMigrationsProvider.didCallV8Migrations = false
         MockMigrationsProvider.didCallV9Migrations = false
         MockMigrationsProvider.didCallV10Migrations = false
+
+        if FileManager.default.fileExists(atPath: temporaryDirectory.path) {
+            try FileManager.default.removeItem(at: temporaryDirectory)
+        }
     }
 
     func testV3MigrationCleansUpOrphanedRecords_andResultsInNoDataIntegrityIssues() throws {
@@ -321,10 +316,7 @@ final class DataBrokerProtectionDatabaseProviderTests: XCTestCase {
 
     func testV8Migration_freshInstallDirectlyToV8() throws {
         // Given: Fresh database (no test-vault.sql data)
-        let freshVaultURL = DefaultDataBrokerProtectionDatabaseProvider.databaseFilePath(
-            directoryName: "DBP",
-            fileName: "Fresh-V8-Test-Vault.db"
-        )
+        let freshVaultURL = temporaryDirectory.appendingPathComponent("Fresh-V8-Test-Vault.db")
 
         // When: Create database directly with v8 migrations (fresh install scenario)
         let freshProvider = try DefaultDataBrokerProtectionDatabaseProvider(
@@ -346,17 +338,11 @@ final class DataBrokerProtectionDatabaseProviderTests: XCTestCase {
 
         let savedBroker = try freshProvider.fetchBroker(with: brokerId)
         XCTAssertNotNil(savedBroker?.removedAt, "Should be able to save removedAt in fresh install")
-
-        // Cleanup
-        try? FileManager.default.removeItem(at: freshVaultURL)
     }
 
     func testV8Migration_updateFromV7ToV8() throws {
         // Given: Database explicitly at v7 (simulating previous app version)
-        let updateVaultURL = DefaultDataBrokerProtectionDatabaseProvider.databaseFilePath(
-            directoryName: "DBP",
-            fileName: "V7-to-V8-Update-Test-Vault.db"
-        )
+        let updateVaultURL = temporaryDirectory.appendingPathComponent("V7-to-V8-Update-Test-Vault.db")
 
         // Create and populate v7 database
         let v7Provider = try DefaultDataBrokerProtectionDatabaseProvider(
@@ -399,9 +385,6 @@ final class DataBrokerProtectionDatabaseProviderTests: XCTestCase {
 
         let savedNewBroker = try v8Provider.fetchBroker(with: newBrokerId)
         XCTAssertNotNil(savedNewBroker?.removedAt, "Should be able to use removedAt field after v7→v8 update")
-
-        // Cleanup
-        try? FileManager.default.removeItem(at: updateVaultURL)
     }
 
     func testV10Migration() throws {
@@ -424,7 +407,7 @@ final class DataBrokerProtectionDatabaseProviderTests: XCTestCase {
 
     func testWhenFetchAllNonRemovedBrokers_thenFiltersCorrectly() throws {
         // Given
-        let (freshProvider, url) = try createFreshTestVault()
+        let freshProvider = try createFreshTestVault()
 
         let activeBroker = BrokerDB.random(name: "ActiveBroker", removedAt: nil)
         let removedBroker = BrokerDB.random(name: "RemovedBroker", removedAt: Date())
@@ -441,14 +424,11 @@ final class DataBrokerProtectionDatabaseProviderTests: XCTestCase {
         XCTAssertEqual(nonRemovedBrokers.count, 1, "Should only fetch non-removed brokers")
         XCTAssertEqual(nonRemovedBrokers.first?.name, "ActiveBroker", "Should only return active broker")
         XCTAssertNil(nonRemovedBrokers.first?.removedAt, "Returned broker should not have removedAt set")
-
-        // Cleanup
-        try? FileManager.default.removeItem(at: url)
     }
 
     func testWhenFetchAllNonRemovedBrokers_thenReturnsAllBrokers() throws {
         // Given
-        let (freshProvider, url) = try createFreshTestVault()
+        let freshProvider = try createFreshTestVault()
 
         let broker1 = BrokerDB.random(name: "ActiveBroker1", removedAt: nil)
         let broker2 = BrokerDB.random(name: "ActiveBroker2", removedAt: nil)
@@ -464,13 +444,11 @@ final class DataBrokerProtectionDatabaseProviderTests: XCTestCase {
         XCTAssertEqual(allBrokers.count, 2, "Should fetch all brokers")
         XCTAssertEqual(nonRemovedBrokers.count, 2, "Should fetch all brokers when none are removed")
         XCTAssertEqual(allBrokers.count, nonRemovedBrokers.count, "Counts should match when no brokers are removed")
-
-        try? FileManager.default.removeItem(at: url)
     }
 
     func testWhenFetchAllNonRemovedBrokers_thenReturnsEmptyArray() throws {
         // Given
-        let (freshProvider, url) = try createFreshTestVault()
+        let freshProvider = try createFreshTestVault()
 
         let removedBroker1 = BrokerDB.random(name: "RemovedBroker1", removedAt: Date())
         let removedBroker2 = BrokerDB.random(name: "RemovedBroker2", removedAt: Date())
@@ -485,13 +463,10 @@ final class DataBrokerProtectionDatabaseProviderTests: XCTestCase {
         // Then
         XCTAssertEqual(allBrokers.count, 2, "Should fetch all brokers including removed ones")
         XCTAssertEqual(nonRemovedBrokers.count, 0, "Should return empty array when all brokers are removed")
-
-        try? FileManager.default.removeItem(at: url)
     }
 
     func testResetBrokerVersionsAndETagsClearsOnlyThoseColumns() throws {
-        let (freshProvider, url) = try createFreshTestVault()
-        defer { try? FileManager.default.removeItem(at: url) }
+        let freshProvider = try createFreshTestVault()
         let broker = BrokerDB.random(name: "Broker", removedAt: nil)
         _ = try freshProvider.save(broker)
 
@@ -510,12 +485,10 @@ final class DataBrokerProtectionDatabaseProviderTests: XCTestCase {
 
     func testHasScanHistoryEvents_whenNoScanHistoryEventsExist_returnsFalse() throws {
         // Given
-        let (freshProvider, url) = try createFreshTestVault()
+        let freshProvider = try createFreshTestVault()
 
         // Then
         XCTAssertFalse(try freshProvider.hasScanHistoryEvents())
-
-        try? FileManager.default.removeItem(at: url)
     }
 
     func testUpdateProfileDataReplacesTheStoredProfileAndLeavesTheRemovedDateAlone() throws {
@@ -541,20 +514,12 @@ final class DataBrokerProtectionDatabaseProviderTests: XCTestCase {
         }
     }
 
-    private func createFreshTestVault() throws -> (DefaultDataBrokerProtectionDatabaseProvider, URL) {
-        let freshVaultURL = DefaultDataBrokerProtectionDatabaseProvider.databaseFilePath(
-            directoryName: "DBP",
-            fileName: "Fresh-Test-Vault.db"
-        )
-        try? FileManager.default.removeItem(at: freshVaultURL)
-
-        let freshProvider = try DefaultDataBrokerProtectionDatabaseProvider(
-            file: freshVaultURL,
+    private func createFreshTestVault() throws -> DefaultDataBrokerProtectionDatabaseProvider {
+        try DefaultDataBrokerProtectionDatabaseProvider(
+            file: temporaryDirectory.appendingPathComponent("Fresh-Test-Vault.db"),
             key: key,
             registerMigrationsHandler: mostRecentMigrationHandler
         )
-
-        return (freshProvider, freshVaultURL)
     }
 }
 

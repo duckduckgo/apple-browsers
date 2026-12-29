@@ -79,8 +79,8 @@ struct AIChatDebugView: View {
             if let aiChatLocalModel {
                 // Shows the prompt without needing a Duck.ai page that asks for access.
                 Section(header: Text(verbatim: "Local Model")) {
-                    // Back to a device that never set up local summaries, so the pop-up shows again whichever engine is active,
-                    // until the automatic opt-in runs again on the next return to the app.
+                    // Back to a device that never set up local summaries. With the automatic opt-in flag on, the settings change
+                    // runs it again straight away; with it off, the pop-up shows again whichever engine is active.
                     Button {
                         aiChatLocalModel.service.resetLocalSummaries()
                     } label: {

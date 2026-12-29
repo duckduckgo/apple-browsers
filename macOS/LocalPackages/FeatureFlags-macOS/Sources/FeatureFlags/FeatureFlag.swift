@@ -603,6 +603,11 @@ public enum FeatureFlag: String, CaseIterable {
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1220647281509936
     case aiChatLocalModels
 
+    /// Turns on page summaries on the device once, for people who never chose a model: Apple Intelligence,
+    /// or the downloadable model where it can't run. Needs `aiChatLocalModels`. Internal-only.
+    /// https://app.asana.com/1/137249556945/project/1214078308121841/task/1221012742177285
+    case aiChatLocalModelsAutoOptIn
+
     /// Parent kill switch for the Duck.ai browser tools bridge — with it off there are no tools.
     /// Internal-only while the front end is in development.
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1218321368831117
@@ -1112,6 +1117,8 @@ extension FeatureFlag: FeatureFlagDescribing {
             Config(defaultValue: .internalOnly, source: .remoteReleasable(AIChatSubfeature.nativeTermsOfService), category: .duckAI)
         case .aiChatLocalModels:
             Config(defaultValue: .internalOnly, source: .remoteReleasable(AIChatSubfeature.localModels), category: .duckAI)
+        case .aiChatLocalModelsAutoOptIn:
+            Config(defaultValue: .internalOnly, source: .remoteReleasable(AIChatSubfeature.localModelsAutoOptIn), category: .duckAI)
         case .aiChatBrowserTools:
             Config(defaultValue: .internalOnly, source: .remoteReleasable(AIChatBrowserToolsSubfeature.featureEnabled), category: .duckAI)
         case .aiChatBrowserToolListOpenTabs:

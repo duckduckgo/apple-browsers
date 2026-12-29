@@ -24,14 +24,17 @@ import PrivacyConfig
 
 extension AIChatLocalModelService {
 
-    /// - Parameter downloadableModel: Nil offers only Apple Intelligence.
+    /// - Parameters:
+    ///   - downloadableModel: Nil offers only Apple Intelligence.
+    ///   - autoOptInDefaults: Where the one-time automatic opt-in remembers it ran. Nil turns it off.
     convenience init(featureFlagger: FeatureFlagger,
                      storage: AIChatPreferencesStorage = DefaultAIChatPreferencesStorage(),
                      engine: AIChatLocalModelEngine = AppleFoundationModelEngine(),
                      downloadableModel: AIChatDownloadableLocalModel? = nil,
                      engineOverride: LocalModelEngineOverridePersistor = LocalModelEngineOverridePersistor(),
                      notificationCenter: NotificationCenter = .default,
-                     instrumentation: AIChatLocalModelInstrumentation = LocalModelPixelInstrumentation()) {
+                     instrumentation: AIChatLocalModelInstrumentation = LocalModelPixelInstrumentation(),
+                     autoOptInDefaults: UserDefaults? = nil) {
         self.init(isFeatureFlagOn: { featureFlagger.isFeatureOn(.aiChatLocalModels) },
                   featureFlagUpdates: featureFlagger.updatesPublisher,
                   storage: storage,
@@ -40,7 +43,9 @@ extension AIChatLocalModelService {
                   engineOverride: { engineOverride.current.engineKind },
                   engineOverrideUpdates: engineOverride.updates,
                   notificationCenter: notificationCenter,
-                  instrumentation: instrumentation)
+                  instrumentation: instrumentation,
+                  isAutoOptInFlagOn: { featureFlagger.isFeatureOn(.aiChatLocalModelsAutoOptIn) },
+                  autoOptInDefaults: autoOptInDefaults)
     }
 }
 

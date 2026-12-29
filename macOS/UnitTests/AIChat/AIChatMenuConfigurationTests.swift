@@ -327,6 +327,7 @@ class MockAIChatPreferencesStorage: AIChatPreferencesStorage {
     }
 
     private var pageSummariesModelSubject = PassthroughSubject<AIChatPageSummariesModel, Never>()
+    var hasSavedPageSummariesModel = false
     private var isAIFeaturesEnabledSubject = PassthroughSubject<Bool, Never>()
     private var showShortcutOnNewTabPageSubject = PassthroughSubject<Bool, Never>()
     private var showShortcutInApplicationMenuSubject = PassthroughSubject<Bool, Never>()

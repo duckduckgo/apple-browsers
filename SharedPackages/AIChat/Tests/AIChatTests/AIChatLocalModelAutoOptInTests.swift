@@ -42,6 +42,9 @@ final class AIChatLocalModelAutoOptInTests {
     private lazy var defaults: UserDefaults? = UserDefaults(suiteName: suiteName)
     private var isLocalModelsFlagOn = true
     private var isAutoOptInFlagOn = true
+    private var isAIFeaturesOn = true
+    private let aiFeaturesUpdates = PassthroughSubject<Void, Never>()
+    private let unmeteredNetwork = CurrentValueSubject<Bool, Never>(true)
 
     private lazy var service = AIChatLocalModelService(isFeatureFlagOn: { [unowned self] in self.isLocalModelsFlagOn },
                                                        featureFlagUpdates: flagUpdates.eraseToAnyPublisher(),
@@ -51,7 +54,10 @@ final class AIChatLocalModelAutoOptInTests {
                                                        notificationCenter: notificationCenter,
                                                        instrumentation: pixels,
                                                        isAutoOptInFlagOn: { [unowned self] in self.isAutoOptInFlagOn },
-                                                       autoOptInDefaults: defaults)
+                                                       autoOptInDefaults: defaults,
+                                                       isAIFeaturesOn: { [unowned self] in self.isAIFeaturesOn },
+                                                       aiFeaturesUpdates: aiFeaturesUpdates.eraseToAnyPublisher(),
+                                                       unmeteredNetwork: unmeteredNetwork.eraseToAnyPublisher())
 
     deinit {
         UserDefaults().removePersistentDomain(forName: suiteName)
@@ -85,10 +91,11 @@ final class AIChatLocalModelAutoOptInTests {
 
     @available(iOS 16, macOS 13, *)
     @Test("Someone who never chose gets the downloadable model where Apple Intelligence can't run", .timeLimit(.minutes(1)))
-    func installsTheDownloadableModel() {
+    func installsTheDownloadableModel() async {
         apple.availability = .deviceNotEligible
 
         _ = service
+        await waitUntil { !self.installer.userCalls.isEmpty }
 
         #expect(installer.userCalls == [.install])
         #expect(service.currentState == .downloading)
@@ -129,7 +136,94 @@ final class AIChatLocalModelAutoOptInTests {
         #expect(pixels.selected == [.selected(.local(.appleIntelligence), source: .auto)])
     }
 
+    @available(iOS 16, macOS 13, *)
+    @Test("Waits while Duck.ai is off in Settings, and opts in once it's turned on", .timeLimit(.minutes(1)))
+    func waitsForDuckAIToBeTurnedOn() async {
+        isAIFeaturesOn = false
+        _ = service
+        comeBackToTheApp()
+        #expect(storage.pageSummariesModel == .duckAI)
+        #expect(outcome == nil)
+
+        isAIFeaturesOn = true
+        aiFeaturesUpdates.send()
+        await waitUntil { !self.pixels.selected.isEmpty }
+
+        #expect(storage.pageSummariesModel == .appleIntelligence)
+        #expect(pixels.selected == [.selected(.local(.appleIntelligence), source: .auto)])
+        #expect(outcome == .optedIn)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Holds the download on a metered network, and starts it once the network isn't", .timeLimit(.minutes(1)))
+    func waitsForAnUnmeteredNetwork() async {
+        apple.availability = .deviceNotEligible
+        unmeteredNetwork.send(false)
+
+        _ = service
+        await letTheMainQueueRun()
+        comeBackToTheApp()
+        #expect(installer.userCalls.isEmpty)
+        #expect(pixels.selected.isEmpty)
+        #expect(outcome == nil)
+
+        unmeteredNetwork.send(true)
+        await waitUntil { !self.installer.userCalls.isEmpty }
+
+        #expect(installer.userCalls == [.install])
+        #expect(pixels.selected == [.selected(.local(.llama), source: .auto)])
+        #expect(outcome == .optedIn)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Apple Intelligence doesn't wait for the network, since nothing downloads", .timeLimit(.minutes(1)))
+    func appleIntelligenceIgnoresTheNetwork() {
+        unmeteredNetwork.send(false)
+
+        _ = service
+
+        #expect(storage.pageSummariesModel == .appleIntelligence)
+        #expect(outcome == .optedIn)
+    }
+
     // MARK: - Never overrides a choice
+
+    @available(iOS 16, macOS 13, *)
+    @Test("No Thanks on Duck.ai's prompt keeps the user on the cloud", .timeLimit(.minutes(1)),
+          arguments: [AIChatLocalModelAvailability.available, .deviceNotEligible])
+    func declinedPromptStays(appleAvailability: AIChatLocalModelAvailability) async throws {
+        apple.availability = appleAvailability
+        isAutoOptInFlagOn = false
+        _ = service
+
+        let result = try await service.requestAccess { _ in .declined }
+        isAutoOptInFlagOn = true
+        comeBackToTheApp()
+        await letTheMainQueueRun()
+
+        #expect(result == .declined)
+        #expect(storage.pageSummariesModel == .duckAI)
+        #expect(installer.userCalls.isEmpty)
+        #expect(pixels.selected.isEmpty)
+        #expect(outcome == .userChose)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("A prompt that couldn't show isn't a choice", .timeLimit(.minutes(1)))
+    func promptNotShownIsNoChoice() async throws {
+        isAutoOptInFlagOn = false
+        _ = service
+
+        let result = try await service.requestAccess { _ in nil }
+        #expect(result == .declined)
+        #expect(outcome == nil)
+
+        isAutoOptInFlagOn = true
+        comeBackToTheApp()
+
+        #expect(storage.pageSummariesModel == .appleIntelligence)
+        #expect(outcome == .optedIn)
+    }
 
     @available(iOS 16, macOS 13, *)
     @Test("Someone who went back to the cloud stays there", .timeLimit(.minutes(1)))
@@ -231,6 +325,11 @@ final class AIChatLocalModelAutoOptInTests {
 
         #expect(storage.pageSummariesModel == .duckAI)
         #expect(pixels.selected.isEmpty)
+    }
+
+    /// Lets main-queue deliveries land, before checking that something didn't happen.
+    private func letTheMainQueueRun() async {
+        try? await Task.sleep(nanoseconds: 50_000_000)
     }
 
     private func waitUntil(_ condition: () -> Bool) async {

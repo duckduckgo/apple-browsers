@@ -1,0 +1,57 @@
+name: Verification Skill Maintenance
+
+# Queues a feature map maintenance run for the Apple agent worker. Creates an
+# Asana task in iOS (or macOS) App Development with "Apple Agent Status" set to
+# Ready, whose description asks for /dstack:maintain-verification-skill on the
+# skill. The worker runs it on a Mac with simulators: it opens a PR only when the
+# map needed fixing, and comments on the task when the map is clean or a run is
+# blocked. A skill whose previous run is still open is skipped.
+#
+# Off until opted in: scheduled runs do nothing unless the repository variable
+# VERIFICATION_SKILL_MAINTENANCE_ENABLED is 'true', so merging this changes
+# nothing for anyone. Manual dispatches default to dry-run (no Asana writes):
+# uncheck dry_run to write for real. Scheduled runs, once enabled, are real.
+
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Skip Asana writes"
+        type: boolean
+        default: true
+      skills:
+        description: "Comma-separated skills to maintain"
+        type: string
+        default: "verify-ios"
+  schedule:
+    - cron: '17 5 * * 1' # 05:17 UTC on Mondays
+
+permissions:
+  contents: read
+
+# Dry runs get their own group, so a queued dry run never replaces a pending write.
+concurrency:
+  group: verification-skill-maintenance-${{ inputs.dry_run && 'dry-run' || 'write' }}
+  cancel-in-progress: false
+
+jobs:
+  queue:
+    name: Queue maintenance runs
+    if: github.event_name == 'workflow_dispatch' || vars.VERIFICATION_SKILL_MAINTENANCE_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v6
+
+      - name: Test the script
+        run: python3 -m unittest discover -s scripts/verification-skill-maintenance
+
+      - name: Queue runs
+        env:
+          ASANA_PAT: ${{ secrets.ASANA_ACCESS_TOKEN }}
+          VSM_DRY_RUN: ${{ inputs.dry_run && '1' || '0' }}
+          VSM_SKILLS: ${{ inputs.skills || 'verify-ios' }}
+          VSM_ASSIGNEE_GID: ${{ vars.VERIFICATION_SKILL_MAINTAINER_ASANA_GID }}
+        run: python3 scripts/verification-skill-maintenance/queue_maintenance.py

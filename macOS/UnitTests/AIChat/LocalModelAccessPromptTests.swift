@@ -42,17 +42,17 @@ final class LocalModelAccessPromptTests {
     }
 
     @available(iOS 16, macOS 13, *)
-    @Test("A page outside a window gets No Thanks, and promo_not_shown says why instead of counting an offer", .timeLimit(.minutes(1)))
+    @Test("A page outside a window gets no answer, and promo_not_shown says why instead of counting an offer", .timeLimit(.minutes(1)))
     func noWindowCountsNoOffer() async {
         let answer = await makePrompt().ask(from: nil, request: .connect(AIChatLocalModelInfo(id: "apple", name: "Apple Intelligence")))
 
-        #expect(answer == .declined)
+        #expect(answer == nil)
         #expect(pixelFiring.actualFireCalls.map(\.pixel.name) == ["aichat_local_model_promo_not_shown_macos"])
         #expect(pixelFiring.actualFireCalls.first?.pixel.parameters == ["surface": "duckai", "engine": "system", "reason": "no_window"])
     }
 
     @available(iOS 16, macOS 13, *)
-    @Test("A page in a hidden window gets No Thanks, and promo_not_shown says why instead of counting an offer", .timeLimit(.minutes(1)))
+    @Test("A page in a hidden window gets no answer, and promo_not_shown says why instead of counting an offer", .timeLimit(.minutes(1)))
     func hiddenWindowCountsNoOffer() async {
         let webView = WKWebView(frame: NSRect(x: 0, y: 0, width: 400, height: 300))
         let window = NSWindow(contentRect: webView.frame, styleMask: [.titled], backing: .buffered, defer: false)
@@ -61,7 +61,7 @@ final class LocalModelAccessPromptTests {
 
         let answer = await makePrompt().ask(from: webView, request: .connect(AIChatLocalModelInfo(id: "apple", name: "Apple Intelligence")))
 
-        #expect(answer == .declined)
+        #expect(answer == nil)
         #expect(pixelFiring.actualFireCalls.map(\.pixel.name) == ["aichat_local_model_promo_not_shown_macos"])
         #expect(pixelFiring.actualFireCalls.first?.pixel.parameters == ["surface": "duckai", "engine": "system", "reason": "hidden_window"])
         #expect(webView.window === window && !window.isVisible)

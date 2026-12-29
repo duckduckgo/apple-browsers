@@ -33,20 +33,20 @@ final class LocalModelAccessPrompt: LocalModelAccessAsking {
     private var answer: AIChatLocalModelAccessReply.Result?
     /// The engine the card on screen offers, for its pixels.
     private var shownEngine: AIChatLocalModelEngineKind?
-    private var waiting: [CheckedContinuation<AIChatLocalModelAccessReply.Result, Never>] = []
+    private var waiting: [CheckedContinuation<AIChatLocalModelAccessReply.Result?, Never>] = []
 
     init(instrumentation: AIChatLocalModelInstrumentation = LocalModelPixelInstrumentation()) {
         self.instrumentation = instrumentation
     }
 
-    func ask(in window: UIWindow?, request: AIChatLocalModelAccessRequest) async -> AIChatLocalModelAccessReply.Result {
+    func ask(in window: UIWindow?, request: AIChatLocalModelAccessRequest) async -> AIChatLocalModelAccessReply.Result? {
         await withCheckedContinuation { continuation in
             waiting.append(continuation)
             // A second request while the card is up, from a double tap or another tab, gets the same answer.
             guard waiting.count == 1 else { return }
             if let reason = show(in: window, request: request) {
                 instrumentation.fire(.promoNotShown(engine: request.engineKind, reason: reason))
-                finish(.declined)
+                finish(nil)
             } else {
                 shownEngine = request.engineKind
                 instrumentation.fire(.promoShown(engine: request.engineKind))
@@ -84,7 +84,7 @@ final class LocalModelAccessPrompt: LocalModelAccessAsking {
         controller?.dismiss(animated: true)
     }
 
-    private func finish(_ result: AIChatLocalModelAccessReply.Result) {
+    private func finish(_ result: AIChatLocalModelAccessReply.Result?) {
         let waiting = self.waiting
         self.waiting = []
         answer = nil

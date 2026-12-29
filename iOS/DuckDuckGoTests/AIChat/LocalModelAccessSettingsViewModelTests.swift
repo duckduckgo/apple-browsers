@@ -231,13 +231,13 @@ final class LocalModelAccessSettingsViewModelTests {
     // MARK: - Prompt
 
     @available(iOS 16, macOS 13, *)
-    @Test("The prompt answers No Thanks when there's no window to show it in, and promo_not_shown says why", .timeLimit(.minutes(1)))
-    func promptWithoutWindowDeclines() async {
+    @Test("The prompt gives no answer when there's no window to show it in, and promo_not_shown says why", .timeLimit(.minutes(1)))
+    func promptWithoutWindowGivesNoAnswer() async {
         let prompt = LocalModelAccessPrompt(instrumentation: LocalModelPixelInstrumentation(pixelFiring: pixelFiring))
 
         let answer = await prompt.ask(in: nil, request: .connect(AIChatLocalModelInfo(id: "apple", name: "Apple Intelligence")))
 
-        #expect(answer == .declined)
+        #expect(answer == nil)
         #expect(pixelFiring.actualFireCalls.map(\.pixel.name) == ["aichat_local_model_promo_not_shown"])
         #expect(pixelFiring.actualFireCalls.first?.pixel.parameters == ["surface": "duckai", "engine": "system", "reason": "no_window"])
     }

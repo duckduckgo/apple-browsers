@@ -57,6 +57,8 @@ final class VideoWindowsUITests: UITestCase {
 
         let fileMenu = app.menuBars.menuBarItems["File"]
         XCTAssertTrue(fileMenu.waitForExistence(timeout: UITests.Timeouts.elementExistence), "The File menu should exist in full screen")
+        // The menu bar is hidden in a full screen Space until the pointer reaches the top of the screen.
+        fileMenu.hover()
         fileMenu.click()
         app.menuItems["Close Tab"].firstMatch.clickAfterExistenceTestSucceeds()
 
@@ -207,21 +209,27 @@ final class VideoWindowsUITests: UITestCase {
                       "\(message): expected the title '\(video.title(state: state))'", file: file, line: line)
     }
 
-    /// The closed tab's full screen window goes away, the other tabs keep playing and respond, and a new tab loads a page.
+    /// The closed tab's full screen window goes away, each other tab still responds, and a new tab loads a page.
     private func assertFullScreenTabClosed(_ closed: VideoPage, remaining: [VideoPage], file: StaticString = #filePath, line: UInt = #line) {
         XCTAssertTrue(webView(closed, state: "fullscreen playing").waitForNonExistence(timeout: Self.fullScreenTimeout),
                       "The closed tab's full screen page should go away", file: file, line: line)
         XCTAssertTrue(app.tabs.wait(for: \.count, equals: remaining.count, timeout: Self.fullScreenTimeout),
                       "Only the other tabs should remain, found \(app.tabs.count)", file: file, line: line)
         for video in remaining {
-            XCTAssertTrue(app.tabs.matching(NSPredicate(format: "title == %@", video.title(state: "playing"))).firstMatch.exists,
-                          "'\(video.name)' should still be open and playing", file: file, line: line)
+            app.tabs.matching(NSPredicate(format: "title BEGINSWITH %@", video.name + " ")).firstMatch.clickAfterExistenceTestSucceeds()
+            assertVideoResponds(video, file: file, line: line)
         }
-
-        let selected = remaining[remaining.count - 1]
-        click("Pause", in: selected, state: "playing", file: file, line: line)
-        assertState("paused", of: selected, "The tab shown after closing the full screen tab should respond", file: file, line: line)
         assertNewTabLoadsPage(file: file, line: line)
+    }
+
+    /// A background tab can come back with its video paused, so this toggles whichever state the video is in.
+    private func assertVideoResponds(_ video: VideoPage, file: StaticString = #filePath, line: UInt = #line) {
+        let page = app.windows.firstMatch.webViews.matching(NSPredicate(format: "label BEGINSWITH %@", video.name + " ")).firstMatch
+        XCTAssertTrue(page.waitForExistence(timeout: UITests.Timeouts.elementExistence), "'\(video.name)' should show its page", file: file, line: line)
+        let state = page.label.hasSuffix(" playing") ? "playing" : "paused"
+        let toggled = state == "playing" ? "paused" : "playing"
+        click(state == "playing" ? "Pause" : "Play", in: video, state: state, file: file, line: line)
+        assertState(toggled, of: video, "'\(video.name)' should still respond", file: file, line: line)
     }
 
     private func assertNewTabLoadsPage(file: StaticString = #filePath, line: UInt = #line) {

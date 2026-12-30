@@ -36,6 +36,15 @@ struct StartupEncryptionKeyLoader {
         case cancelled
         /// The user chose to quit after being told the key can't be read.
         case gaveUp
+        /// The key can't be read and the user couldn't be told.
+        case failedSilently(Error, alertError: Int32)
+    }
+
+    enum Answer: Equatable {
+        case tryAgain
+        case quit
+        /// The alert couldn't be shown, so nobody made a choice.
+        case notAsked(alertError: Int32)
     }
 
     private enum ReadResult {
@@ -66,7 +75,7 @@ struct StartupEncryptionKeyLoader {
     let wait: (TimeInterval) -> Void
     /// Called at most once per launch, before the user is first asked what to do.
     let reportFailure: (Error) -> Void
-    let shouldTryAgain: (Error) -> Bool
+    let askUser: (Error) -> Answer
 
     func load() -> Outcome {
         var firstFailureStatus: OSStatus?
@@ -84,9 +93,15 @@ struct StartupEncryptionKeyLoader {
                     didReportFailure = true
                     reportFailure(error)
                 }
-                guard shouldTryAgain(error) else { return .gaveUp }
-                // Someone who just clicked Try Again needs an answer now, not another silent minute.
-                retryWindow = 0
+                switch askUser(error) {
+                case .tryAgain:
+                    // Someone who just clicked Try Again needs an answer now, not another silent minute.
+                    retryWindow = 0
+                case .quit:
+                    return .gaveUp
+                case .notAsked(let alertError):
+                    return .failedSilently(error, alertError: alertError)
+                }
             }
         }
     }

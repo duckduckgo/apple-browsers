@@ -3132,7 +3132,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 startupFailureInstrumentation.recordUserReturnedToApp()
                 PixelKit.fire(DebugEvent(GeneralPixel.dbValueTransformerRegistrationError, error: error), frequency: .dailyAndCount)
             },
-            shouldTryAgain: { error in
+            askUser: { error in
                 startupProfiler.invalidate()
                 Logger.general.error("App Encryption Key could not be read: \(error.localizedDescription)")
                 return EncryptionKeyUnavailableAlert.runModal(error: error)
@@ -3150,6 +3150,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             // Give Pixel a chance to be sent, but not too long
             Thread.sleep(forTimeInterval: 1)
             exit(0)
+        case .failedSilently(let error, let alertError):
+            startupFailureInstrumentation.recordFailure()
+            Thread.sleep(forTimeInterval: 1)
+            // The user saw nothing, so leave a crash report rather than just vanishing.
+            fatalError("Could not read the encryption key: \(error.localizedDescription), nor show the alert: \(alertError)")
         }
     }
 }

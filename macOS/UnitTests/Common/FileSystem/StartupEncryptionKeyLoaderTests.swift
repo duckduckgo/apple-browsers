@@ -50,6 +50,7 @@ struct StartupEncryptionKeyLoaderTests {
         var reportedStatuses: [OSStatus?] = []
         var tryAgainAnswers: [Bool] = []
         var askCount = 0
+        var alertError: Int32?
 
         @MainActor
         func load() -> StartupEncryptionKeyLoader.Outcome {
@@ -61,9 +62,11 @@ struct StartupEncryptionKeyLoaderTests {
                     self.time += self.secondsPassedPerWait ?? $0
                 },
                 reportFailure: { self.reportedStatuses.append(($0 as? EncryptionKeyStoreError)?.status) },
-                shouldTryAgain: { _ in
+                askUser: { _ in
                     self.askCount += 1
-                    return self.tryAgainAnswers.isEmpty ? false : self.tryAgainAnswers.removeFirst()
+                    if let alertError = self.alertError { return .notAsked(alertError: alertError) }
+                    let triesAgain = self.tryAgainAnswers.isEmpty ? false : self.tryAgainAnswers.removeFirst()
+                    return triesAgain ? .tryAgain : .quit
                 }
             ).load()
         }
@@ -173,6 +176,30 @@ struct StartupEncryptionKeyLoaderTests {
         #expect(harness.waits.reduce(0, +) == StartupEncryptionKeyLoader.retryWindow)
         #expect(harness.askCount == 2)
         #expect(harness.reportedStatuses == [errSecInteractionNotAllowed])
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("An alert that can't be shown is not mistaken for the user quitting", .timeLimit(.minutes(1)))
+    func alertCannotBeShown() {
+        harness.store.results = [failure(errSecAuthFailed)]
+        harness.alertError = -1
+
+        guard case .failedSilently(let error, let alertError) = harness.load() else {
+            Issue.record("Expected a silent failure")
+            return
+        }
+        #expect((error as? EncryptionKeyStoreError)?.status == errSecAuthFailed)
+        #expect(alertError == -1)
+        #expect(harness.reportedStatuses == [errSecAuthFailed])
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("Alert results map to the button clicked, or to no answer", .timeLimit(.minutes(1)))
+    func alertAnswers() {
+        #expect(EncryptionKeyUnavailableAlert.answer(result: 0, response: kCFUserNotificationDefaultResponse) == .tryAgain)
+        #expect(EncryptionKeyUnavailableAlert.answer(result: 0, response: kCFUserNotificationAlternateResponse) == .quit)
+        #expect(EncryptionKeyUnavailableAlert.answer(result: 0, response: kCFUserNotificationCancelResponse) == .quit)
+        #expect(EncryptionKeyUnavailableAlert.answer(result: -1, response: 0) == .notAsked(alertError: -1))
     }
 
     @available(iOS 16, macOS 13, *)

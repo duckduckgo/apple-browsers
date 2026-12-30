@@ -24,8 +24,8 @@ import Security
 /// that early, so this uses the system's own alert, which needs no `NSApplication`.
 enum EncryptionKeyUnavailableAlert {
 
-    /// Blocks until the user answers. Returns `true` for Try Again, `false` for Quit or if no alert could be shown.
-    static func runModal(error: Error) -> Bool {
+    /// Blocks until the user answers.
+    static func runModal(error: Error) -> StartupEncryptionKeyLoader.Answer {
         var response: CFOptionFlags = 0
         let result = CFUserNotificationDisplayAlert(0,
                                                     kCFUserNotificationStopAlertLevel,
@@ -38,8 +38,13 @@ enum EncryptionKeyUnavailableAlert {
                                                     UserText.quit as CFString,
                                                     nil,
                                                     &response)
+        return answer(result: result, response: response)
+    }
+
+    static func answer(result: Int32, response: CFOptionFlags) -> StartupEncryptionKeyLoader.Answer {
+        guard result == 0 else { return .notAsked(alertError: result) }
         // The low two bits hold the button; the rest are flags.
-        return result == 0 && response & 0x3 == kCFUserNotificationDefaultResponse
+        return response & 0x3 == kCFUserNotificationDefaultResponse ? .tryAgain : .quit
     }
 
     static func message(for error: Error) -> String {

@@ -47,7 +47,7 @@ final class IPadOmnibarTabMentionSuggestionsController {
 
         let panel = suggestionsView ?? makeSuggestionsView(omniBar: omniBar, input: input, parentView: parentView)
         suggestionsView = panel
-        panel.overrideUserInterfaceStyle = isFireTab ? .dark : .unspecified
+        panel.usesFireFieldSurface = isFireTab
         panel.configure(with: suggestions)
         updateLayout()
     }

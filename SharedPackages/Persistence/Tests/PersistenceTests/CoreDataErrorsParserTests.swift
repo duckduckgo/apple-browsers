@@ -192,6 +192,7 @@ final class CoreDataErrorsParserTests {
             let info = CoreDataErrorsParser.parse(error: error)
             #expect(info.first?.domain == NSCocoaErrorDomain)
             #expect(info.first?.code == 513)
+            #expect(CoreDataErrorsParser.isCoreDataError(error))
         }
     }
 

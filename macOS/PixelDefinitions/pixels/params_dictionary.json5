@@ -211,17 +211,17 @@
     "coreDataErrorCount": {
         "key": "errorCount",
         "type": "integer",
-        "description": "Number of errors found by CoreDataErrorsParser. 1 for an error that does not come from Core Data"
+        "description": "Number of errors found by CoreDataErrorsParser"
     },
     "coreDataErrorCode": {
         "key": "coreDataCode",
         "type": "integer",
-        "description": "Code of the first error found by CoreDataErrorsParser. Repeats the reported error for an error that does not come from Core Data"
+        "description": "Code of the first error found by CoreDataErrorsParser"
     },
     "coreDataErrorDomain": {
         "key": "coreDataDomain",
         "type": "string",
-        "description": "Domain of the first error found by CoreDataErrorsParser. Repeats the reported error for an error that does not come from Core Data",
+        "description": "Domain of the first error found by CoreDataErrorsParser",
         "examples": ["NSCocoaErrorDomain"]
     },
     "coreDataErrorEntity": {

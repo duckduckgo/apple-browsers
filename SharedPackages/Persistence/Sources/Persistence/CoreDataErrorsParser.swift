@@ -28,6 +28,11 @@ public class CoreDataErrorsParser {
         public let property: String?
     }
 
+    /// Checks the domain only, because Core Data also reports Foundation codes, such as 513 for a read-only store.
+    public static func isCoreDataError(_ error: NSError) -> Bool {
+        [NSCocoaErrorDomain, NSSQLiteErrorDomain].contains(error.domain)
+    }
+
     public static func parse(error: NSError) -> [ErrorInfo] {
 
         let unwrapped = unwrapErrorIfNeeded(error)

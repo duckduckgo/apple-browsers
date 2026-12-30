@@ -210,8 +210,7 @@ extension SyncErrorHandler {
         default:
             let nsError = error as NSError
             if nsError.domain != NSURLErrorDomain {
-                let processedErrors = CoreDataErrorsParser.parse(error: error as NSError)
-                let params = processedErrors.errorPixelParameters
+                let params = CoreDataErrorsParser.isCoreDataError(nsError) ? CoreDataErrorsParser.parse(error: nsError).errorPixelParameters : [:]
                 PixelKit.fire(modelType.syncFailedPixel.withError(error.syncFailedPixelError), options: .parameters(params))
             }
         }

@@ -17,6 +17,7 @@
 //
 
 import XCTest
+import CoreData
 import DDGSync
 import Combine
 import Common
@@ -953,6 +954,20 @@ final class SyncErrorHandlerTests: XCTestCase {
                                     "ud2": "kCFErrorDomainCFNetwork"])
     }
 
+    func test_whenCoreDataErrorHandled_thenFailedPixelReportsCoreDataParameters() {
+        let parameters = errorParameters(ofPixelNamed: "m_mac_debug_sync_bookmarks_failed") {
+            handler.handleBookmarkError(NSError(domain: NSCocoaErrorDomain, code: NSPersistentStoreSaveError))
+        }
+
+        XCTAssertEqual(parameters, ["e": "134030",
+                                    "d": "NSCocoaErrorDomain",
+                                    "errorCount": "1",
+                                    "coreDataCode": "134030",
+                                    "coreDataDomain": "NSCocoaErrorDomain",
+                                    "coreDataEntity": "empty",
+                                    "coreDataAttribute": "empty"])
+    }
+
     func test_whenServerErrorHandled_thenFailedPixelReportsStatusCode() {
         let parameters = errorParameters(ofPixelNamed: "m_mac_debug_sync_credentials_failed") {
             handler.handleCredentialError(SyncError.unexpectedStatusCode(503))
@@ -979,7 +994,8 @@ final class SyncErrorHandlerTests: XCTestCase {
 
         action()
 
-        let errorKeys: Set = ["e", "d", "ue", "ud", "ue2", "ud2"]
+        let errorKeys: Set = ["e", "d", "ue", "ud", "ue2", "ud2", "errorCount",
+                              "coreDataCode", "coreDataDomain", "coreDataEntity", "coreDataAttribute"]
         return firedPixels[name]?.filter { errorKeys.contains($0.key) }
     }
 }

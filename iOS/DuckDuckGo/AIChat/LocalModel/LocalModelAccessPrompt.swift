@@ -44,17 +44,19 @@ final class LocalModelAccessPrompt: LocalModelAccessAsking {
             waiting.append(continuation)
             // A second request while the card is up, from a double tap or another tab, gets the same answer.
             guard waiting.count == 1 else { return }
-            if show(in: window, request: request) {
+            if let reason = show(in: window, request: request) {
+                instrumentation.fire(.promoNotShown(engine: request.engineKind, reason: reason))
+                finish(nil)
+            } else {
                 shownEngine = request.engineKind
                 instrumentation.fire(.promoShown(engine: request.engineKind))
-            } else {
-                finish(nil)
             }
         }
     }
 
-    private func show(in window: UIWindow?, request: AIChatLocalModelAccessRequest) -> Bool {
-        guard let root = window?.rootViewController else { return false }
+    /// - Returns: Why the card isn't showing, or nil when it is.
+    private func show(in window: UIWindow?, request: AIChatLocalModelAccessRequest) -> AIChatLocalModelPixel.PromoNotShownReason? {
+        guard let root = window?.rootViewController else { return .noWindow }
         var presenter = root
         while let presented = presenter.presentedViewController, !presented.isBeingDismissed {
             presenter = presented
@@ -73,7 +75,7 @@ final class LocalModelAccessPrompt: LocalModelAccessAsking {
         self.controller = controller
         presenter.present(controller, animated: true)
         // UIKit refuses to present over a screen that is already presenting, and the page would wait forever.
-        return presenter.presentedViewController === controller
+        return presenter.presentedViewController === controller ? nil : .refused
     }
 
     private func close(with answer: AIChatLocalModelAccessReply.Result) {

@@ -112,6 +112,18 @@ struct AIChatLocalModelPixelTests {
     }
 
     @available(iOS 16, macOS 13, *)
+    @Test("A prompt that couldn't be shown sends the engine and why", .timeLimit(.minutes(1)))
+    func promptNotShown() {
+        let notShown = AIChatLocalModelPixel.promoNotShown(engine: .llama, reason: .refused)
+
+        #expect(notShown.name == "aichat_local_model_promo_not_shown")
+        #expect(notShown.parameters == ["surface": "duckai", "engine": "downloaded", "reason": "refused"])
+        #expect(notShown.frequency == .dailyAndCount)
+        #expect(AIChatLocalModelPixel.PromoNotShownReason.noWindow.rawValue == "no_window")
+        #expect(AIChatLocalModelPixel.PromoNotShownReason.hiddenWindow.rawValue == "hidden_window")
+    }
+
+    @available(iOS 16, macOS 13, *)
     @Test("Selecting a model sends the engine and where it was chosen, auto for the automatic opt-in", .timeLimit(.minutes(1)))
     func selected() {
         let turnedOn = AIChatLocalModelPixel.selected(.local(.appleIntelligence), source: .duckAIPromo)

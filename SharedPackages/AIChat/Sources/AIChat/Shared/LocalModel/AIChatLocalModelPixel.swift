@@ -30,6 +30,8 @@ public enum AIChatLocalModelPixel: Equatable, Sendable {
     case promoShown(engine: AIChatLocalModelEngineKind)
     /// The prompt closed without Turn On or Install. Those send `selected` from the service instead.
     case promoClosed(engine: AIChatLocalModelEngineKind)
+    /// Duck.ai asked for the prompt but the app couldn't show it, so the page was told No Thanks.
+    case promoNotShown(engine: AIChatLocalModelEngineKind, reason: PromoNotShownReason)
     /// The user, or the one-time automatic opt-in, changed the model that writes page summaries.
     case selected(Selection, source: SelectionSource)
     case runStarted(engine: AIChatLocalModelEngineKind, model: AIChatLocalModelInfo, task: AIChatLocalModelTask)
@@ -52,6 +54,16 @@ public enum AIChatLocalModelPixel: Equatable, Sendable {
         case auto
     }
 
+    /// Why the prompt Duck.ai asked for couldn't be shown.
+    public enum PromoNotShownReason: String, Sendable {
+        /// The page isn't in a window.
+        case noWindow = "no_window"
+        /// The window is hidden or minimized. macOS only.
+        case hiddenWindow = "hidden_window"
+        /// UIKit or AppKit didn't present it, for example while another screen was opening or closing.
+        case refused
+    }
+
     public enum Frequency: Sendable {
         case standard
         case daily
@@ -64,6 +76,7 @@ public enum AIChatLocalModelPixel: Equatable, Sendable {
         case .state: return "aichat_local_model_state"
         case .promoShown: return "aichat_local_model_promo_shown"
         case .promoClosed: return "aichat_local_model_promo_closed"
+        case .promoNotShown: return "aichat_local_model_promo_not_shown"
         case .selected: return "aichat_local_model_selected"
         case .runStarted: return "aichat_local_model_run_started"
         case .setupStarted: return "aichat_local_model_setup_started"
@@ -83,6 +96,8 @@ public enum AIChatLocalModelPixel: Equatable, Sendable {
             return ["selected": selected.pixelValue, "state": state.rawValue, "system_model": availability.pixelValue]
         case .promoShown(let engine), .promoClosed(let engine):
             return ["surface": "duckai", "engine": engine.pixelValue]
+        case .promoNotShown(let engine, let reason):
+            return ["surface": "duckai", "engine": engine.pixelValue, "reason": reason.rawValue]
         case .selected(let selection, let source):
             return ["engine": selection.pixelValue, "source": source.rawValue]
         case .runStarted(let engine, let model, let task):
@@ -99,7 +114,7 @@ public enum AIChatLocalModelPixel: Equatable, Sendable {
     public var frequency: Frequency {
         switch self {
         case .availability, .state, .runStarted: return .daily
-        case .promoShown, .promoClosed, .setupFailed: return .dailyAndCount
+        case .promoShown, .promoClosed, .promoNotShown, .setupFailed: return .dailyAndCount
         case .selected, .setupStarted, .setupFinished, .removed: return .standard
         }
     }

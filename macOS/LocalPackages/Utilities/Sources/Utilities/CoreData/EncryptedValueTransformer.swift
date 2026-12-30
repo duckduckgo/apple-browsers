@@ -78,8 +78,11 @@ public final class EncryptedValueTransformer<T: NSSecureCoding & NSObject>: Valu
     }
 
     public static func registerTransformer(keyStore: EncryptionKeyStoring) throws {
-        let key = try keyStore.readKey()
-        let transformer = EncryptedValueTransformer<T>(encryptionKey: key)
+        registerTransformer(encryptionKey: try keyStore.readKey())
+    }
+
+    public static func registerTransformer(encryptionKey: SymmetricKey) {
+        let transformer = EncryptedValueTransformer<T>(encryptionKey: encryptionKey)
 
         ValueTransformer.setValueTransformer(transformer, forName: transformerName)
     }

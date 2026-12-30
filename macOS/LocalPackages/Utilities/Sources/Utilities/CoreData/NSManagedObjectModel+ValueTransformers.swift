@@ -19,19 +19,20 @@
 import Common
 import FoundationExtensions
 import CoreData
+import CryptoKit
 import Foundation
 
 public extension ValueTransformer {
 
-    static func registerValueTransformer(for propertyClass: AnyClass, with keyStore: EncryptionKeyStoring) throws -> NSValueTransformerName {
+    static func registerValueTransformer(for propertyClass: AnyClass, encryptionKey: SymmetricKey) -> NSValueTransformerName {
         guard let encodableType = propertyClass as? (NSObject & NSSecureCoding).Type else {
             fatalError("Unsupported type")
         }
-        func registerValueTransformer<T: NSObject & NSSecureCoding>(for type: T.Type) throws -> NSValueTransformerName {
-            try EncryptedValueTransformer<T>.registerTransformer(keyStore: keyStore)
+        func registerValueTransformer<T: NSObject & NSSecureCoding>(for type: T.Type) -> NSValueTransformerName {
+            EncryptedValueTransformer<T>.registerTransformer(encryptionKey: encryptionKey)
             return EncryptedValueTransformer<T>.transformerName
         }
-        return try registerValueTransformer(for: encodableType)
+        return registerValueTransformer(for: encodableType)
     }
 
 }
@@ -41,6 +42,11 @@ public extension NSManagedObjectModel {
     private static let transformerUserInfoKey = "transformer"
     func registerValueTransformers(withAllowedPropertyClasses allowedPropertyClasses: [AnyClass]? = nil,
                                    keyStore: EncryptionKeyStoring) throws -> [NSValueTransformerName] {
+        registerValueTransformers(withAllowedPropertyClasses: allowedPropertyClasses, encryptionKey: try keyStore.readKey())
+    }
+
+    func registerValueTransformers(withAllowedPropertyClasses allowedPropertyClasses: [AnyClass]? = nil,
+                                   encryptionKey: SymmetricKey) -> [NSValueTransformerName] {
         var registeredTransformers = [NSValueTransformerName]()
         let allowedPropertyClassNames = allowedPropertyClasses.map { Set($0.map(NSStringFromClass)) }
 
@@ -72,7 +78,7 @@ public extension NSManagedObjectModel {
                     continue
                 }
 
-                let transformer = try ValueTransformer.registerValueTransformer(for: propertyClass, with: keyStore)
+                let transformer = ValueTransformer.registerValueTransformer(for: propertyClass, encryptionKey: encryptionKey)
                 assert(ValueTransformer(forName: .init(transformerName)) != nil)
                 registeredTransformers.append(transformer)
             }

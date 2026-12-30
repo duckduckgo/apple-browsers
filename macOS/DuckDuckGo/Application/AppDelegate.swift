@@ -793,12 +793,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             didCrashDuringCrashHandlersSetUp.wrappedValue = false
         }
 
+        let startupFailureInstrumentation = StartupFailureMetrics()
+        self.startupFailureInstrumentation = startupFailureInstrumentation
+
+        let encryptionKey: SymmetricKey?
         if AppVersion.runType.requiresEnvironment {
-            let keyRead = Self.readEncryptionKeyRetryingKeychainAccess(keyStore: keyStore,
-                                                                      startupProfiler: startupProfiler)
+            let keyRead = Self.loadEncryptionKeyOrExit(keyStore: keyStore,
+                                                       startupProfiler: startupProfiler,
+                                                       startupFailureInstrumentation: startupFailureInstrumentation)
+            encryptionKey = keyRead.key
             keychainReadErrorStatus = keyRead.firstFailureStatus
             fileStore = EncryptedFileStore(encryptionKey: keyRead.key)
         } else {
+            encryptionKey = nil
             keychainReadErrorStatus = nil
             fileStore = EncryptedFileStore()
         }
@@ -813,8 +820,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             Self.configurePixelKit(isInternalUser: internalUserDecider.isInternalUser)
         }
 
-        let startupFailureInstrumentation = StartupFailureMetrics()
-        self.startupFailureInstrumentation = startupFailureInstrumentation
         if AppVersion.runType.requiresEnvironment {
             startupFailureInstrumentation.recordUserReturnedToApp()
         }
@@ -835,8 +840,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         bookmarkDatabase = BookmarkDatabase()
 
-        if AppVersion.runType.requiresEnvironment {
-            let commonDatabase = Database(onStartupFailure: startupFailureInstrumentation.recordFailure)
+        if let encryptionKey {
+            let commonDatabase = Database(encryptionKey: encryptionKey)
             database = commonDatabase
 
             database.db.loadStore { _, error in
@@ -3107,47 +3112,45 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                       options: .parameters([PixelKit.Parameters.keychainErrorCode: "\(keychainReadErrorStatus)"]))
     }
 
-    /// When launched as a login item the Keychain may not be unlocked yet.
-    /// Retry for up to 60 s to give loginwindow time to unlock it.
-    ///
-    /// Waiting here is also what keeps `Database()` from crashing further down: it reads
-    /// the same Keychain item through `registerValueTransformers`, so by the time it runs
-    /// the Keychain has had the full window to become available.
-    private static func readEncryptionKeyRetryingKeychainAccess(
+    /// Startup can't continue without the key, so this returns only once it has been read.
+    @MainActor
+    private static func loadEncryptionKeyOrExit(
         keyStore: EncryptionKeyStoring,
-        startupProfiler: StartupProfiler
-    ) -> (key: SymmetricKey?, firstFailureStatus: OSStatus?) {
-        let retryInterval: TimeInterval = 6
-        let deadline = Date().addingTimeInterval(60)
-        var firstFailureStatus: OSStatus?
-
-        while true {
-            do {
-                return (try keyStore.readKey(), firstFailureStatus)
-            } catch {
-                let status = (error as? EncryptionKeyStoreError)?.status
-                if firstFailureStatus == nil {
-                    firstFailureStatus = status
-                }
-
-                // The user dismissed the Keychain prompt. Retrying would only present it
-                // again, and this is their decision rather than a failure, so quit quietly.
-                if status == errSecUserCanceled {
-                    exit(0)
-                }
-
-                // A read can block while a Keychain prompt is up, so bound the total wait
-                // rather than the number of attempts.
-                guard Date() < deadline else {
-                    // Carry on without a key, as this has always done. This is not a
-                    // supported degraded mode: `Database()` reads the same item moments
-                    // later and terminates there, reporting the failure.
-                    Logger.general.error("App Encryption Key could not be read: \(error.localizedDescription)")
-                    return (nil, firstFailureStatus)
-                }
+        startupProfiler: StartupProfiler,
+        startupFailureInstrumentation: StartupFailureInstrumentation
+    ) -> (key: SymmetricKey, firstFailureStatus: OSStatus?) {
+        let loader = StartupEncryptionKeyLoader(
+            keyStore: keyStore,
+            wait: { interval in
                 startupProfiler.invalidate()
-                Thread.sleep(forTimeInterval: retryInterval)
+                Thread.sleep(forTimeInterval: interval)
+            },
+            reportFailure: { error in
+                // PixelKit is normally set up later, because the internal user state is itself
+                // encrypted with this key.
+                configurePixelKit(isInternalUser: false)
+                startupFailureInstrumentation.recordUserReturnedToApp()
+                PixelKit.fire(DebugEvent(GeneralPixel.dbValueTransformerRegistrationError, error: error), frequency: .dailyAndCount)
+            },
+            shouldTryAgain: { error in
+                startupProfiler.invalidate()
+                Logger.general.error("App Encryption Key could not be read: \(error.localizedDescription)")
+                NSApp.activate(ignoringOtherApps: true)
+                return NSAlert.encryptionKeyUnavailable(error: error).runModal() == .OK
             }
+        )
+
+        switch loader.load() {
+        case .loaded(let key, let firstFailureStatus):
+            return (key, firstFailureStatus)
+        case .cancelled:
+            // Asking again would only repeat the prompt they just dismissed.
+            exit(0)
+        case .gaveUp:
+            startupFailureInstrumentation.recordFailure()
+            // Give Pixel a chance to be sent, but not too long
+            Thread.sleep(forTimeInterval: 1)
+            exit(0)
         }
     }
 }

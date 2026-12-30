@@ -44,6 +44,21 @@ extension NSAlert {
         return alert
     }
 
+    static func encryptionKeyUnavailable(error: Error) -> NSAlert {
+        let alert = NSAlert()
+        alert.alertStyle = .critical
+        alert.messageText = UserText.encryptionKeyUnavailableTitle
+        alert.informativeText = UserText.encryptionKeyUnavailableMessage
+        // A key that was read but is malformed has no Keychain error to show.
+        if let status = (error as? EncryptionKeyStoreError)?.status, status != errSecSuccess {
+            let reason = SecCopyErrorMessageString(status, nil) as String?
+            alert.informativeText += "\n\n" + [reason, "(\(status))"].compactMap { $0 }.joined(separator: " ")
+        }
+        alert.addButton(withTitle: UserText.encryptionKeyUnavailableTryAgain, response: .OK)
+        alert.addButton(withTitle: UserText.quit, response: .cancel, keyEquivalent: .escape)
+        return alert
+    }
+
     static func turnOnLocalModelConfirmation() -> NSAlert {
         let alert = NSAlert()
         alert.messageText = UserText.localModelConnectConfirmationTitle

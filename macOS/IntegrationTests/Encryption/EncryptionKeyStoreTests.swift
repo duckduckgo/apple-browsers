@@ -87,6 +87,25 @@ final class EncryptionKeyStoreTests: XCTestCase {
         XCTAssertEqual(originalKey, readKey)
     }
 
+    func testWhenStoredKeyCannotBeReadThenItIsNotReplacedWithANewKey() throws {
+        let mockGenerator = MockEncryptionKeyGenerator()
+        let store = EncryptionKeyStore(generator: mockGenerator, account: account)
+        let unreadableValue = Data("not base64!".utf8)
+        let item: [CFString: Any] = [
+            kSecClass: kSecClassGenericPassword,
+            kSecAttrAccount: account,
+            kSecAttrService: EncryptionKeyStore.Constants.encryptionKeyServiceBase64
+        ]
+        XCTAssertEqual(SecItemAdd(item.merging([kSecValueData: unreadableValue]) { $1 } as CFDictionary, nil), errSecSuccess)
+
+        XCTAssertThrowsError(try store.readKey())
+
+        var storedValue: CFTypeRef?
+        XCTAssertEqual(SecItemCopyMatching(item.merging([kSecReturnData: true]) { $1 } as CFDictionary, &storedValue), errSecSuccess)
+        XCTAssertEqual(storedValue as? Data, unreadableValue)
+        XCTAssertEqual(mockGenerator.numberOfKeysGenerated, 0)
+    }
+
     private func removeTestKeys() {
         let store = EncryptionKeyStore(generator: generator, account: account)
         try? store.deleteKey()

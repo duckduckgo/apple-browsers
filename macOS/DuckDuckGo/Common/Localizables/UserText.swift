@@ -282,6 +282,11 @@ struct UserText {
     static let uninstall = NSLocalizedString("uninstall", value: "Uninstall", comment: "Uninstall button")
     static let dontQuit = NSLocalizedString("dont.quit", value: "Don’t Quit", comment: "Don’t Quit button")
 
+    // Encryption key unavailable at launch
+    static let encryptionKeyUnavailableTitle = NSLocalizedString("encryption-key-unavailable.title", value: "DuckDuckGo Can’t Open Your Data", comment: "Title of the alert shown at launch when the app can't read its encryption key from the macOS keychain")
+    static let encryptionKeyUnavailableMessage = NSLocalizedString("encryption-key-unavailable.message", value: "Your data is encrypted with a key stored in your Mac’s keychain, and DuckDuckGo couldn’t read that key. Your data hasn’t been changed.\n\nClick Try Again, and if macOS asks for your password, enter it and click Always Allow. If that doesn’t work, restart your Mac.", comment: "Message of the alert shown at launch when the app can't read its encryption key from the macOS keychain. 'Always Allow' is a button in a macOS system prompt.")
+    static let encryptionKeyUnavailableTryAgain = NSLocalizedString("encryption-key-unavailable.try-again", value: "Try Again", comment: "Button that tries to read the encryption key again, in the alert shown at launch when the app can't read it")
+
     // Warn Before Quit/Close
     static let confirmQuitAction = NSLocalizedString("confirm.quit.action", value: "Hold or press again to quit", comment: "Action text shown in the quit confirmation overlay")
     static let confirmQuitSubtitle = NSLocalizedString("confirm.quit.subtitle", value: "Tabs will be saved for next time.", comment: "Subtitle shown in the quit confirmation overlay explaining that tabs will be restored")

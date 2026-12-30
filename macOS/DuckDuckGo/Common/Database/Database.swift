@@ -22,6 +22,7 @@ import BrowserServicesKit
 import Common
 import FoundationExtensions
 import CoreData
+import CryptoKit
 import Foundation
 import Persistence
 import PixelKit
@@ -35,21 +36,14 @@ final class Database {
         static let databaseName = "Database"
     }
 
-    init(onStartupFailure: () -> Void) {
+    /// Takes the key rather than a key store: reading the Keychain again here could fail, or prompt,
+    /// after the launch-time read already succeeded.
+    init(encryptionKey: SymmetricKey) {
 #if DEBUG
         assert(![.unitTests, .xcPreviews].contains(AppVersion.runType), {
             "Use CoreData.---Container() methods for testing purposes:\n" + Thread.callStackSymbols.description
         }())
 #endif
-
-        let keyStore: EncryptionKeyStoring = {
-#if DEBUG
-            guard case .normal = AppVersion.runType else {
-                return (NSClassFromString("MockEncryptionKeyStore") as? EncryptionKeyStoring.Type)!.init()
-            }
-#endif
-            return EncryptionKeyStore(generator: EncryptionKeyGenerator())
-        }()
 
         let containerLocation: URL = {
 #if DEBUG
@@ -62,21 +56,14 @@ final class Database {
 
         let mainModel = NSManagedObjectModel.mergedModel(from: [.main])!
 
-        do {
-            _ = try mainModel.registerValueTransformers(withAllowedPropertyClasses: [
-                NSImage.self,
-                NSString.self,
-                NSURL.self,
-                NSNumber.self,
-                NSError.self,
-                NSData.self
-            ], keyStore: keyStore)
-        } catch {
-            PixelKit.fire(DebugEvent(GeneralPixel.dbValueTransformerRegistrationError, error: error), frequency: .dailyAndCount)
-            onStartupFailure()
-            Thread.sleep(forTimeInterval: 1)
-            fatalError("Could not register value transformers: \(error.localizedDescription)")
-        }
+        _ = mainModel.registerValueTransformers(withAllowedPropertyClasses: [
+            NSImage.self,
+            NSString.self,
+            NSURL.self,
+            NSNumber.self,
+            NSError.self,
+            NSData.self
+        ], encryptionKey: encryptionKey)
 
         let httpsUpgradeModel = HTTPSUpgrade.managedObjectModel
 

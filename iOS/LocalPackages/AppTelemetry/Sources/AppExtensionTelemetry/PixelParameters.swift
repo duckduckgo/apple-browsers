@@ -37,10 +37,10 @@ public struct PixelParameters {
 
     package static let errorCode = "e"
     package static let errorDomain = "d"
-    package static let errorCount = "c"
     package static let underlyingErrorCode = "ue"
     package static let underlyingErrorDomain = "ud"
 
+    package static let coreDataErrorCount = "errorCount"
     package static let coreDataErrorCode = "coreDataCode"
     package static let coreDataErrorDomain = "coreDataDomain"
     package static let coreDataErrorEntity = "coreDataEntity"

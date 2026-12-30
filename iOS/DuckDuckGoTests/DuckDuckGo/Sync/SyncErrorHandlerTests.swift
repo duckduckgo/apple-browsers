@@ -443,7 +443,8 @@ final class SyncErrorHandlerTests: XCTestCase {
                                     "ue": "-1005",
                                     "ud": "NSURLErrorDomain",
                                     "ue2": "-72000",
-                                    "ud2": "kCFErrorDomainCFNetwork"])
+                                    "ud2": "kCFErrorDomainCFNetwork",
+                                    "errorCount": "1"])
     }
 
     func test_whenServerErrorHandled_thenFailedPixelReportsStatusCode() {
@@ -472,7 +473,7 @@ final class SyncErrorHandlerTests: XCTestCase {
 
         action()
 
-        let errorKeys: Set = ["e", "d", "ue", "ud", "ue2", "ud2"]
+        let errorKeys: Set = ["e", "d", "ue", "ud", "ue2", "ud2", "c", "errorCount"]
         return firedPixels[name]?.filter { errorKeys.contains($0.key) }
     }
 }

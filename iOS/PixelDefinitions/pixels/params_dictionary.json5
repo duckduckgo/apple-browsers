@@ -329,7 +329,7 @@
         "enum": [true]
     },
     "coreDataErrorCount": {
-        "key": "c",
+        "key": "errorCount",
         "type": "integer",
         "description": "Number of errors found by CoreDataErrorsParser. 1 for an error that does not come from Core Data"
     },

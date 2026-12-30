@@ -26,16 +26,12 @@ final class SubscriptionExternalLinkViewModel: ObservableObject {
     var url: URL
     var allowedDomains: [String]?
     var webViewModel: AsyncHeadlessWebViewViewModel
+    let usesPageSheet: Bool
     
-    private let featureFlagger: FeatureFlagger
     private var canGoBackCancellable: AnyCancellable?
     private var cancellables = Set<AnyCancellable>()
     
     @Published var canNavigateBack: Bool = false
-
-    var usesPageSheet: Bool {
-        featureFlagger.isFeatureOn(.subscriptionWebFlowPageSheet)
-    }
     
     init(url: URL,
          allowedDomains: [String]? = nil,
@@ -47,7 +43,7 @@ final class SubscriptionExternalLinkViewModel: ObservableObject {
                                                            featureFlagger: featureFlagger)
 
         self.url = url
-        self.featureFlagger = featureFlagger
+        self.usesPageSheet = featureFlagger.isFeatureOn(.subscriptionWebFlowPageSheet)
         self.webViewModel = AsyncHeadlessWebViewViewModel(settings: webViewSettings)
     }
     

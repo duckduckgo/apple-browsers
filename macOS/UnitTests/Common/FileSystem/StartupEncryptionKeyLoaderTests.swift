@@ -161,6 +161,21 @@ struct StartupEncryptionKeyLoaderTests {
     }
 
     @available(iOS 16, macOS 13, *)
+    @Test("Trying again answers at once instead of waiting out the window again", .timeLimit(.minutes(1)))
+    func tryAgainDoesNotWait() {
+        harness.store.results = [failure(errSecInteractionNotAllowed)]
+        harness.tryAgainAnswers = [true]
+
+        guard case .gaveUp = harness.load() else {
+            Issue.record("Expected to give up")
+            return
+        }
+        #expect(harness.waits.reduce(0, +) == StartupEncryptionKeyLoader.retryWindow)
+        #expect(harness.askCount == 2)
+        #expect(harness.reportedStatuses == [errSecInteractionNotAllowed])
+    }
+
+    @available(iOS 16, macOS 13, *)
     @Test("Dismissing the Keychain prompt is neither retried nor reported", .timeLimit(.minutes(1)))
     func cancelledPrompt() {
         harness.store.results = [failure(errSecUserCanceled)]

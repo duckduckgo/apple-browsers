@@ -50,6 +50,8 @@ struct StartupEncryptionKeyLoader {
         errAuthorizationDenied,
         errAuthorizationCanceled,
         errSecInvalidKeychain,
+        // The item was read, but its contents aren't a key.
+        errSecSuccess,
         OSStatus(errSecErrnoBase) + EPERM,
         OSStatus(errSecErrnoBase) + ENOENT,
         OSStatus(errSecErrnoBase) + EACCES,
@@ -69,9 +71,10 @@ struct StartupEncryptionKeyLoader {
     func load() -> Outcome {
         var firstFailureStatus: OSStatus?
         var didReportFailure = false
+        var retryWindow = Self.retryWindow
 
         while true {
-            switch readKeyWaitingForKeychain(firstFailureStatus: &firstFailureStatus) {
+            switch readKeyWaitingForKeychain(for: retryWindow, firstFailureStatus: &firstFailureStatus) {
             case .success(let key):
                 return .loaded(key, firstFailureStatus: firstFailureStatus)
             case .cancelled:
@@ -82,14 +85,16 @@ struct StartupEncryptionKeyLoader {
                     reportFailure(error)
                 }
                 guard shouldTryAgain(error) else { return .gaveUp }
+                // Someone who just clicked Try Again needs an answer now, not another silent minute.
+                retryWindow = 0
             }
         }
     }
 
-    private func readKeyWaitingForKeychain(firstFailureStatus: inout OSStatus?) -> ReadResult {
+    private func readKeyWaitingForKeychain(for retryWindow: TimeInterval, firstFailureStatus: inout OSStatus?) -> ReadResult {
         // A read can block while a Keychain prompt is up, so bound the total wait
         // rather than the number of attempts.
-        var deadline = now().addingTimeInterval(Self.retryWindow)
+        var deadline = now().addingTimeInterval(retryWindow)
 
         while true {
             do {
@@ -108,7 +113,7 @@ struct StartupEncryptionKeyLoader {
                 if status == errSecInDarkWake {
                     // The Mac is only half awake and can't show the unlock prompt. Nobody is there to
                     // answer it either, so wait for a full wake, however long the Mac sleeps until then.
-                    deadline = now().addingTimeInterval(Self.retryWindow)
+                    deadline = now().addingTimeInterval(retryWindow)
                 } else if now() >= deadline {
                     return .failure(error)
                 }

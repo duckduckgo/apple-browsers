@@ -91,16 +91,18 @@ Preconditions:
   first. Set As Default Browser opens the Settings app: relaunch to come back.
 - **Inactive user.** `promo_flags()` (no argument: the prompt has no flag), age 30, `promo_start`. Debug > Default
   Browser Prompt: Reset Prompts and Today's Date, then the date button (`"Dec 17, 2026"` style) and a day ten days on
-  (`contains="Sunday, December 27"`; Next Month when it crosses a month). The calendar stays open as a popover on
-  both: tap the hittable `PopoverDismissRegion`. Check "Current Date: …", reset the cooldown and relaunch with
-  `debug.daysSinceInstall` 30.
+  (the screen's date runs an hour ahead, so after 11 pm it shows tomorrow; `contains="Sunday, December 27"`; Next Month
+  when it crosses a month). The calendar stays open as a popover on both: tap the hittable `PopoverDismissRegion`. Check
+  "Current Date: …", reset the cooldown and relaunch with `debug.daysSinceInstall` 30.
 - **Win-back.** `promo_flags("win-back")`, no age. Debug > Win-back Offer: Reset Win-back Offer, then Simulate Churn.
   Wait 6 s, reset the cooldown, relaunch: `contains="We want you back"`. See Offer opens `label="DuckDuckGo
   Subscription"` in Settings (`LIVE = ["duckduckgo.com"]`). Repeat the Debug steps before each answer.
 - **Subscription.** `promo_flags("subscription-existing-user", "subscription-skipped-onboarding")` plus
-  `privacyProOnboardingPromotion`, age 8. Existing user: `promo_start`. Skipped onboarding:
-  `fresh_start(ios, onboarding="returningUser")`, "I’ve been here before", Start Browsing. The sheet is
-  `id=subscriptionPromoSheet`, close `id=subscriptionPromoCloseButton`. The CTA lands on `label="DuckDuckGo
+  `privacyProOnboardingPromotion`, age 8. Existing user: `promo_start`. Skipped onboarding: `fresh_start(ios,
+  onboarding="returningUser")`, "I’ve been here before", Start Browsing. An experiment picks the screen in between:
+  `"experiments.onboardingReinstallerQuickSetup": "control"` in `PROFILE` gives the skip dialog, `"treatment"` the "Want
+  to customize anything?" setup screen; `FLAGS` doesn't pin it. Start Browsing on either counts as skipping onboarding.
+  The sheet is `id=subscriptionPromoSheet`, close `id=subscriptionPromoCloseButton`. The CTA lands on `label="DuckDuckGo
   Subscription"`. It shows once per install: reinstall for each answer.
 - **Address bar picker.** Not at launch (see Not driven). Debug > Duck.ai Toggle Prompt > Show New Duck.ai Toggle
   Prompt shows it. Tap `role=button contains="Toggle between"` or `label="Search only"`, wait for Confirm to be
@@ -117,9 +119,9 @@ Preconditions:
   usually shows on the install launch, before `promo_start` returns: call `ios.mark()` before `promo_start` so its
   pixels count, check `ios.exists(prompt, 2)`, set capture conditions while it is up, and only if it isn't up call
   `relaunch_for_prompt(..., tries=3)`. Close is `role=button label="Close 24"`. On iPhone a swipe down on the title or
-  close button doesn't move the sheet: swipe again with no locator until it's gone. On iPad it is a form sheet: tap
-  outside it, the hittable `id=PopoverDismissRegion`, instead. A dismissed message never comes back: reinstall for each
-  answer.
+  close button doesn't move the sheet: swipe on `id=_TtGC7SwiftUI19UIHosting`, then with no locator. Some installs
+  ignore every swipe: reinstall and try again before calling it a bug. On iPad it is a form sheet: tap outside it, the
+  hittable `id=PopoverDismissRegion`, instead. A dismissed message never comes back: reinstall for each answer.
 - **Cookie opt-in.** `promo_flags("cookie-opt-in")`, age 3. The default browser prompt comes first: Don't Ask Again,
   reset the cooldown, relaunch for `contains="Tired of cookie pop-ups"`. Options are text rows: tap
   `contains="Accept cookies that"` etc., then Confirm. Check Settings > `contains="Cookie Pop-Up Protection"`: the

@@ -47,12 +47,16 @@ struct SubscriptionWebFlowPageSheetTests {
     }
 
     @available(iOS 16, macOS 13, *)
-    @Test("external link sheet follows the flag", .timeLimit(.minutes(1)), arguments: [true, false])
+    @Test("external link sheet keeps the flag value it was created with", .timeLimit(.minutes(1)), arguments: [true, false])
     func externalLinkSheet(isFlagOn: Bool) {
         let featureFlagger = MockFeatureFlagger(enabledFeatureFlags: isFlagOn ? [.subscriptionWebFlowPageSheet] : [])
         let viewModel = SubscriptionExternalLinkViewModel(url: URL(string: "https://duckduckgo.com")!,
                                                           userScriptsDependencies: .makeMock(privacyConfig: MockPrivacyConfigurationManager()),
                                                           featureFlagger: featureFlagger)
+
+        #expect(viewModel.usesPageSheet == isFlagOn)
+
+        featureFlagger.enabledFeatureFlags = isFlagOn ? [] : [.subscriptionWebFlowPageSheet]
 
         #expect(viewModel.usesPageSheet == isFlagOn)
     }

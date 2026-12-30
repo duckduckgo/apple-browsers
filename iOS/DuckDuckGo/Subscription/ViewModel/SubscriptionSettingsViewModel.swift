@@ -271,6 +271,7 @@ final class SubscriptionSettingsViewModel: ObservableObject {
     }
 
     private let keyValueStorage: KeyValueStoring
+    @MainActor private var isShowingManageSubscriptions = false
 
     init(subscriptionManager: SubscriptionManager = AppDependencyProvider.shared.subscriptionManager,
          featureFlagger: FeatureFlagger = AppDependencyProvider.shared.featureFlagger,
@@ -686,12 +687,13 @@ final class SubscriptionSettingsViewModel: ObservableObject {
     // MARK: -
 
     @MainActor private func manageAppleSubscription(entry: SubscriptionCancellationEntry?) async {
+        guard !isShowingManageSubscriptions else { return }
         Logger.subscription.log("Managing Apple Subscription")
         if let subscriptionBefore = state.subscriptionInfo, subscriptionBefore.isActive {
             let url = subscriptionManager.url(for: .manageSubscriptionsInAppStore)
             if let windowScene = UIApplication.shared.connectedScenes.first as? UIWindowScene {
                 do {
-                    try await AppStore.showManageSubscriptions(in: windowScene)
+                    try await showManageSubscriptionsSheet(in: windowScene)
                     if entry != nil {
                         cancellationInstrumentation.manageSubscriptionSheetShown()
                     }
@@ -706,6 +708,12 @@ final class SubscriptionSettingsViewModel: ObservableObject {
                 self.openURL(url)
             }
         }
+    }
+
+    @MainActor private func showManageSubscriptionsSheet(in windowScene: UIWindowScene) async throws {
+        isShowingManageSubscriptions = true
+        defer { isShowingManageSubscriptions = false }
+        try await AppStore.showManageSubscriptions(in: windowScene)
     }
 
     @MainActor private func refetchAndDetectCancellation(since subscriptionBefore: DuckDuckGoSubscription, entry: SubscriptionCancellationEntry?) async {

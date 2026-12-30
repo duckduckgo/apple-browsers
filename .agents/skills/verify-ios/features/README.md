@@ -90,7 +90,7 @@ before a proof uses a step, and update it when you change one.
 - [Launch promos](./launch-promos.md): the prompts the app shows at launch (default browser, subscription, win-back,
   address bar picker, What's New, cookie pop-up opt-in, app rating), their order and the 24-hour gap (example t20).
 - [Onboarding](./onboarding.md): the intro as a new or returning user, the sync restore prompt, and skipping to the
-  "Got it! I’ll skip the other tips." dialog (example t14).
+  "Got it! I’ll skip the other tips." dialog or the "Welcome back!" setup screen (example t14).
 - [Site permissions](./site-permissions.md): the camera, microphone and location sheet, the iOS alert, the per-site
   sheet, Settings > Site Permissions, Fire tabs, and the voice search reminder (example t25).
 - [Sync & Backup](./sync.md): back up, pair with a second simulator, recover with the recovery code, manage devices,
@@ -107,7 +107,7 @@ t3 and t9 the address bar, page reads and focus, t4 tabs, t5 a long-press menu, 
 alert, t7 the Fire button with pixels and a wide event, t10 capture conditions. `selftest` runs t7 on each device
 because it needs no live service. t8 is the Duck.ai proof, t11 the contextual chat proof, and t12 deletes a chat and
 reads history and storage before and after. t13 backs up and manages Sync on the dev server ([sync](sync.md)). t14 starts on onboarding as a new user, then as
-a returning user who skips it from the intro and from the restore prompt ([onboarding](onboarding.md)).
+a returning user who skips it from the intro and from the restore prompt, in both experiment cohorts ([onboarding](onboarding.md)).
 t16 leaves the app with Home and comes back below and past the inactivity threshold, with pixels and a wide event
 ([return after inactivity](return-after-inactivity.md)).
 t17 shows how to focus the address bar, cancel an edit, and load a local URL ([address bar](address-bar.md)).

@@ -87,6 +87,8 @@ before a proof uses a step, and update it when you change one.
     deleting a chat; native input on iPhone, web input on iPad (examples t8, t12).
   - [Contextual chat](./duck-ai-contextual.md): Duck.ai over a web page with the page attached; floating
     input then sheet on iPhone, sheet on iPad (example t11).
+- [Launch promos](./launch-promos.md): the prompts the app shows at launch (default browser, subscription, win-back,
+  address bar picker, What's New, cookie pop-up opt-in, app rating), their order and the 24-hour gap (example t20).
 - [Onboarding](./onboarding.md): the intro as a new or returning user, the sync restore prompt, and skipping to the
   "Got it! I’ll skip the other tips." dialog (example t14).
 - [Site permissions](./site-permissions.md): the camera, microphone and location sheet, the iOS alert, the per-site
@@ -110,5 +112,7 @@ t16 leaves the app with Home and comes back below and past the inactivity thresh
 ([return after inactivity](return-after-inactivity.md)).
 t17 shows how to focus the address bar, cancel an edit, and load a local URL ([address bar](address-bar.md)).
 t18 drives Back and Forward from the iPhone toolbar and iPad address bar ([toolbar](toolbar.md)).
+t20 answers the default browser launch prompt with Don't Ask Again and shows it stays away when it would next be due
+([launch promos](launch-promos.md)).
 t25 allows the camera in DuckDuckGo's sheet and the iOS alert, then checks the saved choice
 ([site permissions](site-permissions.md)).

@@ -1,0 +1,92 @@
+{
+    "m_d_sync_bookmarks_failed": {
+        "description": "Fired when syncing bookmarks fails, except for bare NSURLErrorDomain errors. The underlying error gives the cause of a request failure: ud=NSURLErrorDomain is a network error and ue is its URLError code (ud2/ue2 and deeper levels give the lower-level cause), ud=HTTPStatus is an unexpected server response and ue is its HTTP status code. Core Data parameters are absent when d=DDGSync.SyncError.",
+        "owners": ["bwaresiak"],
+        "triggers": ["exception"],
+        "suffixes": ["platform", "form_factor"],
+        "parameters": [
+            "appVersion",
+            "errorCode",
+            "errorDomain",
+            "underlyingErrorCode",
+            "underlyingErrorDomain",
+            "coreDataErrorCount",
+            "coreDataErrorCode",
+            "coreDataErrorDomain",
+            "coreDataErrorEntity",
+            "coreDataErrorAttribute"
+        ]
+    },
+    "m_d_sync_credentials_failed": {
+        "description": "Fired when syncing passwords fails, except for bare NSURLErrorDomain errors. The underlying error gives the cause of a request failure: ud=NSURLErrorDomain is a network error and ue is its URLError code (ud2/ue2 and deeper levels give the lower-level cause), ud=HTTPStatus is an unexpected server response and ue is its HTTP status code. Core Data parameters are absent when d=DDGSync.SyncError.",
+        "owners": ["bwaresiak"],
+        "triggers": ["exception"],
+        "suffixes": ["platform", "form_factor"],
+        "parameters": [
+            "appVersion",
+            "errorCode",
+            "errorDomain",
+            "underlyingErrorCode",
+            "underlyingErrorDomain",
+            "coreDataErrorCount",
+            "coreDataErrorCode",
+            "coreDataErrorDomain",
+            "coreDataErrorEntity",
+            "coreDataErrorAttribute"
+        ]
+    },
+    "m_d_sync_credit_cards_failed": {
+        "description": "Fired when syncing credit cards fails, except for bare NSURLErrorDomain errors. The underlying error gives the cause of a request failure: ud=NSURLErrorDomain is a network error and ue is its URLError code (ud2/ue2 and deeper levels give the lower-level cause), ud=HTTPStatus is an unexpected server response and ue is its HTTP status code. Core Data parameters are absent when d=DDGSync.SyncError.",
+        "owners": ["bwaresiak"],
+        "triggers": ["exception"],
+        "suffixes": ["platform", "form_factor"],
+        "parameters": [
+            "appVersion",
+            "errorCode",
+            "errorDomain",
+            "underlyingErrorCode",
+            "underlyingErrorDomain",
+            "coreDataErrorCount",
+            "coreDataErrorCode",
+            "coreDataErrorDomain",
+            "coreDataErrorEntity",
+            "coreDataErrorAttribute"
+        ]
+    },
+    "m_d_sync_settings_failed": {
+        "description": "Fired when syncing settings fails, except for bare NSURLErrorDomain errors. The underlying error gives the cause of a request failure: ud=NSURLErrorDomain is a network error and ue is its URLError code (ud2/ue2 and deeper levels give the lower-level cause), ud=HTTPStatus is an unexpected server response and ue is its HTTP status code. Core Data parameters are absent when d=DDGSync.SyncError.",
+        "owners": ["bwaresiak"],
+        "triggers": ["exception"],
+        "suffixes": ["platform", "form_factor"],
+        "parameters": [
+            "appVersion",
+            "errorCode",
+            "errorDomain",
+            "underlyingErrorCode",
+            "underlyingErrorDomain",
+            "coreDataErrorCount",
+            "coreDataErrorCode",
+            "coreDataErrorDomain",
+            "coreDataErrorEntity",
+            "coreDataErrorAttribute"
+        ]
+    },
+    "m_d_sync_ai_chats_failed": {
+        "description": "Fired when syncing Duck.ai chats fails, except for bare NSURLErrorDomain errors. The underlying error gives the cause of a request failure: ud=NSURLErrorDomain is a network error and ue is its URLError code (ud2/ue2 and deeper levels give the lower-level cause), ud=HTTPStatus is an unexpected server response and ue is its HTTP status code. Core Data parameters are absent when d=DDGSync.SyncError.",
+        "owners": ["bwaresiak"],
+        "triggers": ["exception"],
+        "suffixes": ["platform", "form_factor"],
+        "parameters": [
+            "appVersion",
+            "errorCode",
+            "errorDomain",
+            "underlyingErrorCode",
+            "underlyingErrorDomain",
+            "coreDataErrorCount",
+            "coreDataErrorCode",
+            "coreDataErrorDomain",
+            "coreDataErrorEntity",
+            "coreDataErrorAttribute"
+        ]
+    }
+}

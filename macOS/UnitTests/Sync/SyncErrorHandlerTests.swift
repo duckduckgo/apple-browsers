@@ -21,6 +21,8 @@ import DDGSync
 import Combine
 import Common
 import FoundationExtensions
+import Networking
+import PixelKit
 @testable import DuckDuckGo_Privacy_Browser
 
 final class SyncErrorHandlerTests: XCTestCase {
@@ -933,6 +935,52 @@ final class SyncErrorHandlerTests: XCTestCase {
         XCTAssertFalse(userDefaults.bool(forKey: UserDefaultsWrapper<Bool>.Key.syncIdentitiesPausedErrorDisplayed.rawValue))
         XCTAssertNil(userDefaults.value(forKey: UserDefaultsWrapper<Date>.Key.syncLastErrorNotificationTime.rawValue))
         XCTAssertEqual(userDefaults.integer(forKey: UserDefaultsWrapper<Int>.Key.syncLastNonActionableErrorCount.rawValue), 0)
+    }
+
+    func test_whenURLSessionErrorHandled_thenFailedPixelReportsUnderlyingErrorChain() {
+        let cfNetworkError = NSError(domain: "kCFErrorDomainCFNetwork", code: -72000)
+        let urlError = NSError(domain: NSURLErrorDomain, code: NSURLErrorNetworkConnectionLost, userInfo: [NSUnderlyingErrorKey: cfNetworkError])
+
+        let parameters = errorParameters(ofPixelNamed: "m_mac_debug_sync_bookmarks_failed") {
+            handler.handleBookmarkError(APIRequest.Error.urlSession(urlError))
+        }
+
+        XCTAssertEqual(parameters, ["e": "0",
+                                    "d": "Networking.APIRequest.Error",
+                                    "ue": "-1005",
+                                    "ud": "NSURLErrorDomain",
+                                    "ue2": "-72000",
+                                    "ud2": "kCFErrorDomainCFNetwork"])
+    }
+
+    func test_whenServerErrorHandled_thenFailedPixelReportsStatusCode() {
+        let parameters = errorParameters(ofPixelNamed: "m_mac_debug_sync_credentials_failed") {
+            handler.handleCredentialError(SyncError.unexpectedStatusCode(503))
+        }
+
+        XCTAssertEqual(parameters, ["e": "1",
+                                    "d": "DDGSync.SyncError",
+                                    "ue": "503",
+                                    "ud": "HTTPStatus"])
+    }
+
+    /// The handler fires through the static `PixelKit.fire`, so the pixel is captured where `PixelKit.shared` sends it.
+    private func errorParameters(ofPixelNamed name: String, firedBy action: () -> Void) -> [String: String]? {
+        var firedPixels: [String: [String: String]] = [:]
+        PixelKit.setUp(dryRun: false,
+                       appVersion: "1.0.0",
+                       session: "test",
+                       defaultHeaders: [:],
+                       defaults: UserDefaults(suiteName: "test_\(UUID().uuidString)")!) { firedName, _, parameters, _, _, completion in
+            firedPixels[firedName] = parameters
+            completion(true, nil)
+        }
+        defer { PixelKit.tearDown() }
+
+        action()
+
+        let errorKeys: Set = ["e", "d", "ue", "ud", "ue2", "ud2"]
+        return firedPixels[name]?.filter { errorKeys.contains($0.key) }
     }
 }
 

@@ -201,7 +201,7 @@ extension SyncErrorHandler {
             PixelKit.fire(modelType.patchPayloadCompressionFailedPixel, options: .parameters(["error": "\(errorCode)"]))
         case let syncError as SyncError:
             handleSyncError(syncError, modelType: modelType)
-            PixelKit.fire(modelType.syncFailedPixel.withError(syncError))
+            PixelKit.fire(modelType.syncFailedPixel.withError(syncError.syncFailedPixelError))
         case let settingsMetadataError as SettingsSyncMetadataSaveError:
             let underlyingError = settingsMetadataError.underlyingError
             let processedErrors = CoreDataErrorsParser.parse(error: underlyingError as NSError)
@@ -212,7 +212,7 @@ extension SyncErrorHandler {
             if nsError.domain != NSURLErrorDomain {
                 let processedErrors = CoreDataErrorsParser.parse(error: error as NSError)
                 let params = processedErrors.errorPixelParameters
-                PixelKit.fire(modelType.syncFailedPixel.withError(error), options: .parameters(params))
+                PixelKit.fire(modelType.syncFailedPixel.withError(error.syncFailedPixelError), options: .parameters(params))
             }
         }
         let modelTypeString = modelType.rawValue.capitalized

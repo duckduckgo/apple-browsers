@@ -328,6 +328,32 @@
         "type": "boolean",
         "enum": [true]
     },
+    "coreDataErrorCount": {
+        "key": "c",
+        "type": "integer",
+        "description": "Number of errors found by CoreDataErrorsParser. 1 for an error that does not come from Core Data"
+    },
+    "coreDataErrorCode": {
+        "key": "coreDataCode",
+        "type": "integer",
+        "description": "Code of the first error found by CoreDataErrorsParser. Repeats the reported error for an error that does not come from Core Data"
+    },
+    "coreDataErrorDomain": {
+        "key": "coreDataDomain",
+        "type": "string",
+        "description": "Domain of the first error found by CoreDataErrorsParser. Repeats the reported error for an error that does not come from Core Data",
+        "examples": ["NSCocoaErrorDomain"]
+    },
+    "coreDataErrorEntity": {
+        "key": "coreDataEntity",
+        "type": "string",
+        "description": "Name of the Core Data entity that failed validation or had a merge conflict, or 'empty'"
+    },
+    "coreDataErrorAttribute": {
+        "key": "coreDataAttribute",
+        "type": "string",
+        "description": "Name of the Core Data property that failed validation, or 'empty'"
+    },
     "underlyingErrorCode": {
         "keyPattern": "^ue[0-9]?$",
         "type": "integer",

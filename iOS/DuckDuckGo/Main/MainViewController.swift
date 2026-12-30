@@ -5311,13 +5311,29 @@ class MainViewController: UIViewController {
             subscriptionExperimentAttributionProvider: subscriptionExperimentAttributionProvider,
             onFlowEvent: onFlowEvent,
             onRequestDuckAIChat: { [weak self] modelID in self?.requestOnboardingDuckAIChat(modelID: modelID) ?? false })
+        weak var presentedFlowViewController: UIViewController?
         let viewController = UIHostingController(rootView: SubscriptionContainerViewFactory.makeView(
             for: .makePlanOrSubscribeFlow(redirectURLComponents: redirectURLComponents, dependencies: purchaseDependencies),
             context: context,
-            navigationCoordinator: subscriptionNavigationCoordinator
-        ).environment(\.isPaywallPresentedFromOnboarding, isPresentedFromOnboarding))
+            navigationCoordinator: subscriptionNavigationCoordinator,
+            baseButtonStyle: .back
+        ).environment(\.isPaywallPresentedFromOnboarding, isPresentedFromOnboarding)
+            .onReceive(subscriptionNavigationCoordinator.$shouldPopToAppSettings) { [weak self] shouldPop in
+                guard shouldPop, let presentedFlowViewController else { return }
+                self?.closeSubscriptionFlow(presentedFlowViewController)
+            })
+        presentedFlowViewController = viewController
         viewController.view.backgroundColor = UIColor(designSystemColor: .surface)
         return viewController
+    }
+
+    private func closeSubscriptionFlow(_ viewController: UIViewController) {
+        guard let navigationController = viewController.navigationController else { return }
+        if let index = navigationController.viewControllers.firstIndex(of: viewController), index > 0 {
+            navigationController.popToViewController(navigationController.viewControllers[index - 1], animated: true)
+        } else {
+            navigationController.dismiss(animated: true)
+        }
     }
 
     /// Dismisses whatever's presented, then opens Duck.ai chat from the subscription onboarding flow.

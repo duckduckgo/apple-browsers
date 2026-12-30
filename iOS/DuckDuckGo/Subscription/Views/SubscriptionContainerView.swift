@@ -40,7 +40,7 @@ struct SubscriptionContainerView: View {
     init(currentView: CurrentViewType,
          viewModel: SubscriptionContainerViewModel,
          featureFlagger: FeatureFlagger,
-         baseButtonStyle: SubscriptionNavigationButton.Style = .back) {
+         baseButtonStyle: SubscriptionNavigationButton.Style = .close) {
         _currentViewType = State(initialValue: currentView)
         self.viewModel = viewModel
         self.featureFlagger = featureFlagger
@@ -63,8 +63,7 @@ struct SubscriptionContainerView: View {
                 SubscriptionRestoreView(viewModel: restoreViewModel,
                                         emailViewModel: emailViewModel,
                                         currentView: $currentViewType,
-                                        featureFlagger: featureFlagger,
-                                        baseButtonStyle: baseButtonStyle)
+                                        featureFlagger: featureFlagger)
                 .environmentObject(subscriptionNavigationCoordinator)
             case .emailView:
                 SubscriptionEmailView(viewModel: emailViewModel,

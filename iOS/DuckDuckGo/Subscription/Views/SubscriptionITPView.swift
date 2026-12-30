@@ -36,7 +36,6 @@ struct SubscriptionITPView: View {
         
     @Environment(\.dismiss) var dismiss
     @StateObject var viewModel: SubscriptionITPViewModel
-    var baseButtonStyle: SubscriptionNavigationButton.Style = .back
 
     @State private var shouldShowNavigationBar = false
     @State private var isShowingActivityView = false
@@ -63,7 +62,7 @@ struct SubscriptionITPView: View {
             }
         }
         .edgesIgnoringSafeArea(.bottom)
-        .navigationBarBackButtonHidden(baseButtonStyle == .close || viewModel.canNavigateBack)
+        .navigationBarBackButtonHidden(true)
         .navigationBarTitleDisplayMode(.inline)
         .tint(Color(designSystemColor: .textPrimary))
         
@@ -113,7 +112,7 @@ struct SubscriptionITPView: View {
             SubscriptionNavigationButton(style: .back) {
                 Task { await viewModel.navigateBack() }
             }
-        } else if baseButtonStyle == .close {
+        } else {
             SubscriptionNavigationButton(style: .close) { dismiss() }
         }
     }

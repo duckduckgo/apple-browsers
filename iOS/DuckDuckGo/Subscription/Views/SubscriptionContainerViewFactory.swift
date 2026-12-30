@@ -75,7 +75,7 @@ enum SubscriptionContainerViewFactory {
     static func makeView(for flow: SubscriptionFlow,
                          context: SubscriptionFlowContext,
                          navigationCoordinator: SubscriptionNavigationCoordinator,
-                         baseButtonStyle: SubscriptionNavigationButton.Style = .back) -> some View {
+                         baseButtonStyle: SubscriptionNavigationButton.Style = .close) -> some View {
         SubscriptionContainerView(currentView: flow.containerView,
                                   viewModel: makeViewModel(for: flow, context: context),
                                   featureFlagger: context.featureFlagger,

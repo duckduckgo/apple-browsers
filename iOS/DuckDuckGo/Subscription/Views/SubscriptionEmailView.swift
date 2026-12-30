@@ -29,7 +29,7 @@ struct SubscriptionEmailView: View {
     @StateObject var viewModel: SubscriptionEmailViewModel
 
     let featureFlagger: FeatureFlagger
-    var baseButtonStyle: SubscriptionNavigationButton.Style = .back
+    var baseButtonStyle: SubscriptionNavigationButton.Style = .close
 
     @EnvironmentObject var subscriptionNavigationCoordinator: SubscriptionNavigationCoordinator
     @Environment(\.dismiss) var dismiss

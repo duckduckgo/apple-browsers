@@ -128,8 +128,7 @@ struct SubscriptionCancellationFlowView: View {
     var body: some View {
         SubscriptionContainerView(currentView: .subscriptionFlowView,
                                   viewModel: containerViewModel,
-                                  featureFlagger: featureFlagger,
-                                  baseButtonStyle: .close)
+                                  featureFlagger: featureFlagger)
             .subscriptionOnboardingInfoSheet(item: $model.featureInfoItem)
     }
 }

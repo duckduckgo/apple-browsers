@@ -36,7 +36,7 @@ struct SubscriptionFlowView: View {
     @State private var isShowingDBP = false
     @State private var isShowingNetP = false
     @Binding var currentView: SubscriptionContainerView.CurrentViewType
-    var baseButtonStyle: SubscriptionNavigationButton.Style = .back
+    var baseButtonStyle: SubscriptionNavigationButton.Style = .close
     
     // Local View State
     @State private var errorMessageType: SubscriptionTransactionErrorAlert.MessageType = .general

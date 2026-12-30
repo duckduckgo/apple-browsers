@@ -716,6 +716,7 @@ class MainViewController: UIViewController {
     }
     var isParkingUnifiedToggleInput = false
     var browserTabMentionSuggestionsController: BrowserTabMentionSuggestionsController?
+    private var iPadOmnibarTabMentionSuggestionsController: IPadOmnibarTabMentionSuggestionsController?
     var newChatHintsPresenter: NewChatHintsPresenter?
     var unifiedInputStateStore: UnifiedInputStateStore?
     var isPaidAIChatEnabledForSwipe = false
@@ -1569,6 +1570,9 @@ class MainViewController: UIViewController {
                 tray: controller,
                 host: self,
                 navigationDelegate: self)
+            if let omniBar = viewCoordinator.omniBar as? DefaultOmniBarViewController {
+                iPadOmnibarTabMentionSuggestionsController = IPadOmnibarTabMentionSuggestionsController(omniBar: omniBar, parentView: view)
+            }
         }
 
         observeHomePageMessageChanges()
@@ -4735,6 +4739,7 @@ class MainViewController: UIViewController {
         updatePresentedToolbarMenuTip(for: currentBarsVisibility)
         reanchorAITabCollapsedFooterIfNeeded()
         browserTabMentionSuggestionsController?.updateLayout()
+        iPadOmnibarTabMentionSuggestionsController?.updateLayout()
         updateWindowedAddressBarCorners()
         newTabPageViewController?.refreshContextualOnboardingDialogLayout()
         bringFindInPageToFrontIfNeeded()
@@ -7213,6 +7218,17 @@ extension MainViewController: OmniBarDelegate {
         refreshPopoverSuggestions()
     }
 
+    func onTabMentionSuggestionsChanged(_ suggestions: [MultiTabMentionController.Suggestion]?) {
+        iPadOmnibarTabMentionSuggestionsController?.show(suggestions, isFireTab: isCurrentTabFireTab())
+        // A collapse closes the list too, after the popover was torn down; refreshing then would rebuild it.
+        guard isIPadOmnibarExpanded else { return }
+        refreshPopoverSuggestions()
+    }
+
+    private var isIPadOmnibarExpanded: Bool {
+        (viewCoordinator.omniBar as? OmniBarViewController)?.expandableBarView?.isSearchAreaExpanded ?? false
+    }
+
     // Arrow keys in Duck.ai mode drive the unified Duck.ai popover (recents + URL hits + Search row).
     func isAIChatSuggestionsNavigationAvailable() -> Bool {
         guard isModeToggleInAIChatMode, !viewCoordinator.suggestionTrayContainer.isHidden else { return false }
@@ -8284,7 +8300,8 @@ extension MainViewController: OmniBarDelegate {
             hasFavorites: suggestionTrayController?.canShow(for: .favorites) ?? false,
             fieldText: fieldText,
             pageURL: currentTab?.url?.absoluteString,
-            userHasEditedText: omnibarHasUserEdit)
+            userHasEditedText: omnibarHasUserEdit,
+            isTabMentionListOpen: (viewCoordinator.omniBar as? DefaultOmniBarViewController)?.isTabMentionListOpen ?? false)
     }
 
     private func currentOmnibarPageKind() -> IPadOmnibarFocusModel.PageKind {
@@ -8309,6 +8326,7 @@ extension MainViewController: OmniBarDelegate {
     }
 
     func onOmniBarExpandedContentSizeChanged() {
+        iPadOmnibarTabMentionSuggestionsController?.updateLayout()
         // The expanded input grew or shrank (an attachment was added/removed) while a Duck.ai popover
         // is anchored beneath it — re-apply the inset so it follows instead of leaving a gap.
         guard isPad, isPopoverVisible, isModeToggleInAIChatMode else { return }
@@ -8469,9 +8487,7 @@ extension MainViewController: PopoverSuggestionsHosting {
     }
 
     func showPopoverDuckAIList(query: String) {
-        let isDuckAIInputExpanded = (viewCoordinator.omniBar as? OmniBarViewController)?
-            .expandableBarView?.isSearchAreaExpanded ?? false
-        guard isDuckAIInputExpanded else {
+        guard isIPadOmnibarExpanded else {
             hidePopover()
             return
         }

@@ -67,6 +67,8 @@ final class DefaultOmniBarViewController: OmniBarViewController {
     private var reasoningPickerController: IPadOmnibarReasoningPickerController?
     private var toolPickerController: IPadOmnibarToolPickerController?
     private var attachmentController: IPadOmnibarAttachmentController?
+    private var tabMentionController: MultiTabMentionController?
+    private(set) var isTabMentionListOpen = false
     private var usageWarningController: IPadOmnibarUsageWarningController?
     private var isUpdatedCreateImageEnabled = false
     private let termsOfServiceStore: DuckAiTermsOfServiceStore
@@ -202,6 +204,8 @@ final class DefaultOmniBarViewController: OmniBarViewController {
             if isExpanded {
                 self.restoreIPadDraft()
                 self.refreshFooterMessage(animated: true)
+            } else {
+                self.dismissTabMentions()
             }
             self.omniDelegate?.onOmniBarExpandedStateChanged(isExpanded: isExpanded)
             if !isExpanded {
@@ -436,6 +440,7 @@ final class DefaultOmniBarViewController: OmniBarViewController {
         modeToggleTextModel.endTransition()
         omniBarView.aiChatTextView.resignFirstResponder()
         endEditing()
+        dismissTabMentions()
         moveModelSelection(from: iPadDraft, to: draft)
         iPadDraft = draft
         iPadDraftTab = tab
@@ -449,6 +454,7 @@ final class DefaultOmniBarViewController: OmniBarViewController {
         iPadDraft.text = ""
         modeToggleTextModel.updateText("")
         super.onClearButtonPressed()
+        dismissTabMentions()
         aiChatTextDidChange()
     }
 
@@ -865,7 +871,9 @@ extension DefaultOmniBarViewController {
         attachmentControllerInstance.pageTypeProvider = { [weak self] in self?.iPadDraftTab?.promptPageType }
         attachmentControllerInstance.onTabCandidatesChanged = { [weak self] in
             self?.refreshAttachButton()
+            self?.tabMentionController?.refresh()
         }
+        setUpTabMentions(attachmentController: attachmentControllerInstance)
         attachmentControllerInstance.bindDraft(iPadDraft, tabAttachmentSource: iPadDraftTab.flatMap { omniDelegate?.omnibarTabAttachmentSource(for: $0) })
         attachmentControllerInstance.presenterProvider = { [weak self] in
             self?.view.window?.windowScene?.keyWindow?.rootViewController
@@ -963,7 +971,38 @@ extension DefaultOmniBarViewController {
         }
         usageWarningController?.onInputBlockChanged = { [weak self] blocked in
             self?.omniBarView.isInputBlockedByUsageLimit = blocked
+            if blocked { self?.dismissTabMentions() }
         }
+    }
+
+    private func setUpTabMentions(attachmentController: IPadOmnibarAttachmentController) {
+        let controller = MultiTabMentionController(environment: .init(
+            isEnabled: { [weak self, weak attachmentController] in
+                guard let self, let attachmentController else { return false }
+                return omniBarView.isSearchAreaExpanded && attachmentController.canUseTabAttachments && !omniBarView.isInputBlockedByUsageLimit
+            },
+            tabs: { [weak attachmentController] in attachmentController?.tabAttachmentCandidates ?? [] },
+            attachedTabIds: { [weak attachmentController] in attachmentController?.attachedTabIDs ?? [] },
+            canAttach: { [weak attachmentController] in attachmentController?.canAttachTab(withID: $0) ?? false },
+            attachTab: { [weak attachmentController] in
+                attachmentController?.setTabAttachment($0, isAttached: true, origin: .mention).isSuccessful ?? false
+            }
+        ))
+        controller.onSuggestionsChanged = { [weak self] suggestions in
+            // The controller also reports `nil` for every edit outside a mention.
+            guard let self, suggestions != nil || isTabMentionListOpen else { return }
+            isTabMentionListOpen = suggestions != nil
+            omniDelegate?.onTabMentionSuggestionsChanged(suggestions)
+        }
+        tabMentionController = controller
+    }
+
+    func selectTabMention(_ candidate: MultiTabAttachmentCandidate) {
+        tabMentionController?.accept(candidate)
+    }
+
+    func dismissTabMentions() {
+        tabMentionController?.dismiss()
     }
 
     /// Stops the cheaper-model suggestion offering a model that can't take the current draft, as on iPhone.
@@ -1258,6 +1297,7 @@ extension DefaultOmniBarViewController {
         usageWarningController?.refresh()
         refreshFooterMessage(animated: true)
         omniDelegate?.onOmniBarExpandedContentSizeChanged()
+        tabMentionController?.refresh()
     }
 }
 
@@ -1313,11 +1353,13 @@ extension DefaultOmniBarViewController: UITextViewDelegate {
         }
 
         aiChatTextDidChange()
+        tabMentionController?.textDidChange(in: textView)
     }
 
     func textViewDidChangeSelection(_ textView: UITextView) {
         // Moving the caret in the text (e.g. tapping back into the field) dismisses the keyboard suggestion highlight.
         omniDelegate?.onAIChatSuggestionsClearHighlight()
+        tabMentionController?.selectionDidChange(in: textView)
     }
 
     func textViewDidEndEditing(_ textView: UITextView) {

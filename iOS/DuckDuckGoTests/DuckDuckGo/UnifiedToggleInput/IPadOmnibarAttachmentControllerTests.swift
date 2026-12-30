@@ -502,6 +502,72 @@ final class IPadOmnibarAttachmentControllerTests: XCTestCase {
         XCTAssertEqual(contexts.map(\.tabId), [nil, "recent"])
     }
 
+    func testWhenEveryTabIsDeliveredThenOnlyTabsSentIsReported() async throws {
+        let pixels = PixelKitMock()
+
+        try await submitTabs(["one", "two"], unreadable: [], pageType: .website, pixels: pixels)
+
+        XCTAssertEqual(submissionPixels(pixels), [
+            .init(name: "aichat_unified_input_tabs_sent",
+                  parameters: ["surface": "address_bar", "page_type": "website", "payload_tab_count": "some"])
+        ])
+    }
+
+    func testWhenSomeTabsAreMissingThenTheDeliveredCountAndAPartialSubmissionAreReported() async throws {
+        let pixels = PixelKitMock()
+
+        try await submitTabs(["one", "two"], unreadable: ["two"], pageType: .ntp, pixels: pixels)
+
+        XCTAssertEqual(submissionPixels(pixels), [
+            .init(name: "aichat_unified_input_tabs_sent",
+                  parameters: ["surface": "address_bar", "page_type": "ntp", "payload_tab_count": "one"]),
+            .init(name: "aichat_unified_input_tabs_submission_incomplete",
+                  parameters: ["surface": "address_bar", "page_type": "ntp", "outcome": "partial"])
+        ])
+    }
+
+    func testWhenEveryTabIsMissingThenOnlyAnIncompleteSubmissionIsReported() async throws {
+        let pixels = PixelKitMock()
+
+        try await submitTabs(["one", "two"], unreadable: ["one", "two"], pageType: .website, pixels: pixels)
+
+        XCTAssertEqual(submissionPixels(pixels), [
+            .init(name: "aichat_unified_input_tabs_submission_incomplete",
+                  parameters: ["surface": "address_bar", "page_type": "website", "outcome": "all"])
+        ])
+    }
+
+    func testWhenThePromptHasNoTabsThenNoTabSubmissionIsReported() {
+        let pixels = PixelKitMock()
+        let sut = makeTabController(tabs: [makeTab(id: "one")], pixelFiring: pixels)
+
+        XCTAssertNil(sut.takeTabAttachmentRequest())
+        XCTAssertTrue(submissionPixels(pixels).isEmpty)
+    }
+
+    func testWhenTheAddressBarClosesBeforeDeliveryThenTheOriginalPageIsReported() async throws {
+        let pixels = PixelKitMock()
+        var pageType = UnifiedToggleInputPromptPageType.website
+        weak var closedController: IPadOmnibarAttachmentController?
+
+        let request = try {
+            let controller = try makeControllerWithAttachedTabs(["one"], unreadable: [], pixels: pixels)
+            controller.pageTypeProvider = { pageType }
+            closedController = controller
+            return try XCTUnwrap(controller.takeTabAttachmentRequest())
+        }()
+        pageType = .duckAI
+        sut = nil
+        XCTAssertNil(closedController)
+        XCTAssertTrue(submissionPixels(pixels).isEmpty)
+        try await deliver(request)
+
+        XCTAssertEqual(submissionPixels(pixels), [
+            .init(name: "aichat_unified_input_tabs_sent",
+                  parameters: ["surface": "address_bar", "page_type": "website", "payload_tab_count": "one"])
+        ])
+    }
+
     func testRecentTabsStayInTheBrowsingModeOfTheNewTab() throws {
         let tabs = [makeTab(id: "normal"), makeTab(id: "fire", fire: true)]
 
@@ -545,6 +611,57 @@ final class IPadOmnibarAttachmentControllerTests: XCTestCase {
                                                                   tabsProvider: { tabs }, pageProvider: pageProvider))
         sut = controller
         return controller
+    }
+
+    private struct SubmissionPixel: Equatable {
+        let name: String
+        let parameters: [String: String]?
+    }
+
+    private func submissionPixels(_ pixels: PixelKitMock) -> [SubmissionPixel] {
+        pixels.actualFireCalls
+            .filter { $0.pixel.name.hasPrefix("aichat_unified_input_tabs_") && $0.frequency == .dailyAndCount }
+            .map { SubmissionPixel(name: $0.pixel.name, parameters: $0.pixel.parameters) }
+    }
+
+    private func submitTabs(_ ids: [TabUID], unreadable: Set<TabUID>, pageType: UnifiedToggleInputPromptPageType,
+                            pixels: PixelKitMock) async throws {
+        let controller = try makeControllerWithAttachedTabs(ids, unreadable: unreadable, pixels: pixels)
+        controller.pageTypeProvider = { pageType }
+        try await deliver(try XCTUnwrap(controller.takeTabAttachmentRequest()))
+    }
+
+    private func makeControllerWithAttachedTabs(_ ids: [TabUID], unreadable: Set<TabUID>,
+                                                pixels: PixelKitMock) throws -> IPadOmnibarAttachmentController {
+        guard #available(iOS 16, *) else { throw XCTSkip("UIAction.performWithSender requires iOS 16") }
+        let navigation = UUID()
+        let controller = makeTabController(tabs: ids.map { makeTab(id: $0) }, pixelFiring: pixels) { tab in
+            guard let link = tab.link else { return nil }
+            let identity = MultiTabAttachmentPage.Identity(webView: ObjectIdentifier(tab), navigation: navigation)
+            return MultiTabAttachmentPage(state: {
+                .init(identity: identity, url: link.url, isLoading: false, isLoaded: true, isAttachable: true)
+            }, changes: Empty().eraseToAnyPublisher(), collect: { url, _ in
+                guard !unreadable.contains(tab.uid) else { return .empty }
+                return .collected(AIChatPageContextData(title: link.displayTitle, favicon: [], url: url.absoluteString,
+                                                       content: "Page content", truncated: false, fullContentLength: 12))
+            })
+        }
+        for id in ids {
+            try XCTUnwrap(recentTabActions(in: controller).first { $0.title == id }).performWithSender(nil, target: nil)
+        }
+        return controller
+    }
+
+    /// Collects the tabs, then hands the prompt to the chat page, as a submission from the address bar does.
+    private func deliver(_ request: MultiTabAttachmentRequest) async throws {
+        var preparation: AIChatInitialPromptPreparation?
+        let delivery = await withCheckedContinuation { continuation in
+            preparation = AIChatInitialPromptPreparation(prompt: .queryPrompt("Compare", autoSubmit: true), request: request) {
+                continuation.resume(returning: $0)
+            }
+        }
+        withExtendedLifetime(preparation) {}
+        XCTAssertNotNil(try XCTUnwrap(delivery).consume())
     }
 
     private func makeTab(id: TabUID, fire: Bool = false, lastViewed: Date? = nil) -> Tab {

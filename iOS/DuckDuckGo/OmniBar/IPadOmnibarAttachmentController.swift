@@ -458,11 +458,25 @@ final class IPadOmnibarAttachmentController {
             }
             return preparation
         }
-        guard let request = tabAttachmentContext.makeRequest(preparations: preparations) else {
+        guard let request = tabAttachmentContext.makeRequest(
+            preparations: preparations,
+            didDispatch: makePixelReporter().makeTabSubmissionReporter(requestedTabCount: preparations.count)) else {
             return nil
         }
         tabAttachmentPreparations.removeAll()
         return request
+    }
+
+    /// iPhone's reporter, so both devices follow the same rules. Tab submissions read only the surface and the page type.
+    private func makePixelReporter() -> UTIPixelReporter {
+        UTIPixelReporter(firing: UTIPixelFiring(pixelKit: { [pixelFiring] in pixelFiring }), context: { [pageTypeProvider] in
+            UTIPixelContext(surface: .addressBar,
+                            isDuckAISurfaceForAttribution: false,
+                            inputMode: .aiChat,
+                            isToggleVisible: true,
+                            pageType: pageTypeProvider?() ?? .unknown,
+                            duckAIEntrySource: nil)
+        })
     }
 
     /// Whether any pending attachment failed validation. The iPhone flow blocks submission while

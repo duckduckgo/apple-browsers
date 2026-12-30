@@ -56,6 +56,7 @@ final class IdentityTheftRestorationPagesFeature: Subfeature, ObservableObject {
     lazy var messageOriginPolicy: MessageOriginPolicy = .only(rules: [
         HostnameMatchingRule.makeExactRule(for: subscriptionManager.url(for: .identityTheftRestoration)) ?? .exact(hostname: OriginDomains.duckduckgo)
     ])
+    let messageFramePolicy: MessageFramePolicy = .mainFrame
 
     var originalMessage: WKScriptMessage?
 

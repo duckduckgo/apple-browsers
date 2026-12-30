@@ -190,6 +190,7 @@ final class MockAIChatPreferencesStorage: AIChatPreferencesStorage {
 
     var pageSummariesModel: AIChatPageSummariesModel = .duckAI
     var hasSavedPageSummariesModel = false
+    func removeSavedPageSummariesModel() { hasSavedPageSummariesModel = false }
     var pageSummariesModelPublisher: AnyPublisher<AIChatPageSummariesModel, Never> {
         Empty().eraseToAnyPublisher()
     }

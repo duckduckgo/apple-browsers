@@ -101,6 +101,7 @@ class MockAIChatPreferencesStorage: AIChatPreferencesStorage {
     var hasAcceptedTermsAndConditions: Bool = false
     var pageSummariesModel: AIChatPageSummariesModel = .duckAI
     var hasSavedPageSummariesModel = false
+    func removeSavedPageSummariesModel() { hasSavedPageSummariesModel = false }
 
     let pageSummariesModelPublisher: AnyPublisher<AIChatPageSummariesModel, Never> = Empty().eraseToAnyPublisher()
     let isAIFeaturesEnabledPublisher: AnyPublisher<Bool, Never> = Empty().eraseToAnyPublisher()

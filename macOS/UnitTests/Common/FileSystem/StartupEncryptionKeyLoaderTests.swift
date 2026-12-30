@@ -183,4 +183,14 @@ struct StartupEncryptionKeyLoaderTests {
         _ = harness.load()
         #expect(harness.store.writeCount == 0)
     }
+
+    @available(iOS 16, macOS 13, *)
+    @Test("The alert shows the Keychain error code only when there is one", .timeLimit(.minutes(1)))
+    func alertMessage() {
+        let withCode = EncryptionKeyUnavailableAlert.message(for: EncryptionKeyStoreError.readFailed(errSecAuthFailed))
+        let withoutCode = EncryptionKeyUnavailableAlert.message(for: EncryptionKeyStoreError.cannotTransformDataToString(errSecSuccess))
+
+        #expect(withCode.hasSuffix("(\(errSecAuthFailed))"))
+        #expect(withoutCode == UserText.encryptionKeyUnavailableMessage)
+    }
 }

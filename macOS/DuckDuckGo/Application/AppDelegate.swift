@@ -3135,8 +3135,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             shouldTryAgain: { error in
                 startupProfiler.invalidate()
                 Logger.general.error("App Encryption Key could not be read: \(error.localizedDescription)")
-                NSApp.activate(ignoringOtherApps: true)
-                return NSAlert.encryptionKeyUnavailable(error: error).runModal() == .OK
+                return EncryptionKeyUnavailableAlert.runModal(error: error)
             }
         )
 

@@ -42,6 +42,16 @@ final class MultiTabMentionSuggestionsView: UIView {
     var onSelect: ((MultiTabAttachmentCandidate) -> Void)?
     var onDismiss: (() -> Void)?
 
+    /// Gives the list the opaque fill of a Fire tab's address bar. Glass would take the color of the page behind it.
+    var usesFireFieldSurface = false {
+        didSet {
+            guard usesFireFieldSurface != oldValue else { return }
+            // Only the rows are forced dark, so the fill resolves for the system appearance, as in the address bar.
+            tableView.overrideUserInterfaceStyle = usesFireFieldSurface ? .dark : .unspecified
+            updateSurfaceAppearance()
+        }
+    }
+
     var preferredContentHeight: CGFloat { CGFloat(suggestions.count) * tableView.rowHeight }
     var minimumVisibleHeight: CGFloat { tableView.rowHeight }
 
@@ -97,6 +107,7 @@ final class MultiTabMentionSuggestionsView: UIView {
 
     override func layoutSubviews() {
         super.layoutSubviews()
+        updateFireFieldCorners()
         updateOuterShadowMask()
         tableView.isScrollEnabled = CGFloat(suggestions.count) * tableView.rowHeight > bounds.height
     }
@@ -202,7 +213,7 @@ final class MultiTabMentionSuggestionsView: UIView {
 
     @objc private func updateSurfaceAppearance() {
         guard !isDismissing else { return }
-        if #available(iOS 26.0, *), !UIAccessibility.isReduceTransparencyEnabled {
+        if #available(iOS 26.0, *), !UIAccessibility.isReduceTransparencyEnabled, !usesFireFieldSurface {
             glassView.cornerConfiguration = .corners(radius: .fixed(Metrics.cornerRadius))
             glassView.effect = UIGlassEffect(style: .regular)
             contentView.backgroundColor = .clear
@@ -213,11 +224,23 @@ final class MultiTabMentionSuggestionsView: UIView {
             shadowView.isHidden = !showsGlassShadow
         } else {
             glassView.effect = nil
-            contentView.backgroundColor = UIColor(designSystemColor: .surfaceSecondary)
+            let fill = usesFireFieldSurface
+                ? UIColor(singleUseColor: .fireModeFieldBackground)
+                : UIColor(designSystemColor: .surfaceSecondary)
+            contentView.backgroundColor = fill
+            shadowView.backgroundColor = fill
             shadowView.layer.cornerCurve = .continuous
             shadowView.layer.mask = nil
             shadowView.isHidden = false
         }
+    }
+
+    /// A layer draws pointed ends when its radius is more than half its height, as with a single row. Glass rounds them itself.
+    private func updateFireFieldCorners() {
+        guard usesFireFieldSurface else { return }
+        let radius = min(Metrics.cornerRadius, bounds.height / 2)
+        contentView.layer.cornerRadius = radius
+        shadowView.layer.cornerRadius = radius
     }
 
     private func updateOuterShadowMask() {

@@ -331,13 +331,21 @@ final class IPadOmnibarAttachmentController {
         )
     }
 
+    // MARK: - Tab attachments
+
+    var canUseTabAttachments: Bool { maximumTabAttachmentCount != nil }
+
+    var attachedTabIDs: Set<TabUID> { attachmentPolicy.selectedTabIDs }
+
+    func canAttachTab(withID id: TabUID) -> Bool { attachmentPolicy.canAttachTab(withID: id) }
+
     private var maximumTabAttachmentCount: Int? {
         guard tabAttachmentSource != nil, isTabSelectionAllowed?() == true,
               case .available(let count) = tabAttachmentFeature?.state else { return nil }
         return count
     }
 
-    private var tabAttachmentCandidates: [MultiTabAttachmentCandidate] {
+    var tabAttachmentCandidates: [MultiTabAttachmentCandidate] {
         guard let maximumTabAttachmentCount, maximumTabAttachmentCount > 0 else { return [] }
         return tabAttachmentSource?.candidates() ?? []
     }
@@ -355,8 +363,8 @@ final class IPadOmnibarAttachmentController {
         attachmentsStripView?.removeAttachment(id: attachment.id, isUserInitiated: isUserInitiated)
     }
 
-    private func setTabAttachment(_ candidate: MultiTabAttachmentCandidate, isAttached: Bool,
-                                  origin: TabAttachmentOrigin) -> TabAttachmentSelectionResult {
+    func setTabAttachment(_ candidate: MultiTabAttachmentCandidate, isAttached: Bool,
+                          origin: TabAttachmentOrigin) -> TabAttachmentSelectionResult {
         let existing = currentAttachments.compactMap(\.tabAttachment).first { $0.tabId == candidate.tabId }
         if !isAttached, let existing {
             removeTabAttachment(existing, isUserInitiated: true)

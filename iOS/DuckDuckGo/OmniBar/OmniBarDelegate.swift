@@ -127,6 +127,10 @@ protocol OmniBarDelegate: AnyObject {
     /// Called when text changes in the AI Chat text view (iPad tab mode), for filtering chat history suggestions.
     func onAIChatQueryUpdated(_ query: String)
 
+    /// The `@` tab list opened, changed its rows, or closed (`nil`) in the expanded iPad input.
+    @MainActor
+    func onTabMentionSuggestionsChanged(_ suggestions: [MultiTabMentionController.Suggestion]?)
+
     // MARK: - Experimental Address Bar
     func onExperimentalAddressBarTapped()
     func onExperimentalAddressBarClearPressed()
@@ -267,6 +271,7 @@ extension OmniBarDelegate {
     func onOmniBarFooterLinkTapped(_ url: URL) {}
 
     func onAIChatQueryUpdated(_ query: String) {}
+    func onTabMentionSuggestionsChanged(_ suggestions: [MultiTabMentionController.Suggestion]?) {}
 
     // Default no-op implementations for experimental address bar pixel hooks
     func onExperimentalAddressBarTapped() {}

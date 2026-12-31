@@ -36,13 +36,18 @@ public final class SiteLoadingPerformanceSubfeature: Subfeature {
     public weak var broker: UserScriptMessageBroker?
 
     private let samplePercentage: Int
+    private let reportsBenchmarkSiteLCP: Bool
     private let pixelFire: (PixelKit.Event, PixelKit.Frequency) -> Void
 
+    /// - Parameter reportsBenchmarkSiteLCP: Also fire the unsampled `site_loading_benchmark_lcp` pixel
+    ///   for homepage loads of the LCP benchmark sites. Only iOS defines that pixel.
     public init(samplePercentage: Int = 2,
+                reportsBenchmarkSiteLCP: Bool = false,
                 pixelFire: @escaping (PixelKit.Event, PixelKit.Frequency) -> Void = { event, frequency in
                     PixelKit.fire(event, frequency: frequency)
                 }) {
         self.samplePercentage = samplePercentage
+        self.reportsBenchmarkSiteLCP = reportsBenchmarkSiteLCP
         self.pixelFire = pixelFire
     }
 
@@ -51,6 +56,7 @@ public final class SiteLoadingPerformanceSubfeature: Subfeature {
         return expandedPerformanceMetricsResult
     }
 
+    @MainActor
     public func expandedPerformanceMetricsResult(params: Any, original: WKScriptMessage) async throws -> Encodable? {
         guard let payload = params as? [String: Any],
               let metrics = payload["metrics"] as? [String: Any] else {
@@ -61,6 +67,14 @@ public final class SiteLoadingPerformanceSubfeature: Subfeature {
         let privacyAwareMetrics = rawMetrics.privacyAwareMetrics()
         let pixel = SiteLoadingPerformancePixel.performanceMetricsReceived(metrics: privacyAwareMetrics)
         pixelFire(pixel, .sample(percentage: samplePercentage))
+
+        // Content Scope Scripts only sends these metrics from the main frame, so the web view's URL is the measured page.
+        if reportsBenchmarkSiteLCP,
+           let lcp = privacyAwareMetrics.largestContentfulPaintMs,
+           let url = original.webView?.url,
+           BenchmarkSiteLCPPixel.isBenchmarkHomepage(url) {
+            pixelFire(BenchmarkSiteLCPPixel.largestContentfulPaint(milliseconds: lcp), .standard)
+        }
         return nil
     }
 

@@ -120,7 +120,8 @@ extension XCUIApplication {
         }
 
         let isClipped = !item.exists || !menu.frame.contains(item.frame)
-        if isClipped, Date() < deadline {
+        // Swipe even when slow queries used up the deadline. Without the swipe the row can never appear.
+        if isClipped {
             menu.swipeUp()
         }
 

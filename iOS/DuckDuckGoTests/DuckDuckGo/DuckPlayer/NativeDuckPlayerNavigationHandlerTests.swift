@@ -327,6 +327,33 @@ final class NativeDuckPlayerNavigationHandlerTests: XCTestCase {
         XCTAssertEqual(sut.lastHandledVideoID, "9h0i1j2k3l4")
     }
 
+    func testWhenTabAppearsWithWatchLinkBeforeItsFirstURLChangeInAutoModeThenDuckPlayerOpens() {
+        mockFeatureFlagger.enabledFeatures = [.duckPlayer]
+        playerSettings.nativeUIYoutubeMode = .auto
+        let url = URL(string: "https://m.youtube.com/watch?v=jNQXAC9IVRw")!
+        let tab = TabViewController.fake(link: Link(title: nil, url: url))
+
+        sut.updateDuckPlayerForWebViewAppearance(tab)
+        let result = sut.handleURLChange(webView: mockWebView, previousURL: url, newURL: url, isNavigationError: false)
+
+        XCTAssertEqual(result, .handled(.duckPlayerEnabled))
+        XCTAssertTrue(sut.isDuckPlayerPresented)
+    }
+
+    func testWhenTabReappearsOnAHandledVideoThenThePillIsShownAgain() {
+        mockFeatureFlagger.enabledFeatures = [.duckPlayer]
+        playerSettings.nativeUIYoutubeMode = .ask
+        let url = URL(string: "https://m.youtube.com/watch?v=jNQXAC9IVRw")!
+        let tab = TabViewController.fake(link: Link(title: nil, url: url))
+        _ = sut.handleURLChange(webView: mockWebView, previousURL: nil, newURL: url, isNavigationError: false)
+
+        sut.updateDuckPlayerForWebViewDisappearance(tab)
+        XCTAssertFalse(sut.isDuckPlayerPillPresented)
+        sut.updateDuckPlayerForWebViewAppearance(tab)
+
+        XCTAssertTrue(sut.isDuckPlayerPillPresented)
+    }
+
     // MARK: - handleDuckNavigation Tests
 
     func testHandleDuckNavigation_LoadsYouTubeURL() {

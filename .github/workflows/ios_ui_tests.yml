@@ -15,13 +15,14 @@ on:
   workflow_dispatch:
     inputs:
       scale:
-        description: "pilot = 1 attempt per cell. full = the whole comparison. passwords = 40 production attempts per arm."
+        description: "pilot = 1 attempt per cell. full = the whole comparison. passwords = 40 production attempts per arm. passcode-start = the fixed tests with the passcode screen left running or closed."
         type: choice
         default: pilot
         options:
         - pilot
         - full
         - passwords
+        - passcode-start
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}-ios-ui-tests
@@ -61,9 +62,13 @@ jobs:
           ]
           if os.environ["SCALE"] == "passwords":
               cells = [("autofill", autofill, "iphone", "production", 40, 40)]
+          arms = ("original", "fixed")
+          if os.environ["SCALE"] == "passcode-start":
+              cells = [("autofill", autofill, "iphone", "production", 40, 40)]
+              arms = ("closed", "fixed")
           attempts = []
           for name, selector, device, mode, original, fixed in cells:
-              for arm, count in (("original", original), ("fixed", fixed)):
+              for arm, count in zip(arms, (original, fixed)):
                   if os.environ["SCALE"] == "pilot":
                       count = min(count, 1)
                   for i in range(count):
@@ -178,7 +183,7 @@ jobs:
 
     # The same commands as the fix in ios_run_ui_test.yml.
     - name: Start the system passcode screen
-      if: matrix.arm == 'fixed' && matrix.device == 'iphone'
+      if: matrix.arm != 'original' && matrix.device == 'iphone'
       env:
         SIMULATOR_UDID: ${{ steps.simulator.outputs.udid }}
       run: |
@@ -187,10 +192,23 @@ jobs:
           echo "::warning::The system passcode screen is not running. The first authentication prompt may time out."
         fi
 
+    # The same build and start as the fixed arm. The only difference is that the passcode screen is not already running.
+    - name: Close the system passcode screen
+      if: matrix.arm == 'closed'
+      env:
+        SIMULATOR_UDID: ${{ steps.simulator.outputs.udid }}
+      run: |
+        xcrun simctl terminate "$SIMULATOR_UDID" com.apple.LocalAuthenticationUIService
+        sleep 1
+        if xcrun simctl spawn "$SIMULATOR_UDID" launchctl list | grep -E '^[0-9]+[[:space:]].*LocalAuthenticationUIService'; then
+          echo "::error::The system passcode screen is still running."
+          exit 1
+        fi
+
     - name: Download build products
       uses: actions/download-artifact@v7
       with:
-        name: stress-build-${{ matrix.arm }}
+        name: stress-build-${{ matrix.arm == 'original' && 'original' || 'fixed' }}
         path: iOS/build-artifact
 
     - name: Run one attempt

@@ -15,12 +15,13 @@ on:
   workflow_dispatch:
     inputs:
       scale:
-        description: "pilot = 1 attempt per cell. full = the whole comparison."
+        description: "pilot = 1 attempt per cell. full = the whole comparison. passwords = 40 production attempts per arm."
         type: choice
         default: pilot
         options:
         - pilot
         - full
+        - passwords
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}-ios-ui-tests
@@ -58,6 +59,8 @@ jobs:
               ("iphone-duckai", iphone, "iphone", "production", 0, 10),
               ("iphone-duckai", iphone, "iphone", "internal", 0, 10),
           ]
+          if os.environ["SCALE"] == "passwords":
+              cells = [("autofill", autofill, "iphone", "production", 40, 40)]
           attempts = []
           for name, selector, device, mode, original, fixed in cells:
               for arm, count in (("original", original), ("fixed", fixed)):

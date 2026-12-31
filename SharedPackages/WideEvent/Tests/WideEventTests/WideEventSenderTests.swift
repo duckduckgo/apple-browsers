@@ -429,6 +429,33 @@ final class WideEventSenderTests: XCTestCase {
         XCTAssertNil(parameters["feature.data.error.underlying_code"])
     }
 
+    func testWideEventPixelKitEventCarriesNoPixelKitError() {
+        let event = WideEventPixelKitEvent(name: "m_test_wide_event", parameters: ["key": "value"], standardParameters: [])
+
+        XCTAssertNil(event.error)
+    }
+
+    func testSendReportsErrorDataOnlyThroughWideEventParameters() {
+        let sender = makeSender()
+        let errorData = WideEventErrorData(error: NSError(domain: "TestErrorDomain", code: 42))
+        let data = makeTestData(errorData: errorData)
+
+        let expectation = XCTestExpectation(description: "Pixels fired")
+        sender.send(data, status: .failure, featureFlagProvider: MockWideEventFeatureFlagProvider()) { _, _ in
+            expectation.fulfill()
+        }
+
+        wait(for: [expectation], timeout: 5.0)
+
+        XCTAssertFalse(capturedPixels.isEmpty)
+        for pixel in capturedPixels {
+            XCTAssertEqual(pixel.parameters["feature.data.ext.error.domain"], "TestErrorDomain")
+            XCTAssertEqual(pixel.parameters["feature.data.ext.error.code"], "42")
+            XCTAssertNil(pixel.parameters[PixelKit.Parameters.errorCode])
+            XCTAssertNil(pixel.parameters[PixelKit.Parameters.errorDomain])
+        }
+    }
+
     // MARK: - Status Tests
 
     func testSendIncludesSuccessStatus() {

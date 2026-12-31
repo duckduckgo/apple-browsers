@@ -299,6 +299,10 @@ public struct WideEventPixelKitEvent: PixelKit.Event {
     public let parameters: [String: String]?
     public let standardParameters: [PixelKitStandardParameter]?
 
+    /// Wide events report errors through `WideEventErrorData` in `parameters`, not PixelKit's error parameters.
+    /// Wide events will not be supported through PixelKit in the future, so this is being overridden to correctly handle this.
+    public var error: NSError? { nil }
+
     public init(name: String, parameters: [String: String], standardParameters: [PixelKitStandardParameter]?) {
         self.name = name
         self.parameters = parameters

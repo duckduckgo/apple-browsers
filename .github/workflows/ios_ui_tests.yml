@@ -15,7 +15,7 @@ on:
   workflow_dispatch:
     inputs:
       scale:
-        description: "pilot = 1 attempt per cell. full = the whole comparison. passwords = 40 production attempts per arm. passcode-start = the fixed tests with the passcode screen left running or closed."
+        description: "pilot = 1 attempt per cell. full = the whole comparison. passwords = 40 production attempts per arm. passcode-start = the fixed tests with the passcode screen left running or closed. passcode-background = left running, behind the home screen or in front."
         type: choice
         default: pilot
         options:
@@ -23,6 +23,7 @@ on:
         - full
         - passwords
         - passcode-start
+        - passcode-background
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}-ios-ui-tests
@@ -66,6 +67,9 @@ jobs:
           if os.environ["SCALE"] == "passcode-start":
               cells = [("autofill", autofill, "iphone", "production", 40, 40)]
               arms = ("closed", "fixed")
+          if os.environ["SCALE"] == "passcode-background":
+              cells = [("autofill", autofill, "iphone", "production", 40, 40)]
+              arms = ("background", "fixed")
           attempts = []
           for name, selector, device, mode, original, fixed in cells:
               for arm, count in zip(arms, (original, fixed)):
@@ -204,6 +208,13 @@ jobs:
           echo "::error::The system passcode screen is still running."
           exit 1
         fi
+
+    # The same build and start as the fixed arm. The only difference is that the passcode screen is not in front.
+    - name: Return to the home screen
+      if: matrix.arm == 'background'
+      env:
+        SIMULATOR_UDID: ${{ steps.simulator.outputs.udid }}
+      run: xcrun simctl launch "$SIMULATOR_UDID" com.apple.springboard
 
     - name: Download build products
       uses: actions/download-artifact@v7

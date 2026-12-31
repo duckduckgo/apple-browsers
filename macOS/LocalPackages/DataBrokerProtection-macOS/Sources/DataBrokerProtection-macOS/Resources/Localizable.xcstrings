@@ -3379,7 +3379,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Suppression de tes informations de %@"
+            "value" : "Suppression de vos informations de %1$@"
           }
         },
         "it" : {
@@ -3397,7 +3397,7 @@
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Usuń swoje dane z %@"
+            "value" : "Usuń swoje dane z bazy brokera %1$@"
           }
         },
         "pt" : {
@@ -3499,7 +3499,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La suppression peut prendre quelques semaines. Nous continuerons de vérifier régulièrement %@ et de mettre à jour ton tableau de bord."
+            "value" : "La suppression peut prendre quelques semaines. Nous continuerons de vérifier régulièrement %1$@ et de mettre à jour votre tableau de bord."
           }
         },
         "it" : {
@@ -3619,7 +3619,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nous utilisons une adresse e-mail privée pour que ton adresse réelle reste cachée à %@."
+            "value" : "Nous utilisons une adresse e-mail privée pour que votre adresse réelle reste cachée à %1$@."
           }
         },
         "it" : {
@@ -3979,7 +3979,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "À ton tour : %@"
+            "value" : "À votre tour : %1$@"
           }
         },
         "it" : {
@@ -4039,7 +4039,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Suppression de tes informations de %@"
+            "value" : "Suppression de vos informations de %1$@"
           }
         },
         "it" : {
@@ -4057,7 +4057,7 @@
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Usuwanie Twoich danych z bazy %@"
+            "value" : "Usuwanie Twoich danych z bazy brokera %1$@"
           }
         },
         "pt" : {
@@ -4417,7 +4417,7 @@
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Oczekiwanie na %@"
+            "value" : "Oczekiwanie na brokera %1$@"
           }
         },
         "pt" : {
@@ -4777,7 +4777,7 @@
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Przestaniemy wypełniać formularz %@ i zamkniemy to okno."
+            "value" : "Przestaniemy wypełniać formularz brokera %1$@ i zamkniemy to okno."
           }
         },
         "pt" : {
@@ -4897,7 +4897,7 @@
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Wniosek wysłany do %@"
+            "value" : "Wniosek wysłany do brokera %1$@"
           }
         },
         "pt" : {

@@ -22,8 +22,9 @@ import SwiftUIExtensions
 
 struct AIChatChatsSection: View {
     @ObservedObject var settings: DuckAiSettingsModel
-    /// Duck.ai has no URL parameters for Import or Shared Links yet, so both open its settings.
+    /// Duck.ai has no URL parameters for Import yet, so it opens Duck.ai's settings.
     let openDuckAiSettings: () -> Void
+    let openDuckAiSharedLinks: () -> Void
     let openSharedChatsLearnMore: () -> Void
 
     var body: some View {
@@ -45,6 +46,13 @@ struct AIChatChatsSection: View {
                             .padding(.leading, 20)
                         }
                     }
+                }
+
+                if settings.dictationConsent != nil {
+                    ToggleMenuItem(UserText.aiChatDictation,
+                                   isOn: Binding(get: { settings.dictationConsent == true },
+                                                 set: { settings.setDictationOn($0) }))
+                    .accessibilityIdentifier("Preferences.AIChat.dictationToggle")
                 }
 
                 VStack(alignment: .leading, spacing: 0) {
@@ -72,7 +80,7 @@ struct AIChatChatsSection: View {
                 ChatsActionRow(title: UserText.aiChatSharedChatLinks,
                                learnMore: (UserText.aiChatSharedChatLinksLearnMore, openSharedChatsLearnMore),
                                buttonTitle: UserText.aiChatSharedChatLinksButton,
-                               action: openDuckAiSettings)
+                               action: openDuckAiSharedLinks)
                 .accessibilityIdentifier("Preferences.AIChat.sharedChatLinksRow")
             }
         }

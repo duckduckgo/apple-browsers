@@ -182,8 +182,8 @@ private final class RecordingLocalModelService: AIChatLocalModelServing {
         onCancelRuns?(ownerID)
     }
 
-    func requestAccess(ask: @MainActor (AIChatLocalModelAccessRequest) async -> AIChatLocalModelAccessReply.Result) async throws -> AIChatLocalModelAccessReply.Result {
-        await ask(accessRequest ?? .connect(model))
+    func requestAccess(ask: @MainActor (AIChatLocalModelAccessRequest) async -> AIChatLocalModelAccessReply.Result?) async throws -> AIChatLocalModelAccessReply.Result {
+        await ask(accessRequest ?? .connect(model)) ?? .declined
     }
 }
 
@@ -196,7 +196,7 @@ private final class StubLocalModelAccessPrompt: LocalModelAccessAsking {
         self.answer = answer
     }
 
-    func ask(in window: UIWindow?, request: AIChatLocalModelAccessRequest) async -> AIChatLocalModelAccessReply.Result {
+    func ask(in window: UIWindow?, request: AIChatLocalModelAccessRequest) async -> AIChatLocalModelAccessReply.Result? {
         askedRequests.append(request)
         return answer
     }

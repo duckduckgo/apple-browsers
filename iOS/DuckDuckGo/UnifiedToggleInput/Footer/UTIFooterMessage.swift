@@ -52,6 +52,7 @@ struct UTIFooterItem: Equatable, Identifiable {
         case attachmentError
         case outOfUsage
         case attachmentPrivacy
+        case longPressAttachmentFailure
         case promptTooLong
         case voiceUnavailable
         case sharedFilesNotAttached
@@ -60,14 +61,13 @@ struct UTIFooterItem: Equatable, Identifiable {
         case highUsage
         case defaultModelNudge
         case multiTabPromotion
-        case longPressAttachmentFailure
 
         var type: MessageType {
             switch self {
             case .termsConsent, .attachmentPrivacy: return .required(blocksSend: false)
             case .outOfUsage: return .required(blocksSend: true)
-            case .promptTooLong, .longPressAttachmentFailure, .attachmentError: return .error(.persistent)
-            case .voiceUnavailable, .sharedFilesNotAttached: return .error(.temporary)
+            case .promptTooLong, .attachmentError: return .error(.persistent)
+            case .voiceUnavailable, .sharedFilesNotAttached, .longPressAttachmentFailure: return .error(.temporary)
             case .modelSwitch: return .action
             case .usageWarning, .highUsage, .defaultModelNudge, .multiTabPromotion: return .informational
             }

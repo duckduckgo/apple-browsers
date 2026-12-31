@@ -67,8 +67,7 @@ final class AIChatUsageModel: ObservableObject {
     }
 
     func isDuckAISubscriber() async -> Bool {
-        guard let subscription = try? await subscriptionManager.getSubscription(), subscription.isActive else { return false }
-        return subscription.tier == .plus || subscription.tier == .pro
+        await DuckAiDefaultCloudModel.userTier(subscriptionManager) != .free
     }
 
     /// Rounds like Duck.ai: up to whole days from one day on, otherwise up to whole hours (at least 1h until it resets).

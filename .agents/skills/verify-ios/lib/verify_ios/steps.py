@@ -94,13 +94,16 @@ def onboarding_intro(ios, start):
     return "role=button label=" + shlex.quote(app_string(ONBOARDING_INTRO[start], ios.language["language"]))
 
 
-def fresh_start(ios, onboarding=None):
+def fresh_start(ios, onboarding=None, install_statistics=False):
     """Known state: reinstalled app, onboarding skipped, pinned flags, default capture conditions (light, default text
     size, portrait, live status bar), one blank tab (or the proof's PROFILE), address bar not focused.
     (A fresh tab sometimes opens with the bar focused and sometimes not; this always leaves it unfocused.)
 
     `onboarding` ("newUser", "returningUser", "returningUserRestore") starts on the onboarding intro instead, as that
-    kind of user; the step adds the ONBOARDING keys to PROFILE and returns once the intro shows. See onboarding.md."""
+    kind of user; the step adds the ONBOARDING keys to PROFILE and returns once the intro shows. See onboarding.md.
+
+    `install_statistics=True` starts the install with an ATB, as an existing user's has: features that split new from
+    existing users by install statistics then see an existing user. Without it every fresh start is a new install."""
     if onboarding is not None and onboarding not in ONBOARDING:
         raise ValueError(f"fresh_start: onboarding must be one of {sorted(ONBOARDING)} or None, not {onboarding!r}")
     for key in ONBOARDING_KEYS:   # an earlier fresh_start's choice; check rejects them in PROFILE
@@ -114,7 +117,7 @@ def fresh_start(ios, onboarding=None):
             raise ValueError("the Duck.ai onboarding flow never shows the restore prompt: use onboarding="
                              "\"returningUser\" with debug.onboarding.flowType duckAI")
     ios.profile.update(ONBOARDING.get(onboarding, {}))
-    ios.reset(onboarding=bool(onboarding))
+    ios.reset(onboarding=bool(onboarding), install_statistics=install_statistics)
     ios.default_capture_conditions()
     if onboarding:
         ios.wait(onboarding_intro(ios, onboarding), "visible", 30)
@@ -290,6 +293,27 @@ def deliver_location(ios, lat, lon, done, timeout=15):
         _simctl(ios, "location", ios.d.udid, "set", f"{lat + (step % 2) * 0.00001},{lon}")
         time.sleep(1)
     return done()
+
+
+# ---------------------------------------------------------------- leaving and returning
+def leave_and_return(ios, away, cold=False, link=None):
+    """Leave the app with Home, stay away `away` seconds, then come back: from the background (warm), with a new
+    launch (cold), or through `link`, a URL opened from outside the app (warm). Home first either way: the app records
+    when it was left only on its background transition, so a relaunch alone measures nothing. Ends with the browser's
+    address bar present."""
+    assert not (cold and link), "a link that launches the app would skip the proof's launch arguments"
+    ios.home()
+    if cold:
+        time.sleep(away)
+        ios.launch()
+    elif link:
+        ios.open_link(link, after=away)
+        # Until iOS hands the link over, the app is still in the background and every read is refused.
+        ios.eventually("the link brought the app back", lambda: ios.exists("id=searchEntry"), 20)
+        return
+    else:
+        ios.activate(after=away)
+    ios.wait("id=searchEntry", "exists", 20)
 
 
 # ---------------------------------------------------------------- fire button
@@ -729,6 +753,116 @@ def recover_with_code(ios, code):
             return False
     raise Failed("recovery showed neither the success screen nor \"Sync failed.\" within 60 s",
                  runner=dict(code="TIMEOUT"))
+
+
+# ---------------------------------------------------------------- launch promos (features/launch-promos.md)
+# A relaunch soon after the app last went to the background skips every launch prompt ("quick return", 30 min).
+PROMO_FLAGS = {"skipPromosOnQuickReturn": False}
+# Each launch promo's own flag, for a proof that keeps the others out of the way: pin the ones it doesn't prove off.
+# The default browser prompt and What's New have no flag.
+PROMO_FLAG = {
+    "win-back": "winBackOffer",
+    "subscription-skipped-onboarding": "subscriptionPromoForReinstallers",
+    "subscription-existing-user": "subscriptionPromoForExistingUsers",
+    "address-bar-picker": "showAIChatAddressBarChoiceScreen",
+    "cookie-opt-in": "cookiePopupOptInDialog",
+    "app-rating": "appRatingPromptCoordination",
+}
+
+
+def promo_flags(*keep):
+    """PROMO_FLAGS with every promo flag off except those of the promos named in `keep` (keys of PROMO_FLAG), on."""
+    return {**PROMO_FLAGS, **{flag: promo in keep for promo, flag in PROMO_FLAG.items()}}
+
+
+def expect_no_prompt(ios, prompt, wait=8):
+    """A launch prompt appears a moment after launch, so absence needs a wait, not an immediate hidden check."""
+    ios.check(f"no {prompt} after launch", not ios.exists(prompt, wait))
+KEYBOARD_INTRO = "id=UIContinuousPathIntroductionView"
+
+
+def promo_start(ios):
+    """Known state for a launch prompt proof: reinstall and launch as a new install (PROFILE without
+    debug.daysSinceInstall, so nothing that needs an aged install shows yet), restore default capture conditions and
+    leave the address bar. The age goes back into PROFILE for the next launch: call ios.mark(), then
+    relaunch_for_prompt, so the prompt's pixels count."""
+    aged = {k: ios.profile.pop(k) for k in ("debug.daysSinceInstall",) if k in ios.profile}
+    try:
+        ios.reset()
+    finally:
+        ios.profile.update(aged)
+    ios.default_capture_conditions()
+    dismiss = [m for m in ios.find(ids(ios)["dismiss"]) if m["hittable"]]
+    if dismiss:   # a prompt that needs no age (What's New, win-back) can already cover it
+        leave_address_bar(ios)
+
+
+def leave_address_bar(ios):
+    """After a prompt closes, the new-tab page can focus the address bar, and the first keyboard on a new simulator
+    brings the system's slide-to-type introduction (Continue). Answers that, then dismisses the bar."""
+    if ios.exists(KEYBOARD_INTRO, 1):
+        ios.tap('role=button label="Continue"')
+    dismiss_address_bar(ios)
+
+
+def open_debug_screen(ios, title):
+    """Hold the browsing menu (a Debug build opens the Debug list), type `title` into the list's Filter and open that
+    row. Filter, not scroll: pinned screens appear twice in the list."""
+    leave_address_bar(ios)
+    ios.long_press(BROWSING_MENU[ios.device])
+    ios.wait("id=Debug.List", "exists", 10)
+    ios.tap('label="Filter"')
+    ios.type("-", title)
+    row = f'role=button label="{title}" nth=0'
+    ios.tap(row)
+    if not ios.exists("id=BackButton", 3) and ios.exists(row, 1):   # the tap can miss while the filtered list settles
+        ios.tap(row)
+    ios.wait("id=BackButton", "visible", 10)
+
+
+def close_debug(ios):
+    """From a Debug screen one level in (or the list itself): back, then close, to the browser. Back lands on the list
+    with its Filter still active, where `Debug.Close` does nothing: iPhone cancels the filter with the search field's
+    `label="close"` first; iPad taps outside the Debug popover (the hittable `PopoverDismissRegion`)."""
+    if ios.exists("id=BackButton", 1):
+        ios.tap("id=BackButton")
+    if ios.device == "ipad":
+        regions = [i for i, m in enumerate(ios.find("id=PopoverDismissRegion")) if m["hittable"]]
+        ios.tap(f"id=PopoverDismissRegion nth={regions[0]}" if regions else "id=Debug.Close")
+    else:
+        if ios.exists('role=button label="Clear text"', 1):
+            ios.tap('role=button label="close"')
+        ios.tap("id=Debug.Close")
+    ios.wait("id=Debug.List", "hidden", 10)
+
+
+def reset_modal_cooldown(ios):
+    """Debug > Prompt Coordination > Reset Modal Cooldown (Debug Only): the 24 h gap after a launch prompt ends now, so
+    the next launch can show another. Proof: Last Modal Appearance reads "Never" (with Last RMF Appearance, two)."""
+    open_debug_screen(ios, "Prompt Coordination")
+    ios.scroll_to('role=button label="Reset Modal Cooldown (Debug Only)"')
+    ios.tap('role=button label="Reset Modal Cooldown (Debug Only)"')
+    ios.eventually("Last Modal Appearance reads Never", lambda: len(ios.find('label="Never"')) >= 2)
+    close_debug(ios)
+
+
+def debug_action(ios, screen, button):
+    """Open a Debug screen and press one of its buttons, then return to the browser."""
+    open_debug_screen(ios, screen)
+    ios.scroll_to(f'role=button label="{button}"')
+    ios.tap(f'role=button label="{button}"')
+    close_debug(ios)
+
+
+def relaunch_for_prompt(ios, prompt, timeout=15, tries=2):
+    """Relaunch (PROFILE is applied again) until `prompt` shows. A fresh install's first statistics request can reset
+    the install age that debug.daysSinceInstall set, so a prompt that needs an aged install may need a second launch.
+    Returns the attempt it showed on."""
+    for attempt in range(1, tries + 1):
+        ios.launch()
+        if ios.exists(prompt, timeout):
+            return attempt
+    raise Failed(f"{prompt} didn't show after {tries} launches", runner=dict(code="NOT_FOUND"))
 
 
 # ---------------------------------------------------------------- tracing (no effect outside a traced device run)

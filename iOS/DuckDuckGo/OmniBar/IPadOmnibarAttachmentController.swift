@@ -68,6 +68,8 @@ final class IPadOmnibarAttachmentController {
     private var tabAttachmentPreparations: [UUID: MultiTabAttachmentPreparation] = [:]
 
     var isTabSelectionAllowed: (() -> Bool)?
+    /// The page behind the address bar, reported with the tab attachment pixels.
+    var pageTypeProvider: (() -> UnifiedToggleInputPromptPageType?)?
     var onTabCandidatesChanged: (() -> Void)?
 
     private var currentDraft: IPadOmnibarDraft { boundDraft ?? fallbackDraft }
@@ -78,6 +80,8 @@ final class IPadOmnibarAttachmentController {
                 guard isUserInitiated else { return }
                 if attachment.pastedText != nil {
                     self?.firePastedTextPixel(.removed)
+                } else if let tab = attachment.tabAttachment {
+                    self?.fireTabAttachmentPixel(.removed, source: tab.source)
                 } else {
                     UnifiedToggleInputCoordinatorPixelHelper.fireAttachmentRemovedPixel(for: attachment, surface: .addressBar)
                 }
@@ -323,10 +327,17 @@ final class IPadOmnibarAttachmentController {
             tabActionHandler: { [weak self] candidate, isAttached, origin in
                 guard isTabSelectionAvailable(), let self else { return .rejected }
                 return self.setTabAttachment(candidate, isAttached: isAttached, origin: origin)
-            },
-            showsRecentTabs: false
+            }
         )
     }
+
+    // MARK: - Tab attachments
+
+    var canUseTabAttachments: Bool { maximumTabAttachmentCount != nil }
+
+    var attachedTabIDs: Set<TabUID> { attachmentPolicy.selectedTabIDs }
+
+    func canAttachTab(withID id: TabUID) -> Bool { attachmentPolicy.canAttachTab(withID: id) }
 
     private var maximumTabAttachmentCount: Int? {
         guard tabAttachmentSource != nil, isTabSelectionAllowed?() == true,
@@ -334,9 +345,9 @@ final class IPadOmnibarAttachmentController {
         return count
     }
 
-    private var tabAttachmentCandidates: [MultiTabAttachmentCandidate] {
+    var tabAttachmentCandidates: [MultiTabAttachmentCandidate] {
         guard let maximumTabAttachmentCount, maximumTabAttachmentCount > 0 else { return [] }
-        return tabAttachmentSource?.candidates().filter { !$0.isCurrentTab } ?? []
+        return tabAttachmentSource?.candidates() ?? []
     }
 
     private func pruneUnavailableTabs() {
@@ -352,8 +363,8 @@ final class IPadOmnibarAttachmentController {
         attachmentsStripView?.removeAttachment(id: attachment.id, isUserInitiated: isUserInitiated)
     }
 
-    private func setTabAttachment(_ candidate: MultiTabAttachmentCandidate, isAttached: Bool,
-                                  origin: TabAttachmentOrigin) -> TabAttachmentSelectionResult {
+    func setTabAttachment(_ candidate: MultiTabAttachmentCandidate, isAttached: Bool,
+                          origin: TabAttachmentOrigin) -> TabAttachmentSelectionResult {
         let existing = currentAttachments.compactMap(\.tabAttachment).first { $0.tabId == candidate.tabId }
         if !isAttached, let existing {
             removeTabAttachment(existing, isUserInitiated: true)
@@ -367,6 +378,8 @@ final class IPadOmnibarAttachmentController {
             addAttachment(.tab(attachment), to: draft)
             prepareTabAttachment(attachment, in: draft)
             guard tabAttachmentPreparations[attachment.id] != nil else { return .rejected }
+            fireTabAttachmentPixel(.attached, source: origin)
+            tabAttachmentFeature?.recordTabAttachment()
         } else {
             return .unchanged
         }
@@ -374,9 +387,14 @@ final class IPadOmnibarAttachmentController {
         return .changed
     }
 
+    private func fireTabAttachmentPixel(_ action: MultiTabAttachmentPixel.Action, source: TabAttachmentOrigin) {
+        let attribution = MultiTabPixelAttribution(surface: .addressBar, pageType: pageTypeProvider?() ?? .unknown)
+        pixelFiring?.fire(MultiTabAttachmentPixel(action: action, source: source, attribution: attribution), frequency: .dailyAndCount)
+    }
+
     private var tabAttachmentContext: MultiTabAttachmentContext? {
         guard let tabAttachmentFeature, let tabAttachmentSource else { return nil }
-        return MultiTabAttachmentContext(source: tabAttachmentSource, feature: tabAttachmentFeature)
+        return MultiTabAttachmentContext(source: tabAttachmentSource, feature: tabAttachmentFeature, includesCurrentTab: true)
     }
 
     private func prepareTabAttachment(_ attachment: UnifiedToggleInputTabAttachment, in draft: IPadOmnibarDraft) {
@@ -448,11 +466,25 @@ final class IPadOmnibarAttachmentController {
             }
             return preparation
         }
-        guard let request = tabAttachmentContext.makeRequest(preparations: preparations) else {
+        guard let request = tabAttachmentContext.makeRequest(
+            preparations: preparations,
+            didDispatch: makePixelReporter().makeTabSubmissionReporter(requestedTabCount: preparations.count)) else {
             return nil
         }
         tabAttachmentPreparations.removeAll()
         return request
+    }
+
+    /// iPhone's reporter, so both devices follow the same rules. Tab submissions read only the surface and the page type.
+    private func makePixelReporter() -> UTIPixelReporter {
+        UTIPixelReporter(firing: UTIPixelFiring(pixelKit: { [pixelFiring] in pixelFiring }), context: { [pageTypeProvider] in
+            UTIPixelContext(surface: .addressBar,
+                            isDuckAISurfaceForAttribution: false,
+                            inputMode: .aiChat,
+                            isToggleVisible: true,
+                            pageType: pageTypeProvider?() ?? .unknown,
+                            duckAIEntrySource: nil)
+        })
     }
 
     /// Whether any pending attachment failed validation. The iPhone flow blocks submission while

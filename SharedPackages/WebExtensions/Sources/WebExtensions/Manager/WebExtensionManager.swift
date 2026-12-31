@@ -1807,7 +1807,7 @@ open class WebExtensionManager: NSObject, WebExtensionManaging, WebExtensionInst
     /// Native unsupported APIs use the same log and gap accounting as extension-page reports.
     @MainActor
     func reportUnsupportedAPI(_ api: String, for context: WKWebExtensionContext) {
-        guard !declaresDuckDuckGoSettings(inManifest: context.webExtension.manifest),
+        guard !declaresDuckDuckGoSettings(inManifest: context.webExtension.cachedManifest),
               let issue = WebExtensionAPICompatibilityClassifier.issue(kind: .missing, reportedAPI: api) else { return }
         compatibilityReporter.report(kind: issue.kind, api: issue.api,
                                      extensionName: WebExtensionAPICompatibilityLog.sanitizedField(context.webExtension.displayName),

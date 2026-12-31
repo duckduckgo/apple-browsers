@@ -145,7 +145,8 @@ struct SettingsMainSettingsView: View {
                              action: { viewModel.shouldPresentSyncViewWithSource(SyncSettingsViewController.SourceConstants.settingsPage) },
                              statusIndicator: statusIndicator,
                              disclosureIndicator: true,
-                             isButton: true))
+                             isButton: true)
+                .accessibilityIdentifier("Settings.Main.Sync"))
         }
 
         @ViewBuilder func buildPasswords(viewModel: SettingsViewModel) -> AnyView {

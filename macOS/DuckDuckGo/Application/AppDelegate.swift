@@ -1201,7 +1201,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             ? .llamaCpp(privacyConfigurationManager: privacyConfigurationManager)
             : nil
         localModelService = AIChatLocalModelService(featureFlagger: featureFlagger,
-                                                     downloadableModel: downloadableModel)
+                                                     downloadableModel: downloadableModel,
+                                                     autoOptInDefaults: .standard,
+                                                     isAIFeaturesOn: { [aiChatMenuConfiguration] in aiChatMenuConfiguration.shouldDisplayAnyAIChatFeature },
+                                                     aiFeaturesUpdates: aiChatMenuConfiguration.valuesChangedPublisher.eraseToAnyPublisher())
 
         contentScopePreferences = ContentScopePreferences(windowControllersManager: windowControllersManager)
         webTrackingProtectionPreferences = WebTrackingProtectionPreferences(persistor: WebTrackingProtectionPreferencesUserDefaultsPersistor(), windowControllersManager: windowControllersManager)

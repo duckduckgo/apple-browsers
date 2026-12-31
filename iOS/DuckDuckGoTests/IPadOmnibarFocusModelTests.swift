@@ -34,14 +34,23 @@ final class IPadOmnibarFocusModelTests: XCTestCase {
         hasFavorites: Bool = true,
         fieldText: String = "https://www.onet.pl/",
         pageURL: String? = "https://www.onet.pl/",
-        userHasEditedText: Bool = false
+        userHasEditedText: Bool = false,
+        isTabMentionListOpen: Bool = false
     ) -> Model.Context {
         Model.Context(mode: mode,
                       pageKind: pageKind,
                       hasFavorites: hasFavorites,
                       fieldText: fieldText,
                       pageURL: pageURL,
-                      userHasEditedText: userHasEditedText)
+                      userHasEditedText: userHasEditedText,
+                      isTabMentionListOpen: isTabMentionListOpen)
+    }
+
+    // MARK: - Tab mentions
+
+    func testWhenTabMentionListIsOpenThenNothingElseShowsUntilItCloses() {
+        XCTAssertEqual(Model.surface(for: context(mode: .duckAI, fieldText: "@wiki", userHasEditedText: true, isTabMentionListOpen: true)), .none)
+        XCTAssertEqual(Model.surface(for: context(mode: .duckAI, fieldText: "@wiki", userHasEditedText: true)), .duckAISuggestions(query: "@wiki"))
     }
 
     // MARK: - isShowingUneditedPageURL

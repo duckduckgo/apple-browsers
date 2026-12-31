@@ -716,6 +716,7 @@ class MainViewController: UIViewController {
     }
     var isParkingUnifiedToggleInput = false
     var browserTabMentionSuggestionsController: BrowserTabMentionSuggestionsController?
+    private var iPadOmnibarTabMentionSuggestionsController: IPadOmnibarTabMentionSuggestionsController?
     var newChatHintsPresenter: NewChatHintsPresenter?
     var unifiedInputStateStore: UnifiedInputStateStore?
     var isPaidAIChatEnabledForSwipe = false
@@ -1569,6 +1570,9 @@ class MainViewController: UIViewController {
                 tray: controller,
                 host: self,
                 navigationDelegate: self)
+            if let omniBar = viewCoordinator.omniBar as? DefaultOmniBarViewController {
+                iPadOmnibarTabMentionSuggestionsController = IPadOmnibarTabMentionSuggestionsController(omniBar: omniBar, parentView: view)
+            }
         }
 
         observeHomePageMessageChanges()
@@ -4759,6 +4763,7 @@ class MainViewController: UIViewController {
         updatePresentedToolbarMenuTip(for: currentBarsVisibility)
         reanchorAITabCollapsedFooterIfNeeded()
         browserTabMentionSuggestionsController?.updateLayout()
+        iPadOmnibarTabMentionSuggestionsController?.updateLayout()
         updateWindowedAddressBarCorners()
         newTabPageViewController?.refreshContextualOnboardingDialogLayout()
         bringFindInPageToFrontIfNeeded()
@@ -7180,7 +7185,7 @@ extension MainViewController: OmniBarDelegate {
     }
 
     func omnibarTabAttachmentSource(for tab: Tab) -> MultiTabAttachmentSource? {
-        guard tab.isHomeTab, tabManager.currentTabsModel.currentTab === tab else { return nil }
+        guard tabManager.currentTabsModel.currentTab === tab else { return nil }
         return tabManager.makeTabAttachmentSource(for: tab)
     }
 
@@ -7235,6 +7240,17 @@ extension MainViewController: OmniBarDelegate {
         recordNewTabPageSessionTextEntry(query)
         iPadAIChatQuery = query
         refreshPopoverSuggestions()
+    }
+
+    func onTabMentionSuggestionsChanged(_ suggestions: [MultiTabMentionController.Suggestion]?) {
+        iPadOmnibarTabMentionSuggestionsController?.show(suggestions, isFireTab: isCurrentTabFireTab())
+        // A collapse closes the list too, after the popover was torn down; refreshing then would rebuild it.
+        guard isIPadOmnibarExpanded else { return }
+        refreshPopoverSuggestions()
+    }
+
+    private var isIPadOmnibarExpanded: Bool {
+        (viewCoordinator.omniBar as? OmniBarViewController)?.expandableBarView?.isSearchAreaExpanded ?? false
     }
 
     // Arrow keys in Duck.ai mode drive the unified Duck.ai popover (recents + URL hits + Search row).
@@ -8317,7 +8333,8 @@ extension MainViewController: OmniBarDelegate {
             hasFavorites: suggestionTrayController?.canShow(for: .favorites) ?? false,
             fieldText: fieldText,
             pageURL: currentTab?.url?.absoluteString,
-            userHasEditedText: omnibarHasUserEdit)
+            userHasEditedText: omnibarHasUserEdit,
+            isTabMentionListOpen: (viewCoordinator.omniBar as? DefaultOmniBarViewController)?.isTabMentionListOpen ?? false)
     }
 
     private func currentOmnibarPageKind() -> IPadOmnibarFocusModel.PageKind {
@@ -8342,6 +8359,7 @@ extension MainViewController: OmniBarDelegate {
     }
 
     func onOmniBarExpandedContentSizeChanged() {
+        iPadOmnibarTabMentionSuggestionsController?.updateLayout()
         // The expanded input grew or shrank (an attachment was added/removed) while a Duck.ai popover
         // is anchored beneath it — re-apply the inset so it follows instead of leaving a gap.
         guard isPad, isPopoverVisible, isModeToggleInAIChatMode else { return }
@@ -8505,9 +8523,7 @@ extension MainViewController: PopoverSuggestionsHosting {
     }
 
     func showPopoverDuckAIList(query: String) {
-        let isDuckAIInputExpanded = (viewCoordinator.omniBar as? OmniBarViewController)?
-            .expandableBarView?.isSearchAreaExpanded ?? false
-        guard isDuckAIInputExpanded else {
+        guard isIPadOmnibarExpanded else {
             hidePopover()
             return
         }
@@ -9544,22 +9560,23 @@ extension MainViewController: TabDelegate {
               unifiedToggleInputCoordinator != nil else { return }
         let chatURL = tab.aiChatContentHandler.buildQueryURL(query: nil, autoSend: false, flowType: .default, tools: nil)
         let attachment = pageContext.flatMap(UnifiedToggleInputTabAttachment.init(linkPreview:))
+        let source = fireAIChatEntryPointPixel(source: .linkLongPress, opensNewTab: true, hasPrompt: false)
         let recipient = tabManager.add(url: chatURL, inBackground: true, inheritedAttribution: nil,
                                        in: tabManager.tabsModel(for: tab.tabModel.mode)) {
             $0.tabModel.newChatInputRequest = DuckAINewChatInputRequest()
             $0.tabModel.pendingPageAttachmentDraft = attachment.map { [$0] } ?? []
             $0.tabModel.startedWithBrowserMenuAttachments = attachment != nil
             $0.tabModel.linkPreviewAttachmentFailed = attachment == nil
+            $0.tabModel.duckAIEntrySource = source
         }
         newTabTransitions.open { selectTab(recipient.tabModel) }
     }
 
     func openChatWithLongPressImage(from tab: TabViewController,
-                                    isImageDocument: Bool,
                                     isCurrentDocument: @escaping @MainActor () -> Bool,
                                     load: @escaping @MainActor (AIChatAttachmentFileLimits?) async -> UIImage?) {
         guard tab === currentTab, !clearInProgress, isCurrentDocument() else { return }
-        guard isImageDocument, UIDevice.current.userInterfaceIdiom == .phone, aiChatContextualModeFeature.isAvailable else {
+        guard aiChatContextualModeFeature.isAvailable else {
             openLongPressImageInNewChat(from: tab, load: load)
             return
         }
@@ -9578,6 +9595,9 @@ extension MainViewController: TabDelegate {
             }
             guard canPresent() else { return }
             if await tab.presentContextualAIChat(withLongPressImage: load, from: self, canPresent: canPresent) {
+                if canPresent() {
+                    self.fireAIChatEntryPointPixel(source: .imageLongPress, opensNewTab: false, hasPrompt: false)
+                }
                 return
             }
             guard canPresent() else { return }
@@ -9590,7 +9610,9 @@ extension MainViewController: TabDelegate {
         let chatURL = tab.aiChatContentHandler.buildQueryURL(query: nil, autoSend: false, flowType: .default, tools: nil)
         let mode = tab.tabModel.mode
         let sourceID = tab.tabModel.uid
+        let source = fireAIChatEntryPointPixel(source: .imageLongPress, opensNewTab: true, hasPrompt: false)
         loadUrlInNewTab(chatURL, inheritedAttribution: nil) { [weak self, weak input] recipient in
+            recipient.duckAIEntrySource = source
             // Opening a tab clears animations in the shared input before revealing the new page.
             self?.newTabTransitions.afterNewTabOpens { [weak self, weak input] in
                 guard let self, let input, !self.clearInProgress,
@@ -10228,7 +10250,7 @@ extension MainViewController: TabSwitcherDelegate {
         unifiedToggleInputFeature.isFullTabChatInputAvailable && aiChatSettings.isAIChatEnabled
     }
 
-    func tabSwitcher(_ tabSwitcher: TabSwitcherViewController, didRequestAIChatWith tabs: [Tab]) {
+    func tabSwitcher(_ tabSwitcher: TabSwitcherViewController, didRequestAIChatWith tabs: [Tab], source: AIChatEntryPointSource) {
         let mode = tabSwitcher.selectedBrowsingMode
         if tabSwitcher.isEditing {
             let tabIDs = tabSwitcher.selectedTabs.compactMap { tabSwitcher.tabsModel.get(tabAt: $0.row)?.uid }
@@ -10253,10 +10275,10 @@ extension MainViewController: TabSwitcherDelegate {
             guard !attachments.isEmpty else { return nil }
 
             let chatURL = currentTab.aiChatContentHandler.buildQueryURL(query: nil, autoSend: false, flowType: .default, tools: nil)
-            let source = self.fireAIChatEntryPointPixel(source: .tabSwitcher, opensNewTab: true, hasPrompt: false)
+            let reportedSource = self.fireAIChatEntryPointPixel(source: source, opensNewTab: true, hasPrompt: false)
             let recipient = self.tabManager.add(url: chatURL, inBackground: true, inheritedAttribution: nil,
                                                 in: tabsModel) {
-                $0.tabModel.duckAIEntrySource = source
+                $0.tabModel.duckAIEntrySource = reportedSource
                 $0.tabModel.newChatInputRequest = DuckAINewChatInputRequest()
                 $0.tabModel.pendingPageAttachmentDraft = attachments
                 $0.tabModel.startedWithBrowserMenuAttachments = true

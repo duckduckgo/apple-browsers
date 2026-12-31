@@ -810,6 +810,11 @@ public enum FeatureFlag: String, Sendable {
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1220647281509936
     case aiChatLocalModels
 
+    /// Turns on page summaries on the device once, for people who never chose a model: Apple Intelligence,
+    /// or the downloadable model where it can't run. Needs `aiChatLocalModels`. Internal-only.
+    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1221909665278126
+    case aiChatLocalModelsAutoOptIn
+
     /// Runs lighter AutoConsent, Autofill and Content Scope Scripts builds in blank frames to reduce memory use.
     /// Read through `BlankFrameOptimizationsExperiment`: `isFeatureOn` is true for both cohorts.
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1220953480589673
@@ -1383,6 +1388,8 @@ extension FeatureFlag: FeatureFlagDescribing {
             Config(defaultValue: .disabled, source: .remoteReleasable(PageTranslationSubfeature.featureEnabled))
         case .aiChatLocalModels:
             Config(defaultValue: .internalOnly, source: .remoteReleasable(AIChatSubfeature.localModels))
+        case .aiChatLocalModelsAutoOptIn:
+            Config(defaultValue: .internalOnly, source: .remoteReleasable(AIChatSubfeature.localModelsAutoOptIn))
         case .blankFrameOptimizations:
             Config(defaultValue: .internalOnlyWithCohort(BlankFrameOptimizationsCohort.treatment),
                    source: .remoteReleasable(iOSBrowserConfigSubfeature.blankFrameOptimizations),

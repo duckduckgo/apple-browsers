@@ -34,6 +34,7 @@ final class UnifiedToggleInputUITests: UITestCase {
             "featureFlags.duckAIAndInputLiquidGlass": true,
             // These source flows assert separate Tools and attachment controls.
             "featureFlags.unifiedToggleInputSimplifiedPromptBox": false,
+            "debug.disableAnimations": true,
         ]
     }
 
@@ -190,7 +191,6 @@ final class UnifiedToggleInputUITests: UITestCase {
     }
 
     func testContextualImmediateManualContextClearsAfterNavigation() {
-        mergeLaunchProfile(["debug.disableAnimations": true])
         launch(flags: contextualFlags(isImmediate: true, autoAttach: false), dismissChatModals: true)
         setAutomaticContextAttachmentEnabled(false)
         openURL(privacyTestPagesURL, expecting: "Privacy Test Pages")
@@ -214,7 +214,6 @@ final class UnifiedToggleInputUITests: UITestCase {
     }
 
     func testContextualImmediateManualContextClearsAfterPostSubmitNavigation() {
-        mergeLaunchProfile(["debug.disableAnimations": true])
         launch(flags: contextualFlags(isImmediate: true, autoAttach: false), dismissChatModals: true)
         setAutomaticContextAttachmentEnabled(false)
         openURL(privacyTestPagesURL, expecting: "Privacy Test Pages")
@@ -239,7 +238,6 @@ final class UnifiedToggleInputUITests: UITestCase {
     }
 
     func testContextualImmediatePreSubmitContext() {
-        mergeLaunchProfile(["debug.disableAnimations": true])
         launch(flags: contextualFlags(isImmediate: true, autoAttach: true), dismissChatModals: true)
         setAutomaticContextAttachmentEnabled(true)
         openURL(privacyTestPagesURL, expecting: "Privacy Test Pages")
@@ -338,7 +336,6 @@ final class UnifiedToggleInputUITests: UITestCase {
     }
 
     func testContextualWebUTIManualAttachRegression() {
-        mergeLaunchProfile(["debug.disableAnimations": true])
         launch(flags: contextualFlags(isImmediate: false, autoAttach: false), dismissChatModals: true)
         setAutomaticContextAttachmentEnabled(false)
         openURL(privacyTestPagesURL, expecting: "Privacy Test Pages")

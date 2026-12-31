@@ -236,7 +236,7 @@ extension DebugScreensViewModel {
                                               tabsModel: d.tabManager.allTabsModel,
                                               fireproofing: d.fireproofing)
             }),
-            .controller(title: "Sync", { d in
+            .controller(title: "Sync", accessibilityIdentifier: "Debug.Screen.Sync", { d in
                 SyncDebugViewController(sync: d.syncService, bookmarksDatabase: d.bookmarksDatabase)
             }),
             .controller(title: "Log Viewer", { d in

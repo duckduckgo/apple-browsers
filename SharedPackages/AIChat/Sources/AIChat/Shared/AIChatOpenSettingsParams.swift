@@ -32,4 +32,7 @@ public struct AIChatOpenSettingsParams: Encodable, Equatable {
 
     /// The Chats section with the default model picker open.
     public static let defaultModelPicker = AIChatOpenSettingsParams(section: "chats", action: "openDefaultModelPicker")
+
+    /// The Chats section with the shared chat links manager open.
+    public static let sharedLinks = AIChatOpenSettingsParams(section: "chats", action: "openSharedLinks")
 }

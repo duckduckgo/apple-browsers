@@ -526,6 +526,25 @@ final class SelectionToolbarPresenterTests {
         #expect(!host.isHidden)
     }
 
+    // A pinned tab can be selected in two windows, each with its own toolbar. A scroll places the toolbar again.
+    @available(macOS 13, *)
+    @Test(.timeLimit(.minutes(1)), arguments: [1, nil] as [Int?])
+    func hidesInEveryWindowShowingTheTab(id: Int?) throws {
+        let otherHost = SelectionToolbarHostMock()
+        let otherPresenter = makePresenter(host: otherHost)
+        bind()
+        otherPresenter.bind(selectionTools: tab, webView: webView, pageTitle: { "Example" })
+        report(selection(id: id))
+        try #require(!otherHost.isHidden)
+
+        try #require(host.shown.last).dismiss()
+        tab.send(.moved(SelectionRect(left: 100, top: 200, right: 200, bottom: 220), devicePixelRatio: 2, occluded: false))
+
+        #expect(host.isHidden)
+        #expect(otherHost.isHidden)
+        #expect(pixelKit.actualFireCalls.filter { $0.pixel.name.contains("dismissed") }.count == 1)
+    }
+
     // MARK: - Pixels
 
     @available(macOS 13, *)
@@ -761,7 +780,8 @@ final class SelectionToolbarPresenterTests {
         sent.filter { $0.name == Self.shown && $0.frequency == .daily }.count
     }
 
-    private func makePresenter() -> SelectionToolbarPresenter {
+    private func makePresenter(host: SelectionToolbarHostMock? = nil) -> SelectionToolbarPresenter {
+        let host = host ?? self.host
         let skillActions = SelectionSkillActions(skills: [AIChatSkill(name: "explain-selection", label: "Explain", order: 1, scope: .selection,
                                                                       prompt: "Explain the selected text.")],
                                                  aiChatMenuConfiguration: aiChatConfig,
@@ -855,6 +875,12 @@ private final class SelectionToolsTabExtensionMock: SelectionToolsTabExtensionPr
 
     func send(_ event: SelectionToolsEvent) {
         subject.send(event)
+    }
+
+    func dismissToolbar(forSelectionID selectionID: Int?) {
+        dismissedSelectionID = selectionID
+        toolbarHiddenForTab = nil
+        subject.send(.dismissed)
     }
 }
 

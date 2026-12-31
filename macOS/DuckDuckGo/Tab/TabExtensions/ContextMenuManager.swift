@@ -383,7 +383,7 @@ extension ContextMenuManager {
             }
         case .cleared:
             userSelectionText = nil
-        case .moved:
+        case .moved, .dismissed:
             break
         }
     }

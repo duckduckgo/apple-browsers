@@ -142,6 +142,8 @@ final class SelectionToolbarPresenter {
             move(to: rect, devicePixelRatio: devicePixelRatio, occluded: occluded)
         case .cleared:
             clear()
+        case .dismissed:
+            hide()
         case .menuActionsReported:
             break
         }
@@ -351,8 +353,8 @@ final class SelectionToolbarPresenter {
     /// For this selection only. It stays counted, so the page reporting it again isn't another showing.
     private func dismiss() {
         guard case .shown(let model) = phase, let selection else { return }
-        selectionTools?.dismissedSelectionID = selection.selectionID
         hide()
+        selectionTools?.dismissToolbar(forSelectionID: selection.selectionID)
         pixels.toolbarDismissed(reachedFromChip: model.reachedFromChip, selectionType: selection.selectionType, editable: selection.editable)
     }
 

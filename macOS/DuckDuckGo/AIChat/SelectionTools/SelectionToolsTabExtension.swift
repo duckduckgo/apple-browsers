@@ -94,7 +94,7 @@ final class SelectionToolsTabExtension {
                 countedBeforeClear = countedSelection
             }
             countedSelection = nil
-        case .menuActionsReported:
+        case .menuActionsReported, .dismissed:
             break
         }
         eventSubject.send(event)
@@ -117,6 +117,15 @@ final class SelectionToolsTabExtension {
         guard selection != nil else { return }
         selection = nil
         eventSubject.send(.cleared)
+    }
+}
+
+extension SelectionToolsTabExtension {
+
+    func dismissToolbar(forSelectionID selectionID: Int?) {
+        dismissedSelectionID = selectionID
+        toolbarHiddenForTab = nil
+        eventSubject.send(.dismissed)
     }
 }
 
@@ -143,6 +152,8 @@ protocol SelectionToolsTabExtensionProtocol: AnyObject, NavigationResponder {
     /// new document commits, since each counts its ids afresh, or the toolbar is turned off.
     var dismissedSelectionID: Int? { get set }
     var eventPublisher: AnyPublisher<SelectionToolsEvent, Never> { get }
+    /// Keeps the toolbar hidden for the selection the user closed it on, in every window showing the tab.
+    func dismissToolbar(forSelectionID selectionID: Int?)
 }
 
 extension SelectionToolsTabExtension: SelectionToolsTabExtensionProtocol, TabExtension {

@@ -230,6 +230,19 @@ final class SelectionToolsTabExtensionTests {
         #expect(tabExtension.dismissedSelectionID == 1)
     }
 
+    @available(macOS 13, *)
+    @Test(.timeLimit(.minutes(1)))
+    func tellsEveryToolbar_WhenOneIsDismissed() async throws {
+        try await selectText()
+        tabExtension.toolbarHiddenForTab = false
+
+        tabExtension.dismissToolbar(forSelectionID: 1)
+
+        #expect(events.last == .dismissed)
+        #expect(tabExtension.dismissedSelectionID == 1)
+        #expect(tabExtension.toolbarHiddenForTab == nil)
+    }
+
     // The page has usually cleared the selection by then.
     @available(macOS 13, *)
     @Test(.timeLimit(.minutes(1)), arguments: [true, false])

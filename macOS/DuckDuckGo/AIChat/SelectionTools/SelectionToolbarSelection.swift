@@ -70,7 +70,7 @@ struct SelectionMenuActionsReport: Equatable, Sendable {
     let selectedTextKey: String?
 }
 
-/// What the page reported about its selection.
+/// What the page reported about its selection, or what the user did with the toolbar for it.
 enum SelectionToolsEvent: Equatable, Sendable {
     /// `forContextMenu`: the selection a context menu opened on. The toolbar shows for it, collapsed, once the menu closes.
     case toolbarRequested(SelectionToolbarSelection, forContextMenu: Bool)
@@ -78,4 +78,6 @@ enum SelectionToolsEvent: Equatable, Sendable {
     case moved(SelectionRect, devicePixelRatio: Double, occluded: Bool)
     case cleared
     case menuActionsReported(SelectionMenuActionsReport)
+    /// The user closed the toolbar. Sent by the tab, as a pinned tab can be selected in several windows at once.
+    case dismissed
 }

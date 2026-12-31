@@ -19,6 +19,7 @@
 
 import Lottie
 import SwiftUI
+import Onboarding
 
 // MARK: - Dax Animation Configuration
 
@@ -168,6 +169,7 @@ struct DaxAnimationOverlay: View {
     /// On Reduce Motion: skip slide-in / fade and freeze Lottie at the intended final frame
     /// (`twoStagesAnimation` when set, otherwise `1.0`).
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.onboardingDialogHorizontalOffset) private var dialogHorizontalOffset
 
     private var reducedMotionFinalProgress: AnimationProgressTime {
         animation.twoStagesAnimation.map { AnimationProgressTime($0) } ?? 1.0
@@ -232,6 +234,7 @@ struct DaxAnimationOverlay: View {
         .opacity(opacity)
         // Anchors positions against the screen bottom, not the safe-area bottom.
         .ignoresSafeArea()
+        .offset(x: -dialogHorizontalOffset)
         .allowsHitTesting(false)
         .onAppear {
             let begin = { [reduceMotion] in

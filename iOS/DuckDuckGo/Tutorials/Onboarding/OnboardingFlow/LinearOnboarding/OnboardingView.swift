@@ -53,9 +53,38 @@ enum OnboardingBubbleAnimationMetrics {
     /// iPhone 16 baseline. Containers smaller than this hide Dax and bubble tails.
     static let referenceScreenSize = CGSize(width: 390, height: 844)
 
+    /// Shorter side of the smallest iPad (iPad mini). Containers with a shorter side than this,
+    /// such as iPhone Duo's inner screen, position the dialog as on iPhone.
+    static let tabletMinimumShortSide: CGFloat = 744
+
+    /// Used by in-browsing dialogs, which hide Dax and bubble tails in landscape.
     static var isCompactDevice: Bool {
         let size = windowSize
         return size.width < referenceScreenSize.width || size.height < referenceScreenSize.height
+    }
+
+    static var isCompactInAnyOrientationDevice: Bool {
+        isCompact(containerSize: windowSize)
+    }
+
+    /// Linear onboarding compares both sides in either orientation, so rotating doesn't change whether Dax shows.
+    static func isCompact(containerSize size: CGSize) -> Bool {
+        let shortSide = min(size.width, size.height)
+        let longSide = max(size.width, size.height)
+        return shortSide < referenceScreenSize.width || longSide < referenceScreenSize.height
+    }
+
+    /// Some dialogs are tall enough that, below this height, Dax would only peek out under them.
+    static func isTooShortForTallDialogDax(containerSize size: CGSize) -> Bool {
+        size.height < referenceScreenSize.height
+    }
+
+    static var isTooShortForTallDialogDaxDevice: Bool {
+        isTooShortForTallDialogDax(containerSize: windowSize)
+    }
+
+    static var usesTabletLayout: Bool {
+        min(windowSize.width, windowSize.height) >= tabletMinimumShortSide
     }
 
     /// Bubble tails hide on compact containers and accessibility text sizes — at those text
@@ -173,6 +202,7 @@ extension OnboardingView {
         @Environment(\.dynamicTypeSize) private var dynamicTypeSize
         @ObservedObject private var model: OnboardingIntroViewModel
         @State private var dialogContentHeight: CGFloat = 0
+        @State private var dialogHorizontalOffset: CGFloat = 0
         /// Live measured intro bubble height; Dax sizing reads `lockedIntroBubbleHeight` instead.
         @State private var introBubbleHeight: CGFloat = 0
         /// First non-zero intro bubble height captured per step entry / dynamic-type change.
@@ -190,6 +220,9 @@ extension OnboardingView {
         /// (and can finish its exit) after the model has moved on.
         @State private var currentDaxAnimation: DaxAnimation?
         @State private var isDuckAIQueryExitTransitionActive = false
+        /// Folding or unfolding iPhone Duo can change this mid-step; Dax and the tails follow it.
+        @State private var isCompactLayout = OnboardingBubbleAnimationMetrics.isCompactInAnyOrientationDevice
+        @State private var isTooShortForTallDialogDax = OnboardingBubbleAnimationMetrics.isTooShortForTallDialogDaxDevice
 
         init(model: OnboardingIntroViewModel) {
             self.model = model
@@ -197,6 +230,16 @@ extension OnboardingView {
 
         var body: some View {
             ZStack(alignment: .topTrailing) {
+                // The window's bounds can lag a fold, so measure the full container here.
+                GeometryReader { proxy in
+                    Color.clear.preference(key: OnboardingContainerSizePreferenceKey.self, value: proxy.size)
+                }
+                .ignoresSafeArea()
+
+                GeometryReader { proxy in
+                    Color.clear.preference(key: OnboardingContainerSafeAreaInsetsPreferenceKey.self, value: proxy.safeAreaInsets)
+                }
+
                 switch model.state {
                 case let .landing(content):
                     onboardingTheme.colorPalette.background
@@ -234,6 +277,25 @@ extension OnboardingView {
 #endif
                 }
             }
+            .onPreferenceChange(OnboardingContainerSizePreferenceKey.self) { size in
+                let isCompact = OnboardingBubbleAnimationMetrics.isCompact(containerSize: size)
+                let isTooShort = OnboardingBubbleAnimationMetrics.isTooShortForTallDialogDax(containerSize: size)
+                guard isCompact != isCompactLayout || isTooShort != isTooShortForTallDialogDax else { return }
+                // A step that removed its own Dax, such as the Add to Dock tutorial, or a step mid-transition keeps it as is.
+                let isDaxFollowingLayout = activeDaxAnimation == currentDaxAnimation
+                isCompactLayout = isCompact
+                isTooShortForTallDialogDax = isTooShort
+                guard isDaxFollowingLayout else { return }
+                // Rotating can flip these without changing this step's Dax; don't replay it then.
+                let newDaxAnimation = activeDaxAnimation
+                guard newDaxAnimation != currentDaxAnimation else { return }
+                currentDaxAnimation = newDaxAnimation
+                daxAnimationID += 1
+                daxExiting = false
+            }
+            .onPreferenceChange(OnboardingContainerSafeAreaInsetsPreferenceKey.self) { insets in
+                dialogHorizontalOffset = (insets.trailing - insets.leading) / 2
+            }
             .contentShape(Rectangle())
             // Tap anywhere to skip the current typing animation via the environment key.
             .simultaneousGesture(TapGesture().onEnded { skipTypingAnimation = true })
@@ -268,6 +330,10 @@ extension OnboardingView {
             let isDuckAIQueryStep = if case .duckAIQueryDialog = state.type { true } else { false }
 
             return GeometryReader { geometry in
+                // We'll move the dialog towards the centre of the whole screen, but ensure we avoid the vertical column if we'd run into it.
+                let availableHorizontalSpace = max((geometry.size.width - onboardingTheme.linearOnboardingMetrics.bubbleMaxWidth) / 2, 0)
+                let horizontalOffset = min(max(dialogHorizontalOffset, -availableHorizontalSpace), availableHorizontalSpace)
+
                 // The scroll view extends under the bottom safe area (see `ignoresSafeArea` below), so content
                 // scrolls off the screen edge instead of being clipped above it. `bottomSafeArea` keeps the last
                 // element reachable above the home indicator.
@@ -275,7 +341,9 @@ extension OnboardingView {
                 let defaultTopPadding = onboardingTheme.linearOnboardingMetrics.minTopMargin + configuration.additionalTopMargin
                 // On iPad we reduce the gap between dialog and background illustration by adding extra padding to the dialog by a percentage of screen height based on orientation.
                 // Uses the height above the safe area, as before the scroll view extended under it.
-                let platformSpecificTopPadding = (geometry.size.height - bottomSafeArea) * BubbleBackedDialogMetrics.dialogVerticalOffsetPercentage.build(v: verticalSizeClass, h: horizontalSizeClass)
+                let platformSpecificTopPadding = OnboardingBubbleAnimationMetrics.usesTabletLayout
+                    ? (geometry.size.height - bottomSafeArea) * BubbleBackedDialogMetrics.dialogVerticalOffsetPercentage.build(v: verticalSizeClass, h: horizontalSizeClass)
+                    : 0
                 let topPadding = defaultTopPadding + platformSpecificTopPadding
 
                 ScrollView(.vertical, showsIndicators: false) {
@@ -284,6 +352,8 @@ extension OnboardingView {
                             .animation(reduceMotion ? nil : .easeInOut(duration: OnboardingBubbleAnimationMetrics.bubbleResizeAnimationDuration), value: state.type)
                             .frame(maxWidth: onboardingTheme.linearOnboardingMetrics.bubbleMaxWidth, alignment: .center)
                             .frame(maxWidth: .infinity, alignment: .center)
+                            .padding(.leading, max(0, 2 * horizontalOffset))
+                            .padding(.trailing, max(0, -2 * horizontalOffset))
                             .frame(width: geometry.size.width, alignment: .center)
                             .padding(.top, topPadding)
                     }
@@ -470,7 +540,7 @@ extension OnboardingView {
             // Leading tails are mirrored (theme 0.8 → 0.2 from left); trailing tails use the offset
             // directly. Dropped when the content has no Dax to anchor to, and on compact viewports / AX text sizes.
             let tail: OnboardingBubbleView<Content>.TailPosition? = configuration.tail.flatMap { tail in
-                guard hasDaxAnimation, !OnboardingBubbleAnimationMetrics.shouldHideBubbleTail(for: dynamicTypeSize) else { return nil }
+                guard hasDaxAnimation, !isCompactLayout, !dynamicTypeSize.isAccessibilitySize else { return nil }
                 switch tail.direction {
                 case .leading: return .bottom(offset: 1 - tail.offset, direction: .leading)
                 case .trailing: return .bottom(offset: tail.offset, direction: .trailing)
@@ -735,7 +805,7 @@ extension OnboardingView {
             dynamicTypeSize: DynamicTypeSize? = nil
         ) -> DaxAnimation? {
             let dynamicTypeSize = dynamicTypeSize ?? self.dynamicTypeSize
-            guard !OnboardingBubbleAnimationMetrics.isCompactDevice else { return nil }
+            guard !isCompactLayout else { return nil }
             guard !dynamicTypeSize.isAccessibilitySize else { return nil }
             switch type {
             // `lockedIntroBubbleHeight` (not the live value) keeps Dax stable across intro
@@ -743,7 +813,7 @@ extension OnboardingView {
             case .startOnboardingDialog(let content, _):
                 return scaledThumbUpAnimation(forBubbleHeight: lockedIntroBubbleHeight, base: content.daxAnimation)
             case .downloadReasonDialog(let content):
-                return content.daxAnimation
+                return isTooShortForTallDialogDax ? nil : content.daxAnimation
             case .aiSearchSettingsDialog(let content), .adBlockingDialog(let content):
                 return content.daxAnimation
             case .aiModelDialog(let content, _, _):
@@ -758,10 +828,8 @@ extension OnboardingView {
                 return content.daxAnimation
             case let .subscriptionReminderDialog(content):
                 return content.daxAnimation
-            case .setDefaultBrowserDialog(let content):
-                return content.daxAnimation
-            case .aiIntroDialog(let content):
-                return content.daxAnimation
+            case .setDefaultBrowserDialog(let content), .aiIntroDialog(let content):
+                return isTooShortForTallDialogDax ? nil : content.daxAnimation
             case .addToDockPromoDialog(let content):
                 return content.daxAnimation
             case .chooseAppIconDialog(let content):
@@ -1048,6 +1116,29 @@ private struct OnboardingDialogHeightPreferenceKey: PreferenceKey {
 
     static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
         value = max(value, nextValue())
+    }
+}
+
+private struct OnboardingContainerSizePreferenceKey: PreferenceKey {
+    static var defaultValue: CGSize = .zero
+
+    /// Siblings that don't measure report `.zero`; keep the measured size.
+    static func reduce(value: inout CGSize, nextValue: () -> CGSize) {
+        let next = nextValue()
+        if next != .zero {
+            value = next
+        }
+    }
+}
+
+private struct OnboardingContainerSafeAreaInsetsPreferenceKey: PreferenceKey {
+    static var defaultValue: EdgeInsets = EdgeInsets()
+
+    static func reduce(value: inout EdgeInsets, nextValue: () -> EdgeInsets) {
+        let next = nextValue()
+        if next != EdgeInsets() {
+            value = next
+        }
     }
 }
 

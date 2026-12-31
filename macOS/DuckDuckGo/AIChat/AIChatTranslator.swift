@@ -132,7 +132,7 @@ final class AIChatTranslator: AIChatTranslating {
             return
         }
 
-        // The source is how the page is marked. Marked with the target language, it's wrong, so Duck.ai detects it instead.
+        // The source is how the page is marked, which can be wrong. Sending the target language as the source would ask for no translation.
         let isMarkedWithTarget = SelectionActionRanking.primaryLanguage(request.sourceLanguage) == SelectionActionRanking.primaryLanguage(targetLanguage)
         // As on Windows, the flag decides the payload here, so every entry point switches together.
         let prompt = featureFlagger.isFeatureOn(.aiChatSidebarSkills)

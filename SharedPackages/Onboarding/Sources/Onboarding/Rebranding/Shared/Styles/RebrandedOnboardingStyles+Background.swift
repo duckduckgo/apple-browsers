@@ -55,6 +55,11 @@ public enum ContextualOnboardingBackgroundType {
         self == .tryVisitingASiteChatPath
     }
 
+    /// The new tab page hides its bars for this dialog but keeps their space, so the illustration sits at the screen bottom instead.
+    var extendsToScreenBottom: Bool {
+        self == .tryVisitingASiteChatPath
+    }
+
     var image: Image {
         switch self {
         case .tryASearch:
@@ -120,18 +125,21 @@ extension OnboardingRebranding.OnboardingStyles {
 
         private let backgroundType: ContextualOnboardingBackgroundType
         private let imageOffsetY: CGFloat
+        private let fillsBottomSafeArea: Bool
 
         #if os(iOS)
-        init(backgroundType: ContextualOnboardingBackgroundType, imageOffsetY: CGFloat, keyboardBehavior: KeyboardBehavior) {
+        init(backgroundType: ContextualOnboardingBackgroundType, imageOffsetY: CGFloat, keyboardBehavior: KeyboardBehavior, fillsBottomSafeArea: Bool = false) {
             self.backgroundType = backgroundType
             self.keyboardBehavior = keyboardBehavior
             self.imageOffsetY = imageOffsetY
+            self.fillsBottomSafeArea = fillsBottomSafeArea
             _keyboardResponder = StateObject(wrappedValue: KeyboardResponder(isEnabled: keyboardBehavior.isEnabled))
         }
         #elseif os(macOS)
-        init(backgroundType: ContextualOnboardingBackgroundType, imageOffsetY: CGFloat) {
+        init(backgroundType: ContextualOnboardingBackgroundType, imageOffsetY: CGFloat, fillsBottomSafeArea: Bool = false) {
             self.backgroundType = backgroundType
             self.imageOffsetY = imageOffsetY
+            self.fillsBottomSafeArea = fillsBottomSafeArea
         }
         #endif
 
@@ -165,7 +173,9 @@ extension OnboardingRebranding.OnboardingStyles {
                             }
                         }
                     )
-                    .clipped()
+                    // On the new tab page the illustration continues behind the bottom bars instead of stopping above them.
+                    .clipShape(BottomOpenRectangle(isBottomOpen: fillsBottomSafeArea))
+                    .ignoresSafeArea(.container, edges: backgroundType.extendsToScreenBottom ? .bottom : [])
                     .onPreferenceChange(BackgroundIllustrationHeightPreferenceKey.self) { height in
                         imageHeight = height
                     }
@@ -179,8 +189,23 @@ extension OnboardingRebranding.OnboardingStyles {
 
                 content
             }
+            .background {
+                if fillsBottomSafeArea {
+                    bottomSafeAreaFill
+                }
+            }
             .ignoresSafeArea(.keyboard)
             .ignoresSafeArea(.container, edges: ignoredContainerEdges)
+        }
+
+        /// Covers the area behind the bottom bars, which would otherwise show whatever the page draws there.
+        private var bottomSafeAreaFill: some View {
+            GeometryReader { proxy in
+                theme.colorPalette.background
+                    .frame(height: proxy.safeAreaInsets.bottom)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+                    .offset(y: proxy.safeAreaInsets.bottom)
+            }
         }
 
         // Calculates the vertical offset needed to adjust the background image when the keyboard appears.
@@ -300,6 +325,19 @@ extension OnboardingRebranding.OnboardingStyles {
 
 // MARK: - Helpers
 
+/// Clips like `clipped()`, but can leave the bottom edge open so content may extend below the frame.
+private struct BottomOpenRectangle: Shape {
+    let isBottomOpen: Bool
+
+    func path(in rect: CGRect) -> Path {
+        var clipRect = rect
+        if isBottomOpen {
+            clipRect.size.height += 10_000
+        }
+        return Path(clipRect)
+    }
+}
+
 private struct BackgroundIllustrationHeightPreferenceKey: PreferenceKey {
     static var defaultValue: CGFloat = 0
     static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
@@ -352,7 +390,8 @@ public extension View {
             OnboardingRebranding.OnboardingStyles.ContextualBackgroundStyle(
                 backgroundType: backgroundType,
                 imageOffsetY: 0,
-                keyboardBehavior: keyboardBehavior
+                keyboardBehavior: keyboardBehavior,
+                fillsBottomSafeArea: true
             )
         )
 #elseif os(macOS)

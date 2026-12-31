@@ -42,7 +42,8 @@ extension OnboardingRebranding {
         static let daxAnimation = DaxAnimation(
             animationName: "Dax-FloatingLeft",
             size: CGSize(width: 112, height: 222),
-            position: .left(bottomPadding: 18)
+            position: .left(bottomPadding: 18),
+            anchorsAboveBottomSafeArea: true
         )
 
         var body: some View {

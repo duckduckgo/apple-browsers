@@ -294,10 +294,12 @@ final class AIChatSelectionActionPageContextTests: XCTestCase {
         XCTAssertEqual(pageContext.suppressCallCount, 3)
     }
 
-    /// A page marked with the target language is marked wrong, or the user wouldn't be translating, so Duck.ai detects the language.
+    /// Scripts aren't compared: a Simplified Chinese user has `zh-Hans-CN`, while pages are marked `zh-CN`.
     func testTranslateLeavesOutASourceLanguageThatMatchesTheTarget() throws {
+        featureFlagger.featuresStub[FeatureFlag.aiChatSidebarSkills.rawValue] = false
         let cases: [(source: String?, target: String, sent: String?)] = [
-            ("en", "en-PL", nil), ("en-US", "en-PL", nil), ("zh", "en-PL", "zh"), ("en", "fr", "en"), (nil, "en-PL", nil)
+            ("en", "en-PL", nil), ("en-US", "en-PL", nil), ("zh", "en-PL", "zh"), ("en", "fr", "en"), (nil, "en-PL", nil),
+            ("zh-CN", "zh-Hans-CN", nil)
         ]
         for (source, target, sent) in cases {
             makeTranslator().translate(.init(text: "selected", websiteURL: nil, websiteTitle: nil, websiteTLD: nil,

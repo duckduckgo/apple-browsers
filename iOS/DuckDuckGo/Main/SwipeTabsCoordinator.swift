@@ -858,7 +858,6 @@ extension SwipeTabsCoordinator: UICollectionViewDelegate {
         let state = inputStateProvider(tab)
         let header = AIChatTabChatHeaderView(
             isFireModeEnabled: true,
-            shouldShowImageGeneration: true,
             usesFloatingAIChrome: floatingUIManager.isDuckAIAndInputLiquidGlassEnabled,
             layout: AIChatTabChatHeaderView.Layout(featureFlagger: omnibarDependencies.featureFlagger,
                                                    homeButton: AIChatTabHomeButtonFeature(featureFlagger: omnibarDependencies.featureFlagger))

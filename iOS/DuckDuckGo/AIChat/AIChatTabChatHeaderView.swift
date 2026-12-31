@@ -88,8 +88,6 @@ final class AIChatTabChatHeaderView: UIView {
 
     private let layout: Layout
 
-    private let shouldShowImageGeneration: Bool
-
     private struct ViewState: Equatable {
         /// `nil` until the first subscription-state check resolves, so we can render a blank
         /// title slot rather than flashing "Free Plan" before flipping to "Duck.ai".
@@ -248,19 +246,17 @@ final class AIChatTabChatHeaderView: UIView {
     }
 
     private func makeNewTabActionsPlusMenu() -> UIMenu {
-        var chatActions: [UIAction] = [
+        let chatActions: [UIAction] = [
             UIAction(title: UserText.aiChatHeaderNewTabChatTitle, image: DesignSystemImages.Glyphs.Size24.compose) { [weak self] _ in
                 self?.delegate?.aiChatTabChatHeaderDidTapNewChat()
             },
             UIAction(title: UserText.aiChatHeaderNewTabVoiceChatTitle, image: DesignSystemImages.Glyphs.Size24.voice) { [weak self] _ in
                 self?.delegate?.aiChatTabChatHeaderDidTapNewVoiceChat()
             },
-        ]
-        if shouldShowImageGeneration {
-            chatActions.append(UIAction(title: UserText.aiChatHeaderNewTabImageTitle, image: DesignSystemImages.Glyphs.Size24.image) { [weak self] _ in
+            UIAction(title: UserText.aiChatHeaderNewTabImageTitle, image: DesignSystemImages.Glyphs.Size24.image) { [weak self] _ in
                 self?.delegate?.aiChatTabChatHeaderDidTapNewImage()
-            })
-        }
+            },
+        ]
         let search = UIAction(title: UserText.aiChatHeaderNewTabSearchTitle, image: DesignSystemImages.Glyphs.Size24.findSearchSmall) { [weak self] _ in
             self?.delegate?.aiChatTabChatHeaderDidTapNewSearch()
         }
@@ -295,17 +291,13 @@ final class AIChatTabChatHeaderView: UIView {
         ) { [weak self] _ in
             self?.delegate?.aiChatTabChatHeaderDidTapNewSearch()
         }
-        var inTabActions: [UIAction] = [newChat, newVoiceChat]
-        if shouldShowImageGeneration {
-            let newImage = UIAction(
-                title: UserText.aiChatHeaderNewImageTitle,
-                image: DesignSystemImages.Glyphs.Size24.image
-            ) { [weak self] _ in
-                self?.delegate?.aiChatTabChatHeaderDidTapNewImage()
-            }
-            inTabActions.append(newImage)
+        let newImage = UIAction(
+            title: UserText.aiChatHeaderNewImageTitle,
+            image: DesignSystemImages.Glyphs.Size24.image
+        ) { [weak self] _ in
+            self?.delegate?.aiChatTabChatHeaderDidTapNewImage()
         }
-        let inTabGroup = UIMenu(options: .displayInline, children: inTabActions)
+        let inTabGroup = UIMenu(options: .displayInline, children: [newChat, newVoiceChat, newImage])
         var newTabActions: [UIAction] = [newTab, newSearch]
         if isFireModeEnabled {
             let newFireTab = UIAction(
@@ -437,9 +429,8 @@ final class AIChatTabChatHeaderView: UIView {
     private let leadingSafeAreaFill = UIView()
     private let trailingSafeAreaFill = UIView()
 
-    init(isFireModeEnabled: Bool, shouldShowImageGeneration: Bool, usesFloatingAIChrome: Bool = false, layout: Layout = .standard) {
+    init(isFireModeEnabled: Bool, usesFloatingAIChrome: Bool = false, layout: Layout = .standard) {
         self.isFireModeEnabled = isFireModeEnabled
-        self.shouldShowImageGeneration = shouldShowImageGeneration
         self.usesFloatingAIChrome = usesFloatingAIChrome
         self.layout = layout
         super.init(frame: .zero)
@@ -448,7 +439,6 @@ final class AIChatTabChatHeaderView: UIView {
 
     override init(frame: CGRect) {
         self.isFireModeEnabled = false
-        self.shouldShowImageGeneration = false
         self.usesFloatingAIChrome = false
         self.layout = .standard
         super.init(frame: frame)

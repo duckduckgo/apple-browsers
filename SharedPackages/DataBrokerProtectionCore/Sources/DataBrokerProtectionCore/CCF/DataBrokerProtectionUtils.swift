@@ -258,8 +258,11 @@ private class PrivacyConfigurationDataBrokerProtectionConfigOverride: PrivacyCon
         internalUserDecider = manager.internalUserDecider
     }
 
+    /// Each broker web view builds its own override, so the patched config is remembered across instances.
+    private static let configPatcher = DataBrokerProtectionConfigPatcher()
+
     private func updateConfigWithBrokerProtection() -> Data {
-        DataBrokerProtectionConfigPatcher.shared.patchedConfig(base: base, visualizeActions: visualizeActions)
+        Self.configPatcher.patchedConfig(base: base, visualizeActions: visualizeActions)
     }
 }
 
@@ -268,8 +271,6 @@ private class PrivacyConfigurationDataBrokerProtectionConfigOverride: PrivacyCon
 /// Patching parses and re-encodes the whole configuration, and every broker web view needs the result, so the last
 /// result is kept and reused until the configuration or the settings change.
 final class DataBrokerProtectionConfigPatcher: @unchecked Sendable {
-
-    static let shared = DataBrokerProtectionConfigPatcher()
 
     private struct Entry {
         let base: Data

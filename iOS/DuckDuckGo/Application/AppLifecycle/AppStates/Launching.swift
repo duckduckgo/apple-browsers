@@ -17,8 +17,14 @@
 //  limitations under the License.
 //
 
+import AppExtensionTelemetry
 import AIChat
-import Core
+import AppEnvironment
+import AppStatistics
+import AppTelemetry
+import BrowserData
+import BrowserPrivacy
+import InstallStatistics
 import DuckAiDataStore
 import HangMetrics
 import Persistence
@@ -190,9 +196,15 @@ struct Launching: LaunchingHandling {
         let downloadableModel = featureFlagger.internalUserDecider.isInternalUser
             ? DownloadableLlamaModel(privacyConfigurationManager: contentBlocking.privacyConfigurationManager)
             : nil
+        let localModelSettings = AIChatSettings(featureFlagger: featureFlagger)
         let localModelService = AIChatLocalModelService(featureFlagger: featureFlagger,
-                                                        storage: AIChatSettings(featureFlagger: featureFlagger),
-                                                        downloadableModel: downloadableModel?.model)
+                                                        storage: localModelSettings,
+                                                        downloadableModel: downloadableModel?.model,
+                                                        autoOptInDefaults: .standard,
+                                                        isAIFeaturesOn: { localModelSettings.isAIChatEnabled },
+                                                        aiFeaturesUpdates: NotificationCenter.default.publisher(for: .aiChatSettingsChanged)
+                                                            .map { _ in () }
+                                                            .eraseToAnyPublisher())
         let aiChatLocalModel = AIChatLocalModelDependencies(service: localModelService,
                                                             accessPrompt: LocalModelAccessPrompt(),
                                                             downloadableModelLifecycle: downloadableModel?.lifecycle)
@@ -242,7 +254,8 @@ struct Launching: LaunchingHandling {
                                     onboardingActivationRecorder: SubscriptionOnboardingActivationRecorder(
                                         keyValueStore: appKeyValueFileStoreService.keyValueFilesStore))
         let configurationService = RemoteConfigurationService()
-        let crashCollectionService = CrashCollectionService()
+        let crashReportPrompt = CrashReportPrompt()
+        let crashCollectionService = CrashCollectionService(crashReportPrompt: crashReportPrompt)
         let launchTimeMetricsService = LaunchTimeMetricsService()
         let hangMetricsService = HangMetricsService()
         let statisticsService = StatisticsService()
@@ -457,6 +470,7 @@ struct Launching: LaunchingHandling {
                                               freemiumDBPUserStateManager: dbpService.freemiumDBPUserStateManager,
                                               profileStateManager: dbpService.profileStateManager,
                                               promoCoordinationService: promoCoordinationService,
+                                              crashReportPrompt: crashReportPrompt,
                                               mobileCustomization: mobileCustomization,
                                               productSurfaceTelemetry: productSurfaceTelemetry,
                                               whatsNewRepository: whatsNewRepository,

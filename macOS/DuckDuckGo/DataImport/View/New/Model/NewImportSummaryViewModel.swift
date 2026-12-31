@@ -121,6 +121,16 @@ final class NewImportSummaryViewModel: ObservableObject {
             .assign(to: &$extensionsPromoOffer)
     }
 
+    @MainActor
+    func reportExtensionsPromoShown() {
+        extensionsPromo.reportShown()
+    }
+
+    @MainActor
+    func reportExtensionsPromoClicked() {
+        extensionsPromo.reportClicked()
+    }
+
     func didTriggerShortcut(on summaryItem: SummaryItem, isOn: Bool) {
         guard case .success(let successItem) = summaryItem else {
             return

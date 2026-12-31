@@ -284,7 +284,7 @@ final class SuggestionLoaderDebounceTests: XCTestCase {
                 suggestions = { loader.topURLs }
                 reset = { loader.tearDown() }
             } else {
-                let loader = SearchSuggestionsLoader(dataSource: dataSource, useUnifiedURLPrediction: false, featureFlagger: featureFlagger)
+                let loader = SearchSuggestionsLoader(dataSource: dataSource, featureFlagger: featureFlagger)
                 loader.subscribeToTextChanges(text, scheduler: scheduler)
                 results = loader.$result.map { $0.all.count }.eraseToAnyPublisher()
                 lastCompletedQuery = { loader.lastCompletedFetchQuery }

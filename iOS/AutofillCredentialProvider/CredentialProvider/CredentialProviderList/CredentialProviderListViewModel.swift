@@ -23,7 +23,8 @@ import BrowserServicesKit
 import Combine
 import Common
 import FoundationExtensions
-import Core
+import AppAuthentication
+import AppExtensionTelemetry
 import os.log
 import PixelKit
 
@@ -41,7 +42,7 @@ final class CredentialProviderListViewModel: ObservableObject {
     var isSearching: Bool = false {
         didSet {
             if oldValue != isSearching, isSearching {
-                PixelKit.fire(Pixel.Event.autofillExtensionPasswordsSearch)
+                PixelKit.fire(LegacyNamedPixel.autofillExtensionPasswordsSearch)
             }
         }
     }

@@ -22,7 +22,9 @@ import Combine
 import Common
 import FoundationExtensions
 import ContentScopeScripts
-import Core
+import AppEnvironment
+import AppStatistics
+import AppTelemetry
 import Foundation
 import PrivacyConfig
 import SwiftUI

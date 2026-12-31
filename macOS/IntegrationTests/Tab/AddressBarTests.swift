@@ -20,7 +20,6 @@ import Carbon
 import Combine
 import Common
 import ConcurrencyExtensions
-import FeatureFlags_macOS
 import Foundation
 import History
 import MaliciousSiteProtection
@@ -61,10 +60,6 @@ class AddressBarTests: XCTestCase {
         mainViewController.navigationBarViewController.addressBarViewController!.addressBarTextField
     }
 
-    var featureFlagger: MockFeatureFlagger {
-        NSApp.delegateTyped.featureFlagger as! MockFeatureFlagger
-    }
-
     var contentBlockingMock: ContentBlockingMock!
     var privacyFeaturesMock: AnyPrivacyFeatures!
     var privacyConfiguration: MockPrivacyConfiguration {
@@ -80,7 +75,8 @@ class AddressBarTests: XCTestCase {
     @MainActor
     private func navigationFinishedPromiseIfNeeded(for tab: Tab) -> Future<Void, Error>? {
         guard tab.webView.url == nil,
-              tab.content.urlForWebView?.isValid(usingUnifiedLogic: featureFlagger.isFeatureOn(.unifiedURLPredictor)) == true else {
+              let url = tab.content.urlForWebView,
+              URL.addressBarURL(from: url.absoluteString) != nil else {
             return nil
         }
 

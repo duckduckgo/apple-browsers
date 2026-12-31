@@ -18,7 +18,7 @@
 //
 
 import UIKit
-import Core
+import AppTelemetry
 import PixelKit
 import SyncUI_iOS
 

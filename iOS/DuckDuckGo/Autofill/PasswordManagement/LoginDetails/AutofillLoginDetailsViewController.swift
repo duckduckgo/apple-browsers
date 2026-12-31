@@ -54,6 +54,7 @@ class AutofillLoginDetailsViewController: UIViewController {
         let attributes = [NSAttributedString.Key.font: UIFont.preferredFont(forTextStyle: .headline)]
         barButtonItem.setTitleTextAttributes(attributes, for: [.normal])
         barButtonItem.setTitleTextAttributes(attributes, for: [.disabled])
+        barButtonItem.accessibilityIdentifier = "Autofill.Passwords.Editor.Save"
         return barButtonItem
     }()
 
@@ -61,6 +62,7 @@ class AutofillLoginDetailsViewController: UIViewController {
         let barButtonItem = UIBarButtonItem(barButtonSystemItem: .edit, target: self, action: #selector(toggleEditMode))
         let attributes = [NSAttributedString.Key.font: UIFont.preferredFont(forTextStyle: .headline)]
         barButtonItem.setTitleTextAttributes(attributes, for: .normal)
+        barButtonItem.accessibilityIdentifier = "Autofill.Passwords.Details.Edit"
         return barButtonItem
     }()
 
@@ -253,7 +255,9 @@ class AutofillLoginDetailsViewController: UIViewController {
         case .edit, .new:
             saveBarButtonItem.isEnabled = viewModel.canSave
             navigationItem.rightBarButtonItem = saveBarButtonItem
-            navigationItem.leftBarButtonItem = UIBarButtonItem(barButtonSystemItem: .cancel, target: self, action: #selector(cancel))
+            let cancelBarButtonItem = UIBarButtonItem(barButtonSystemItem: .cancel, target: self, action: #selector(cancel))
+            cancelBarButtonItem.accessibilityIdentifier = "Autofill.Passwords.Editor.Cancel"
+            navigationItem.leftBarButtonItem = cancelBarButtonItem
 
         case .view:
             navigationItem.rightBarButtonItem = editBarButtonItem

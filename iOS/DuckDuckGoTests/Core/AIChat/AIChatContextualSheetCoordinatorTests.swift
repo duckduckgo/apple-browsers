@@ -22,7 +22,7 @@ import XCTest
 import BrowserServicesKit
 import BrowserServicesKitTestsUtils
 import Combine
-import Core
+import AppTelemetry
 import DuckAiDataStore
 import WebKit
 @testable import DuckDuckGo
@@ -102,6 +102,15 @@ final class AIChatContextualSheetCoordinatorTests: XCTestCase {
 
         func sendDocumentReadInProgress(_ inProgress: Bool) {
             documentReadInProgressSubject.send(inProgress)
+        }
+
+        private let userReadFailureSubject = PassthroughSubject<PageContextExtractionOutcome, Never>()
+        var userReadFailurePublisher: AnyPublisher<PageContextExtractionOutcome, Never> {
+            userReadFailureSubject.eraseToAnyPublisher()
+        }
+
+        func sendDocumentTooLarge() {
+            userReadFailureSubject.send(.prevented(PageContextExtractionOutcome.documentTooLargeCategory))
         }
 
         var isCurrentPageAttachableReturnValue = true
@@ -335,6 +344,7 @@ final class AIChatContextualSheetCoordinatorTests: XCTestCase {
     private var cancellables: Set<AnyCancellable>!
     private var firedPixelEvents: [Pixel.Event] = []
     private var firedPixelKitEventNames: [String] = []
+    private var pageReadExpiries: [DispatchWorkItem] = []
 
     // MARK: - Setup
 
@@ -353,6 +363,7 @@ final class AIChatContextualSheetCoordinatorTests: XCTestCase {
         didFinishTabURLSubject = CurrentValueSubject<URL?, Never>(nil)
         firedPixelEvents = []
         firedPixelKitEventNames = []
+        pageReadExpiries = []
         pixelHandler = AIChatContextualModePixelHandler(
             firePixel: { [weak self] event in self?.firedPixelEvents.append(event) },
             firePixelWithParameters: { [weak self] event, _ in self?.firedPixelEvents.append(event) },
@@ -387,7 +398,8 @@ final class AIChatContextualSheetCoordinatorTests: XCTestCase {
             onboardingActivationRecorder: NullSubscriptionOnboardingActivationRecorder(),
             onboardingExperimentMetricStore: MockSubscriptionOnboardingExperimentMetricStore(),
             pixelHandler: pixelHandler,
-            selectionJourneyInstrumentation: mockSelectionJourneyInstrumentation
+            selectionJourneyInstrumentation: mockSelectionJourneyInstrumentation,
+            schedulePageReadExpiry: { [unowned self] in pageReadExpiries.append($1) }
         )
     }
 
@@ -488,6 +500,173 @@ final class AIChatContextualSheetCoordinatorTests: XCTestCase {
         XCTAssertEqual(sut.sessionState.attachedSelections.map(\.content), ["selected text"])
         XCTAssertEqual(mockSelectionJourneyInstrumentation.attachedCounts, [1])
         XCTAssertNotNil(sut.sheetViewController)
+    }
+
+    @MainActor
+    func testLongPressImagePresentsAnUnsentDraftWithoutAutoAttachingThePage() async throws {
+        mockSettings.isAutomaticContextAttachmentEnabled = true
+        mockUnifiedToggleInputFeature.isAvailable = true
+        mockFeatureFlagger.enabledFeatureFlags = [.aiChatContextualUnifiedToggleInput, .aiChatTabSwitcherMenus]
+        let context = makeTestContext()
+        originatingTabURLSubject.send(try XCTUnwrap(URL(string: context.contextData.url)))
+
+        let (download, finishDownload) = AsyncStream<Void>.makeStream()
+        defer { finishDownload.finish() }
+        let didPresent = await sut.presentSheetWithLongPressImage(from: mockPresentingVC, canPresent: { true }) { _ in
+            var pendingDownload = download.makeAsyncIterator()
+            _ = await pendingDownload.next()
+            return nil
+        }
+        XCTAssertTrue(didPresent)
+        XCTAssertTrue(mockPresentingVC.presentedVC is AIChatContextualSheetViewController)
+        XCTAssertEqual(mockPageContextHandler.lastTriggerContextCollectionTrigger, .tabContent)
+
+        mockPageContextHandler.sendContext(context)
+        await waitForMainQueue()
+        await sut.notifyPageChanged()
+        XCTAssertEqual(mockPageContextHandler.lastTriggerContextCollectionTrigger, .tabContent)
+        mockPageContextHandler.sendContext(context)
+        await waitForMainQueue()
+
+        let host = try XCTUnwrap(sut.persistentUTIHost)
+        XCTAssertNil(host.chipViewModel.pendingAttachedContextData)
+        XCTAssertNil(sut.sessionState.intendedAttachedContext)
+        XCTAssertFalse(sut.sessionState.hasActiveChat)
+        XCTAssertTrue(mockDelegate.submittedPromptOrigins.isEmpty)
+    }
+
+    @MainActor
+    func testLongPressImageReopensWithoutAnUnsentAutomaticallyAttachedPage() async throws {
+        mockSettings.isAutomaticContextAttachmentEnabled = true
+        mockUnifiedToggleInputFeature.isAvailable = true
+        mockFeatureFlagger.enabledFeatureFlags = [.aiChatContextualUnifiedToggleInput, .aiChatTabSwitcherMenus]
+        let context = makeTestContext()
+        let url = try XCTUnwrap(URL(string: context.contextData.url))
+        originatingTabURLSubject.send(url)
+        await sut.presentSheet(from: mockPresentingVC)
+        mockPageContextHandler.sendContext(context)
+        await waitForMainQueue()
+
+        let sheet = try XCTUnwrap(sut.sheetViewController)
+        let host = try XCTUnwrap(sut.persistentUTIHost)
+        XCTAssertEqual(host.chipViewModel.pendingAttachedContextData?.url, url.absoluteString)
+        sut.aiChatContextualSheetViewControllerDidDismiss(sheet)
+
+        let didPresent = await sut.presentSheetWithLongPressImage(from: mockPresentingVC, canPresent: { true }) { _ in nil }
+
+        XCTAssertTrue(didPresent)
+        XCTAssertTrue(mockPresentingVC.presentedVC === sheet)
+        XCTAssertNil(host.chipViewModel.pendingAttachedContextData)
+        XCTAssertEqual(mockPageContextHandler.lastTriggerContextCollectionTrigger, .tabContent)
+    }
+
+    @MainActor
+    func testLongPressImageKeepsPageExplicitlyAttachedByUser() async throws {
+        mockSettings.isAutomaticContextAttachmentEnabled = true
+        mockUnifiedToggleInputFeature.isAvailable = true
+        mockFeatureFlagger.enabledFeatureFlags = [.aiChatContextualUnifiedToggleInput, .aiChatTabSwitcherMenus]
+        let context = makeTestContext()
+        originatingTabURLSubject.send(try XCTUnwrap(URL(string: context.contextData.url)))
+        await sut.presentSheet(from: mockPresentingVC)
+        let sheet = try XCTUnwrap(sut.sheetViewController)
+        sut.sessionState.attachContextFromSuggestionTap(context)
+        sut.aiChatContextualSheetViewControllerDidDismiss(sheet)
+
+        let didPresent = await sut.presentSheetWithLongPressImage(from: mockPresentingVC, canPresent: { true }) { _ in nil }
+
+        XCTAssertTrue(didPresent)
+        let host = try XCTUnwrap(sut.persistentUTIHost)
+        XCTAssertEqual(host.chipViewModel.pendingAttachedContextData?.url, context.contextData.url)
+    }
+
+    @MainActor
+    func testLongPressImageRefreshesSuggestionsAfterClearingAPageFromAnotherDocument() async throws {
+        mockSettings.isAutomaticContextAttachmentEnabled = true
+        mockUnifiedToggleInputFeature.isAvailable = true
+        mockFeatureFlagger.enabledFeatureFlags = [.aiChatContextualUnifiedToggleInput, .aiChatTabSwitcherMenus]
+        let source = makeTestContext(url: "https://example.com/first")
+        originatingTabURLSubject.send(try XCTUnwrap(URL(string: source.contextData.url)))
+        await sut.presentSheet(from: mockPresentingVC)
+        let sheet = try XCTUnwrap(sut.sheetViewController)
+        let host = try XCTUnwrap(sut.persistentUTIHost)
+        sut.sessionState.attachContextFromSuggestionTap(source)
+        XCTAssertEqual(host.chipViewModel.pendingAttachedContextData?.url, source.contextData.url)
+        sut.aiChatContextualSheetViewControllerDidDismiss(sheet)
+        let destination = makeTestContext(
+            title: "Test Recipe",
+            url: "https://example.com/second",
+            pageTypeSignals: .init(jsonLdType: ["Recipe"], ogType: nil, lang: "")
+        )
+        originatingTabURLSubject.send(try XCTUnwrap(URL(string: destination.contextData.url)))
+
+        let didPresent = await sut.presentSheetWithLongPressImage(from: mockPresentingVC, canPresent: { true }) { _ in nil }
+
+        XCTAssertTrue(didPresent)
+        XCTAssertNil(host.chipViewModel.pendingAttachedContextData)
+        XCTAssertEqual(mockPageContextHandler.lastTriggerContextCollectionTrigger, .tabContent)
+
+        // Let any queued clear finish before the page extraction returns.
+        await yieldUntil({ self.sut.sessionState.suggestionsLoadState == .loaded }, timeout: 0.5)
+        mockPageContextHandler.sendContext(destination)
+        await yieldUntil { self.sut.sessionState.viewState.suggestions.contains { $0.id == "shopping-list" } }
+
+        XCTAssertTrue(sut.sessionState.viewState.suggestions.contains { $0.id == "shopping-list" })
+        XCTAssertNil(host.chipViewModel.pendingAttachedContextData)
+    }
+
+    @MainActor
+    func testReopeningRetainedImageDraftDoesNotAutoAttachPage() async throws {
+        mockSettings.isAutomaticContextAttachmentEnabled = true
+        mockUnifiedToggleInputFeature.isAvailable = true
+        mockFeatureFlagger.enabledFeatureFlags = [.aiChatContextualUnifiedToggleInput, .aiChatTabSwitcherMenus]
+        let context = makeTestContext()
+        originatingTabURLSubject.send(try XCTUnwrap(URL(string: context.contextData.url)))
+
+        let didPresent = await sut.presentSheetWithLongPressImage(from: mockPresentingVC, canPresent: { true }) { _ in nil }
+        XCTAssertTrue(didPresent)
+        let sheet = try XCTUnwrap(sut.sheetViewController)
+        sut.sessionState.inputHasImageDraft = { true }
+        sut.aiChatContextualSheetViewControllerDidDismiss(sheet)
+        await sut.presentSheet(from: mockPresentingVC)
+        mockPageContextHandler.sendContext(context)
+        await waitForMainQueue()
+
+        XCTAssertTrue(mockPresentingVC.presentedVC === sheet)
+        XCTAssertEqual(mockPageContextHandler.lastTriggerContextCollectionTrigger, .tabContent)
+        XCTAssertNil(sut.sessionState.intendedAttachedContext)
+    }
+
+    @MainActor
+    func testExplicitPageAttachmentTakesPrecedenceOverPendingImageDraftSignals() async throws {
+        mockSettings.isAutomaticContextAttachmentEnabled = true
+        mockUnifiedToggleInputFeature.isAvailable = true
+        mockFeatureFlagger.enabledFeatureFlags = [.aiChatContextualUnifiedToggleInput, .aiChatTabSwitcherMenus]
+        let context = makeTestContext()
+        originatingTabURLSubject.send(try XCTUnwrap(URL(string: context.contextData.url)))
+
+        let didPresent = await sut.presentSheetWithLongPressImage(from: mockPresentingVC, canPresent: { true }) { _ in nil }
+        XCTAssertTrue(didPresent)
+        let host = try XCTUnwrap(sut.persistentUTIHost)
+        XCTAssertEqual(mockPageContextHandler.lastTriggerContextCollectionTrigger, .tabContent)
+        host.onAttachRequested?()
+        mockPageContextHandler.sendContext(context)
+        await waitForMainQueue()
+
+        XCTAssertEqual(host.chipViewModel.pendingAttachedContextData?.url, context.contextData.url)
+    }
+
+    @MainActor
+    func testLongPressImageDoesNotPresentWithContextualInputDisabled() async {
+        mockUnifiedToggleInputFeature.isAvailable = true
+        mockFeatureFlagger.enabledFeatureFlags = [.aiChatTabSwitcherMenus]
+
+        let didPresent = await sut.presentSheetWithLongPressImage(from: mockPresentingVC, canPresent: { true }) { _ in
+            XCTFail("An unavailable contextual input must not start loading the image")
+            return nil
+        }
+
+        XCTAssertFalse(didPresent)
+        XCTAssertNil(mockPresentingVC.presentedVC)
     }
 
     @MainActor
@@ -593,6 +772,101 @@ final class AIChatContextualSheetCoordinatorTests: XCTestCase {
         XCTAssertTrue(sut.isFloatingInputPresented)
         XCTAssertNil(sut.sheetViewController)
         XCTAssertEqual(mockPageContextHandler.lastTriggerContextCollectionTrigger, .tabContent)
+    }
+
+    // MARK: - Page read errors
+
+    @MainActor
+    func testWhenAPageTheUserAttachedCannotBeReadThenTheFooterSaysSoBriefly() async throws {
+        let host = try await presentInputWithPageErrors(flagOn: true)
+
+        host.onAttachRequested?()
+        mockPageContextHandler.sendContext(nil)
+        await yieldUntil { host.attachmentErrorMessage != nil }
+
+        XCTAssertEqual(host.attachmentErrorMessage, UserText.aiChatAttachPageUnreadable)
+    }
+
+    @MainActor
+    func testWhenAutomaticCollectionReturnsNothingThenTheFooterStaysQuiet() async throws {
+        let host = try await presentInputWithPageErrors(flagOn: true)
+
+        mockPageContextHandler.sendContext(makeTestContext())
+        mockPageContextHandler.sendContext(nil)
+        await waitForMainQueue()
+
+        XCTAssertNil(host.attachmentErrorMessage)
+    }
+
+    @MainActor
+    func testWhenTheAttachedDocumentIsTooLargeThenTheSizeErrorStaysUntilAPageIsRead() async throws {
+        let host = try await presentInputWithPageErrors(flagOn: true)
+        let tooLarge = UserText.aiChatAttachmentFileTooLarge(maxFileSizeMB: 30)
+
+        host.onAttachRequested?()
+        mockPageContextHandler.sendDocumentTooLarge()
+        mockPageContextHandler.sendContext(nil)
+        await yieldUntil { host.attachmentErrorMessage != nil }
+        XCTAssertEqual(host.attachmentErrorMessage, tooLarge)
+
+        host.onAttachRequested?()
+        mockPageContextHandler.sendContext(makeTestContext())
+        await yieldUntil { host.attachmentErrorMessage == nil }
+        XCTAssertNil(host.attachmentErrorMessage)
+    }
+
+    @MainActor
+    func testWhenAutomaticCollectionAttachesAPageThenTheSizeErrorClears() async throws {
+        let host = try await presentInputWithPageErrors(flagOn: true)
+        host.onAttachRequested?()
+        mockPageContextHandler.sendDocumentTooLarge()
+        mockPageContextHandler.sendContext(nil)
+        await yieldUntil { host.attachmentErrorMessage != nil }
+
+        mockPageContextHandler.sendContext(makeTestContext())
+        await waitForMainQueue()
+
+        XCTAssertNil(host.attachmentErrorMessage)
+    }
+
+    @MainActor
+    func testWhenAUserReadOutlivesTheCollectionDeadlineThenALaterEmptyUpdateShowsNoError() async throws {
+        let host = try await presentInputWithPageErrors(flagOn: true)
+        host.onAttachRequested?()
+
+        pageReadExpiries.last?.perform()
+        mockPageContextHandler.sendContext(nil)
+        await waitForMainQueue()
+
+        XCTAssertNil(host.attachmentErrorMessage)
+    }
+
+    @MainActor
+    func testWhenTheFlagIsOffThenAFailedAttachShowsNoFooterError() async throws {
+        let host = try await presentInputWithPageErrors(flagOn: false)
+
+        host.onAttachRequested?()
+        mockPageContextHandler.sendContext(nil)
+        await waitForMainQueue()
+
+        XCTAssertNil(host.attachmentErrorMessage)
+    }
+
+    @MainActor
+    private func presentInputWithPageErrors(flagOn: Bool) async throws -> AIChatContextualUTIHost {
+        mockFloatingInputFeature.isAvailable = true
+        mockUnifiedToggleInputFeature.isAvailable = true
+        mockFeatureFlagger.enabledFeatureFlags = [.aiChatContextualUnifiedToggleInput] + (flagOn ? [.aiChatPageContextErrors] : [])
+        await sut.presentFloatingInput(from: mockPresentingVC)
+        await waitForMainQueue()
+        return try XCTUnwrap(sut.persistentUTIHost)
+    }
+
+    @MainActor
+    private func waitForMainQueue() async {
+        await withCheckedContinuation { continuation in
+            DispatchQueue.main.async { continuation.resume() }
+        }
     }
 
     @MainActor
@@ -2821,14 +3095,17 @@ final class AIChatContextualSheetCoordinatorTests: XCTestCase {
         XCTAssertEqual(restored, savedChatURL)
     }
 
-    private func makeTestContext(title: String = "Test Page", url: String = "https://example.com") -> AIChatPageContext {
+    private func makeTestContext(title: String = "Test Page",
+                                 url: String = "https://example.com",
+                                 pageTypeSignals: AIChatPageTypeSignals? = nil) -> AIChatPageContext {
         let contextData = AIChatPageContextData(
             title: title,
             favicon: [],
             url: url,
             content: "Test content",
             truncated: false,
-            fullContentLength: 12
+            fullContentLength: 12,
+            pageTypeSignals: pageTypeSignals
         )
         return AIChatPageContext(contextData: contextData, favicon: nil)
     }

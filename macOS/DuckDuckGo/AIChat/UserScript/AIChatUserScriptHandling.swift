@@ -929,10 +929,14 @@ final class AIChatUserScriptHandler: AIChatUserScriptHandling {
                                 origin: TabCollectionViewModel,
                                 in windowControllersManager: WindowControllersManagerProtocol,
                                 navigationTimeout: TimeInterval = 5,
-                                collectTimeout: TimeInterval = 5) async -> AIChatPageContextRead {
+                                collectTimeout: TimeInterval = 5,
+                                failsOnNavigationError: Bool = false) async -> AIChatPageContextRead {
         guard let resolved = AIChatTabPickerSource.materializeAttachableTab(withId: tabId, forOrigin: origin, in: windowControllersManager) else {
             return .failed(.tabEvicted)
         }
+
+        // The tab shows a navigation error page: there is nothing to read, so don't wait out the timeout.
+        if failsOnNavigationError, resolved.tab.error != nil { return .failed(.navigationFailed) }
 
         // `needsLoad` goes false as soon as a navigation starts, so check for a load in flight first —
         // otherwise the load started at attach time gets restarted here.
@@ -945,6 +949,9 @@ final class AIChatUserScriptHandler: AIChatUserScriptHandling {
             }
             guard didLoad else { return .failed(.timeout) }
         }
+
+        // A load that finished by failing ends here too.
+        if failsOnNavigationError, resolved.tab.error != nil { return .failed(.navigationFailed) }
 
         return await readPageContext(from: resolved.tab, timeout: collectTimeout)
     }

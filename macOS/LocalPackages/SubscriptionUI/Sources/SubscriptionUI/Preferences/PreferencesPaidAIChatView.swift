@@ -60,7 +60,11 @@ public struct PreferencesPaidAIChatView: View {
             TextMenuItemHeader(title, bottomPadding: 0)
             TextMenuItemCaption(description)
                 .padding(.bottom, 8)
-            TextButton(UserText.paidDuckAILinkToAIFeatures, weight: .semibold) { model.openAIFeaturesSettings() }
+            if model.showsAIFeaturesSettingsButton {
+                Button(UserText.paidDuckAILinkToAIFeatures) { model.openAIFeaturesSettings() }
+            } else {
+                TextButton(UserText.paidDuckAILinkToAIFeatures, weight: .semibold) { model.openAIFeaturesSettings() }
+            }
         }
     }
 

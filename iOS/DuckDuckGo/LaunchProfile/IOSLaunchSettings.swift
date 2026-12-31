@@ -22,7 +22,10 @@
 import AIChat
 import Common
 import Configuration
-import Core
+import AppStatistics
+import BrowserUtilities
+import EmbeddedPrivacyConfiguration
+import InstallStatistics
 import FeatureFlags_iOS
 import Foundation
 import LaunchProfile
@@ -56,6 +59,7 @@ enum IOSLaunchSettings {
         var statistics: StatisticsUserDefaults
         /// The app's key-value file store, opened only when a key writes to it.
         var appKeyValueStore: () throws -> ThrowingKeyValueStoring
+        var domainsProtectionStore: DomainsProtectionStore
     }
 
     static func make(_ dependencies: Dependencies) -> LaunchSettings {
@@ -73,13 +77,15 @@ enum IOSLaunchSettings {
                              keyValueStore: dependencies.keyValueStore,
                              syncNotifications: dependencies.syncNotificationSettings)
             + duckAI(AIChatUserSettingsStore(keyValueStore: dependencies.appConfigurationDefaults, pixelFiring: { nil }))
+            + [resetDuckAIReleasePreferences(defaults: dependencies.appConfigurationDefaults)]
             + debugMenu(appSettings: dependencies.appSettings,
                         appDefaults: dependencies.appDefaults,
                         aiChatDebugSettings: dependencies.aiChatDebugSettings,
                         statistics: dependencies.statistics,
                         customConfigurationURLs: CustomConfigurationURLStorage(defaults: dependencies.appConfigurationDefaults),
                         appKeyValueStore: dependencies.appKeyValueStore,
-                        keyValueStore: dependencies.keyValueStore)
+                        keyValueStore: dependencies.keyValueStore,
+                        domainsProtectionStore: dependencies.domainsProtectionStore)
             + [tabs(persistence: dependencies.tabsPersistence, isPad: dependencies.isPad)]
         )
     }

@@ -24,9 +24,9 @@ public struct APIRequestV2: Hashable, CustomDebugStringConvertible {
 
     /// This is the retry policy for the request, if the request fails for some network error it will be retried up to `maxRetries` times with a delay of `delay` between each retry
     /// The retry is not used for DDG API requests error like .badRequest or .unauthorized but only for network errors thrown by `urlSession.data(for: ...)` like .timedOut or .cannotConnectToHost
-    public struct RetryPolicy: Hashable, CustomDebugStringConvertible {
+    public struct RetryPolicy: Hashable, CustomDebugStringConvertible, Sendable {
 
-        public enum Delay: Equatable, Hashable {
+        public enum Delay: Equatable, Hashable, Sendable {
             case fixed(TimeInterval)
             case exponential(baseDelay: TimeInterval)
             case jitter(backoff: TimeInterval)

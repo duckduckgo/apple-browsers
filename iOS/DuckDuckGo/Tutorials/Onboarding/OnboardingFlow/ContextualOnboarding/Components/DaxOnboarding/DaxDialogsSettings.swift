@@ -18,7 +18,10 @@
 //
 
 import BrowserServicesKit
-import Core
+import AppEnvironment
+import AppStatistics
+import EmbeddedPrivacyConfiguration
+import InstallStatistics
 import CoreFoundation
 import FeatureFlags_iOS
 import Foundation

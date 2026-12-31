@@ -63,7 +63,7 @@ enum TabAttachmentSelectionResult: Equatable {
     var isSuccessful: Bool { self != .rejected }
 }
 
-/// An explicitly attached browser tab, identified independently of its current address.
+/// A tab attachment or a page captured from a link preview.
 ///
 /// `id` is the attachment's own identity, because the enum's `id` is a `UUID` while a tab is
 /// identified by a `String`. `tabId` carries the tab's identity: two tabs can hold the same URL
@@ -76,9 +76,10 @@ struct UnifiedToggleInputTabAttachment: Identifiable, Equatable {
     let favicon: UIImage?
     let source: TabAttachmentOrigin
     let isFromTabSwitcher: Bool
+    let linkPreview: AIChatPageContextData?
 
     init(id: UUID = UUID(), tabId: TabUID, title: String, url: URL, favicon: UIImage? = nil,
-         source: TabAttachmentOrigin, isFromTabSwitcher: Bool = false) {
+         source: TabAttachmentOrigin, isFromTabSwitcher: Bool = false, linkPreview: AIChatPageContextData? = nil) {
         self.id = id
         self.tabId = tabId
         self.title = title
@@ -86,6 +87,13 @@ struct UnifiedToggleInputTabAttachment: Identifiable, Equatable {
         self.favicon = favicon
         self.source = source
         self.isFromTabSwitcher = isFromTabSwitcher
+        self.linkPreview = linkPreview
+    }
+
+    init?(linkPreview: AIChatPageContextData) {
+        guard let tabId = linkPreview.tabId, let url = URL(string: linkPreview.url), linkPreview.hasAttachedPage else { return nil }
+        self.init(tabId: tabId, title: linkPreview.title.isEmpty ? url.absoluteString : linkPreview.title,
+                  url: url, source: .tabPicker, linkPreview: linkPreview)
     }
 }
 
@@ -213,6 +221,10 @@ enum UnifiedToggleInputAttachment: Identifiable {
 }
 
 extension Sequence where Element == UnifiedToggleInputAttachment {
+
+    var hasLinkPreview: Bool {
+        contains { $0.tabAttachment?.linkPreview != nil }
+    }
 
     /// The prompt wide event's `attachments_selected` on iPhone and iPad. A paste is prompt text, so it doesn't count.
     var hasAttachmentsSelected: Bool {

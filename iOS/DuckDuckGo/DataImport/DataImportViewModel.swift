@@ -17,10 +17,11 @@
 //  limitations under the License.
 //
 
+import AppExtensionTelemetry
 import Foundation
 import SwiftUI
 import UniformTypeIdentifiers
-import Core
+import AppTelemetry
 import BrowserServicesKit
 import Common
 import FoundationExtensions

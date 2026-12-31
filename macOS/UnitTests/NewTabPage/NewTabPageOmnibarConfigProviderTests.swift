@@ -88,6 +88,18 @@ final class NewTabPageOmnibarConfigProviderTests: XCTestCase {
     }
 
     @MainActor
+    func testPdfInspectionFollowsThePageContextErrorsFlag() throws {
+        let flagger = MockFeatureFlagger()
+        let provider = NewTabPageOmnibarConfigProvider(keyValueStore: try makeStore(), aiChatShortcutSettingProvider: MockNewTabPageAIChatShortcutSettingProvider(), featureFlagger: flagger, searchPreferences: makeSearchPreferences())
+
+        flagger.featuresStub[FeatureFlag.aiChatPageContextErrors.rawValue] = true
+        XCTAssertTrue(provider.isPdfInspectionEnabled)
+
+        flagger.featuresStub[FeatureFlag.aiChatPageContextErrors.rawValue] = false
+        XCTAssertFalse(provider.isPdfInspectionEnabled)
+    }
+
+    @MainActor
     func testDefaultModeWhenNoValueInStore() throws {
         let store = try makeStore()
         let provider = NewTabPageOmnibarConfigProvider(keyValueStore: store, aiChatShortcutSettingProvider: MockNewTabPageAIChatShortcutSettingProvider(), featureFlagger: MockFeatureFlagger(), searchPreferences: makeSearchPreferences())

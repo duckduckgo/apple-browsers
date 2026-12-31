@@ -27,7 +27,7 @@ import BrowserServicesKitTestsUtils
 import SwiftUI
 
 @testable import DuckDuckGo
-@testable import Core
+@testable import BrowserUtilities
 
 class MockWKNavigationDelegate: NSObject, WKNavigationDelegate {
     var didFinishNavigation: ((WKWebView, WKNavigation?) -> Void)?

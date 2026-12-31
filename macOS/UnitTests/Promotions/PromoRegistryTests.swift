@@ -133,12 +133,29 @@ final class PromoRegistryTests: XCTestCase {
             ),
             extensionsPasswordSettingsPromoDelegate: ExtensionsPromoDelegate(
                 decider: MockPasswordManagerPromoOfferDecider(),
-                offerChanges: Empty().eraseToAnyPublisher()
+                offerChanges: Empty().eraseToAnyPublisher(),
+                source: .settings
             ),
             extensionsImportFlowPromoDelegate: ExtensionsPromoDelegate(
                 decider: MockPasswordManagerPromoOfferDecider(),
                 offersDiscovery: false,
-                offerChanges: Empty().eraseToAnyPublisher()
+                offerChanges: Empty().eraseToAnyPublisher(),
+                source: .settings
+            ),
+            extensionsPasswordsEmptyStatePromoDelegate: ExtensionsPromoDelegate(
+                decider: MockPasswordManagerPromoOfferDecider(),
+                offerChanges: Empty().eraseToAnyPublisher(),
+                source: .settings
+            ),
+            extensionsAddressBarPromoDelegate: ExtensionsPromoDelegate(
+                decider: MockPasswordManagerPromoOfferDecider(),
+                offerChanges: Empty().eraseToAnyPublisher(),
+                source: .settings
+            ),
+            extensionsAutofillDropdownPromoDelegate: ExtensionsPromoDelegate(
+                decider: MockPasswordManagerPromoOfferDecider(),
+                offerChanges: Empty().eraseToAnyPublisher(),
+                source: .settings
             )
         )
         let promoService = PromoServiceFactory.makePromoService(dependencies: dependencies)

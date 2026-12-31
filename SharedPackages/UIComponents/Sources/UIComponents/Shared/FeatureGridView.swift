@@ -296,6 +296,7 @@ struct FeatureFixedGrid: View {
 
 private extension FeatureGridItem {
     /// Sample features with varied description lengths so the staggered layout shows its masonry effect.
+    @MainActor
     static let previewSamples: [FeatureGridItem] = [
         FeatureGridItem(
             title: "Block trackers",

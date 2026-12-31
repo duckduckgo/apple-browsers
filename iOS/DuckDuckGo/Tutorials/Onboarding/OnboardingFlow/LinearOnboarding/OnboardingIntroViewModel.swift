@@ -21,8 +21,12 @@ import class UIKit.UIApplication
 import AIChat
 import class UIKit.UIDevice
 import Common
+import FeatureFlags_iOS
 import FoundationExtensions
-import Core
+import AppEnvironment
+import AppStatistics
+import AppTelemetry
+import BrowserPrivacy
 import Foundation
 import Onboarding
 import Persistence
@@ -110,11 +114,12 @@ final class OnboardingIntroViewModel: ObservableObject {
     private let defaultBrowserManager: DefaultBrowserManaging
     private let contextualDaxDialogs: ContextualDaxDialogDisabling
     private let pixelReporter: LinearOnboardingPixelReporting
+    private let quickSetupExperimentMetrics: OnboardingQuickSetupExperimentMetrics
     private let onboardingManager: OnboardingManaging
     private let systemSettingsPiPTutorialManager: SystemSettingsPiPTutorialManaging
     private let onboardingSearchExperienceProvider: OnboardingSearchExperienceProvider
     private let appIconProvider: () -> AppIcon
-    private let addressBarPositionProvider: () -> AddressBarPosition
+    private let addressBarPositionStore: AddressBarPositionManaging
     private let featureFlagger: FeatureFlagger
     private let restorePromptHandler: OnboardingRestorePromptHandling
     private let tutorialSettings: TutorialSettings
@@ -136,11 +141,12 @@ final class OnboardingIntroViewModel: ObservableObject {
             selectsSearchAndAI: onboardingManager.selectsSearchAndAI,
             isDuckAIAvailable: personalizationManager.isDuckAIEnabled
         ),
-        addressBarPositionProvider: addressBarPositionProvider,
+        addressBarPositionStore: addressBarPositionStore,
         searchExperienceProvider: onboardingSearchExperienceProvider,
         defaultBrowserManager: defaultBrowserManager,
         store: onboardingResumeStepStore,
         nextStepsItems: nextStepsItems,
+        tutorialSettings: tutorialSettings,
         openDefaultBrowserSettings: { [systemSettingsPiPTutorialManager] in
             systemSettingsPiPTutorialManager.playPiPTutorialAndNavigateTo(destination: .defaultBrowser)
         }
@@ -172,7 +178,7 @@ final class OnboardingIntroViewModel: ObservableObject {
             currentOnboardingStep: onboardingManager.onboardingSteps.first ?? .introDialog(isReturningUser: false),
             onboardingSearchExperienceProvider: onboardingSearchExperienceProvider,
             appIconProvider: { AppIconManager.shared.appIcon },
-            addressBarPositionProvider: { AppUserDefaults().currentAddressBarPosition },
+            addressBarPositionStore: AppUserDefaults(),
             featureFlagger: featureFlagger,
             restorePromptHandler: restorePromptHandler,
             tutorialSettings: tutorialSettings,
@@ -205,7 +211,7 @@ final class OnboardingIntroViewModel: ObservableObject {
         currentOnboardingStep: OnboardingIntroStep,
         onboardingSearchExperienceProvider: OnboardingSearchExperienceProvider,
         appIconProvider: @escaping () -> AppIcon,
-        addressBarPositionProvider: @escaping () -> AddressBarPosition,
+        addressBarPositionStore: AddressBarPositionManaging,
         featureFlagger: FeatureFlagger,
         restorePromptHandler: OnboardingRestorePromptHandling,
         tutorialSettings: TutorialSettings,
@@ -215,6 +221,7 @@ final class OnboardingIntroViewModel: ObservableObject {
         tryVPNFollowUpProvider: OnboardingTryVPNFollowUpProviding,
         nextStepsItems: NextStepsItemsVisibility,
         onboardingResumeStepStore: (any KeyedStoring<OnboardingStoringKeys>)? = nil,
+        quickSetupExperimentMetrics: OnboardingQuickSetupExperimentMetrics = .live,
         isIphone: Bool = UIDevice.current.userInterfaceIdiom == .phone
     ) {
         self.defaultBrowserManager = defaultBrowserManager
@@ -224,7 +231,7 @@ final class OnboardingIntroViewModel: ObservableObject {
         self.systemSettingsPiPTutorialManager = systemSettingsPiPTutorialManager
         self.onboardingSearchExperienceProvider = onboardingSearchExperienceProvider
         self.appIconProvider = appIconProvider
-        self.addressBarPositionProvider = addressBarPositionProvider
+        self.addressBarPositionStore = addressBarPositionStore
         self.featureFlagger = featureFlagger
         self.restorePromptHandler = restorePromptHandler
         self.tutorialSettings = tutorialSettings
@@ -234,6 +241,7 @@ final class OnboardingIntroViewModel: ObservableObject {
         self.tryVPNFollowUpProvider = tryVPNFollowUpProvider
         self.isIphone = isIphone
         self.nextStepsItems = nextStepsItems
+        self.quickSetupExperimentMetrics = quickSetupExperimentMetrics
         self.onboardingResumeStepStore = if let onboardingResumeStepStore { onboardingResumeStepStore } else { UserDefaults.app.keyedStoring() }
 
         introSteps = onboardingManager.onboardingSteps
@@ -275,9 +283,9 @@ final class OnboardingIntroViewModel: ObservableObject {
         onCompletingOnboardingIntro?()
     }
 
-    /// Determines where a returning user is routed from the intro dialog.
+    /// Determines where a returning user is routed from the intro dialog. Call only on the tap: it enrolls the device in the experiment.
     func returningUserIntroRouting() -> ReturningUserIntroRouting {
-        featureFlagger.isFeatureOn(.onboardingReinstallerQuickSetup) ? .quickSetup : .legacy
+        ReturningUserIntroRouting(cohort: featureFlagger.resolveCohort(for: FeatureFlag.onboardingReinstallerQuickSetup))
     }
 
     /// Replaces the default tutorial steps with the Quick Setup step.
@@ -291,6 +299,7 @@ final class OnboardingIntroViewModel: ObservableObject {
     func continueAfterRestoreAction() {
         switch returningUserIntroRouting() {
         case .quickSetup:
+            pixelReporter.measureStartOnboardingCTAAction()
             showQuickSetupAction()
         case .legacy:
             startOnboardingAction(isResumingOnboarding: false)
@@ -298,7 +307,10 @@ final class OnboardingIntroViewModel: ObservableObject {
     }
 
     func confirmQuickSetupAction() {
-        onboardingSearchExperienceProvider.storeAIChatSearchInputDuringOnboardingChoice(enable: true)
+        let selection = quickSetupViewModel.startBrowsingSelection
+        pixelReporter.measureQuickSetupStartBrowsing(selection)
+        quickSetupExperimentMetrics.recordStartBrowsing(isDefaultBrowser: selection.setAsDefault == .on)
+        onboardingSearchExperienceProvider.storeAIChatSearchInputDuringOnboardingChoice(enable: quickSetupViewModel.enablesAIChatSearchInput)
         tutorialSettings.hasSkippedOnboarding = true
         OnboardingResumeCheckpointStore.clearAll(in: onboardingResumeStepStore)
         contextualDaxDialogs.disableContextualDaxDialogs()
@@ -341,7 +353,7 @@ final class OnboardingIntroViewModel: ObservableObject {
     }
 
     func selectAddressBarPositionAction() {
-        pixelReporter.measureChooseAddressBarPosition(addressBarPositionProvider())
+        pixelReporter.measureChooseAddressBarPosition(addressBarPositionStore.currentAddressBarPosition)
         makeNextViewState()
     }
 
@@ -808,7 +820,7 @@ private extension OnboardingIntroViewModel {
             break // handled separately by restorePendingDuckAIAnswerStepIfNeeded in MainViewController
         case .interludeDuckAI where introSteps.contains(.interlude(.duckAI)):
             currentIntroStep = .interlude(.duckAI)
-        case .quickSetup where returningUserIntroRouting() == .quickSetup:
+        case .quickSetup where ReturningUserIntroRouting(cohort: featureFlagger.assignedCohort(for: FeatureFlag.onboardingReinstallerQuickSetup)) == .quickSetup:
             introSteps = Array(introSteps.prefix(1)) + [.quickSetup]
             currentIntroStep = .quickSetup
 
@@ -865,7 +877,7 @@ private extension OnboardingIntroViewModel {
         case .subscriptionReminderDialog:
             pixelReporter.measureSubscriptionReminderImpression()
         case .quickSetupDialog:
-            break
+            pixelReporter.measureQuickSetupImpression()
         }
     }
 

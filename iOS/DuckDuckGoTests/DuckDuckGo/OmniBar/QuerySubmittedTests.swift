@@ -53,9 +53,10 @@ class QuerySubmittedTests: XCTestCase {
 
     func testValidAddressSubmissions() {
         let validQueries = [
-            ("www.test.com", "http://www.test.com"),
+            ("www.test.com", "http://www.test.com/"),
+            ("http://[::1]:80", "http://[::1]/"),
             ("http://example.com/path?query=123", "http://example.com/path?query=123"),
-            (" www.test.com ", "http://www.test.com")
+            (" www.test.com ", "http://www.test.com/")
         ]
 
         for (query, expected) in validQueries {
@@ -67,7 +68,6 @@ class QuerySubmittedTests: XCTestCase {
         let invalidQueries = [
             "16385-12228.75",
             "invalid-url",
-            "http://[::1]:80",
             "12345"
         ]
 
@@ -567,6 +567,8 @@ final class MockOmniBarDelegate: OmniBarDelegate {
     var suggestion: Suggestion?
     var promptControlValues: IPadDuckAIControlValues?
     var onPromptSubmittedAction: (() -> Void)?
+    var tabAttachmentSourceProvider: ((Tab) -> MultiTabAttachmentSource?)?
+    var onTabMentionSuggestionsChangedAction: (([MultiTabMentionController.Suggestion]?) -> Void)?
     var wasOnOmniQuerySubmittedCalled = false
     var wasOnPromptSubmittedCalled = false
     var wasOnOmniSuggestionSelectedCalled = false
@@ -600,6 +602,14 @@ final class MockOmniBarDelegate: OmniBarDelegate {
         false
     }
 
+    func omnibarTabAttachmentSource(for tab: Tab) -> MultiTabAttachmentSource? {
+        tabAttachmentSourceProvider?(tab)
+    }
+
+    func onTabMentionSuggestionsChanged(_ suggestions: [MultiTabMentionController.Suggestion]?) {
+        onTabMentionSuggestionsChangedAction?(suggestions)
+    }
+
     // MARK: - Unused methods
     func onSelectFavorite(_ favorite: BookmarkEntity) {
 
@@ -609,7 +619,10 @@ final class MockOmniBarDelegate: OmniBarDelegate {
         return nil
     }
 
-    func onPromptSubmitted(_ query: String, tools: [AIChatRAGTool]?, controlValues: IPadDuckAIControlValues, termsAccepted: Bool) {
+    @MainActor
+    func onPromptSubmitted(_ query: String, tools: [AIChatRAGTool]?, controlValues: IPadDuckAIControlValues, termsAccepted: Bool,
+                           tabAttachmentRequest: MultiTabAttachmentRequest?) {
+        tabAttachmentRequest?.cancel()
         wasOnPromptSubmittedCalled = true
         promptQuery = query
         promptControlValues = controlValues

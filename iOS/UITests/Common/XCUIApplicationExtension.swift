@@ -22,6 +22,12 @@ import UITestingSupport
 
 extension XCUIApplication {
 
+    func waitForFireOverlayToDisappear(file: StaticString = #filePath, line: UInt = #line) {
+        let overlay = otherElements["Browser.Fire.BurningOverlay"]
+        XCTAssertTrue(overlay.waitForNonExistence(timeout: UITestTimeouts.navigation),
+                      "The Fire overlay should disappear when clearing completes.", file: file, line: line)
+    }
+
     var browserWindow: XCUIElement {
         windows["Browser.Window.Main"]
     }
@@ -173,7 +179,12 @@ extension XCUIApplication {
         }
 
         var summary = "window: ready (frame: \(windowFrame))"
-        for identifier in ["Browser.OmniBar.Button.Dismiss", "UnifiedToggleInput.Button.Dismiss"] {
+        let dismissIdentifiers = [
+            "Browser.OmniBar.Button.Dismiss",
+            "UnifiedToggleInput.Button.Dismiss",
+            "FocusedInput.TopBar.Button.Back",
+        ]
+        for identifier in dismissIdentifiers {
             let button = window.buttons[identifier]
             let result = readiness(of: button)
             summary += "\n\(identifier): \(result.reason)"

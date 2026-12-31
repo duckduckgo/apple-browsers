@@ -51,6 +51,7 @@ final class PreferencesSidebarModel: ObservableObject {
     @Published private(set) var websitePermissionTarget: WebsitePermissionCategory?
 
     @Published var syncSource: SyncSettingsLaunch?
+    @Published var isBrowserAccessWindowPresented = false
     @Published var selectedTabIndex: Int = 0
     @Published private(set) var selectedPane: PreferencePaneIdentifier = .defaultBrowser {
         didSet {
@@ -677,6 +678,10 @@ final class PreferencesSidebarModel: ObservableObject {
         guard destination.pane == selectedPane else { return }
 
         websitePermissionTarget = destination.websitePermissionCategory
+        if destination.scrollAnchor == .browserToolPermissions, aiChatPreferences.isNativeSettingsLayout {
+            isBrowserAccessWindowPresented = true
+            return
+        }
         scrollTarget = destination.scrollAnchor
     }
 

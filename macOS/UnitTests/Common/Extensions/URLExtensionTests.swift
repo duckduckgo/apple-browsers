@@ -64,68 +64,66 @@ final class URLExtensionTests {
         #expect(pathComponents == ["", "Users", "user", "Library", "Application Support"])
     }
 
-    static let makeURL_from_addressBarString_args = [
+    nonisolated static let makeURL_from_addressBarString_args = [
         ("regular-domain.com/path/to/directory/", "http://regular-domain.com/path/to/directory/", #line),
-        ("regular-domain.com", "http://regular-domain.com", #line),
+        ("regular-domain.com", "http://regular-domain.com/", #line),
         ("regular-domain.com/", "http://regular-domain.com/", #line),
         ("regular-domain.com/filename", "http://regular-domain.com/filename", #line),
         ("regular-domain.com/filename?a=b&b=c", "http://regular-domain.com/filename?a=b&b=c", #line),
         ("regular-domain.com/filename/?a=b&b=c", "http://regular-domain.com/filename/?a=b&b=c", #line),
-        ("http://regular-domain.com?a=b&b=c", "http://regular-domain.com?a=b&b=c", #line),
+        ("http://regular-domain.com?a=b&b=c", "http://regular-domain.com/?a=b&b=c", #line),
         ("http://regular-domain.com/?a=b&b=c", "http://regular-domain.com/?a=b&b=c", #line),
         ("https://hexfiend.com/file?q=a", "https://hexfiend.com/file?q=a", #line),
         ("https://hexfiend.com/file/?q=a", "https://hexfiend.com/file/?q=a", #line),
         ("https://hexfiend.com/?q=a", "https://hexfiend.com/?q=a", #line),
-        ("https://hexfiend.com?q=a", "https://hexfiend.com?q=a", #line),
+        ("https://hexfiend.com?q=a", "https://hexfiend.com/?q=a", #line),
         ("regular-domain.com/path/to/file ", "http://regular-domain.com/path/to/file", #line),
         ("search string with spaces", "https://duckduckgo.com/?q=search+string+with+spaces", #line),
         ("https://duckduckgo.com/?q=search string with spaces&arg 2=val 2", "https://duckduckgo.com/?q=search%20string%20with%20spaces&arg%202=val%202", #line),
         ("https://duckduckgo.com/?q=search+string+with+spaces", "https://duckduckgo.com/?q=search+string+with+spaces", #line),
         ("https://screwjankgames.github.io/engine programming/2020/09/24/writing-your.html", "https://screwjankgames.github.io/engine%20programming/2020/09/24/writing-your.html", #line),
         ("define: foo", "https://duckduckgo.com/?q=define%3A+foo", #line),
-        ("test://hello/", "test://hello/", #line),
+        ("test://hello/", "https://duckduckgo.com/?q=test%3A%2F%2Fhello%2F", #line),
         ("localdomain", "https://duckduckgo.com/?q=localdomain", #line),
-        ("   http://example.com\n", "http://example.com", #line),
-        (" duckduckgo.com", "http://duckduckgo.com", #line),
+        ("   http://example.com\n", "http://example.com/", #line),
+        (" duckduckgo.com", "http://duckduckgo.com/", #line),
         (" duck duck go.c ", "https://duckduckgo.com/?q=duck+duck+go.c", #line),
-        ("localhost ", "http://localhost", #line),
+        ("localhost ", "http://localhost/", #line),
         ("local ", "https://duckduckgo.com/?q=local", #line),
         ("test string with spaces", "https://duckduckgo.com/?q=test+string+with+spaces", #line),
-        ("http://💩.la:8080 ", "http://xn--ls8h.la:8080", #line),
+        ("http://💩.la:8080 ", "http://xn--ls8h.la:8080/", #line),
         ("http:// 💩.la:8080 ", "https://duckduckgo.com/?q=http%3A%2F%2F+%F0%9F%92%A9.la%3A8080", #line),
         ("https://xn--ls8h.la/path/to/resource", "https://xn--ls8h.la/path/to/resource", #line),
         ("1.4/3.4", "https://duckduckgo.com/?q=1.4%2F3.4", #line),
         ("16385-12228.72", "https://duckduckgo.com/?q=16385-12228.72", #line),
         ("user@localhost", "https://duckduckgo.com/?q=user%40localhost", #line),
         ("user@domain.com", "https://duckduckgo.com/?q=user%40domain.com", #line),
-        ("http://user@domain.com", "http://user@domain.com", #line),
-        ("http://user:@domain.com", "http://user:@domain.com", #line),
-        ("http://user: @domain.com", "http://user:%20@domain.com", #line),
-        ("http://user:,,@domain.com", "http://user:,,@domain.com", #line),
-        ("http://user:pass@domain.com", "http://user:pass@domain.com", #line),
+        ("http://user@domain.com", "http://user@domain.com/", #line),
+        ("http://user:@domain.com", "http://user@domain.com/", #line),
+        ("http://user: @domain.com", "http://user:%20@domain.com/", #line),
+        ("http://user:,,@domain.com", "http://user:,,@domain.com/", #line),
+        ("http://user:pass@domain.com", "http://user:pass@domain.com/", #line),
         ("http://user name:pass word@domain.com/folder name/file name/", "http://user%20name:pass%20word@domain.com/folder%20name/file%20name/", #line),
         ("1+(3+4*2)", "https://duckduckgo.com/?q=1%2B%283%2B4%2A2%29", #line),
     ]
     @available(iOS 16, macOS 13, *)
     @Test("Creating URLs from address bar strings", .timeLimit(.minutes(1)), arguments: makeURL_from_addressBarString_args)
     func makeURL_from_addressBarString(string: String, expectation: String, line: Int) {
-        let url = URL.makeURLUsingNativePredictionLogic(from: string)!
+        let url = URL.makeURL(from: string)!
         #expect(expectation == url.absoluteString, sourceLocation: .init(fileID: #fileID, filePath: #filePath, line: Int(line), column: 1))
     }
 
     @available(iOS 16, macOS 13, *)
-    @Test("Mac App Store links open as URLs, not searches", .timeLimit(.minutes(1)), arguments: [true, false])
-    func macAppStoreLinkIsTreatedAsURL(useUnifiedLogic: Bool) throws {
+    @Test("Mac App Store links open as URLs, not searches", .timeLimit(.minutes(1)))
+    func macAppStoreLinkIsTreatedAsURL() throws {
         let link = "macappstores://apps.apple.com/app/id663592361"
-        let url = useUnifiedLogic
-            ? URL.makeURLUsingUnifiedPredictionLogic(from: link)
-            : URL.makeURLUsingNativePredictionLogic(from: link)
+        let url = URL.makeURL(from: link)
 
         #expect(url?.absoluteString == link)
         #expect(url?.isExternalSchemeLink == true)
     }
 
-    static let sanitizedForQuarantine_args = [
+    nonisolated static let sanitizedForQuarantine_args = [
         ("file:///local/file/name", nil, #line),
         ("http://example.com", "http://example.com", #line),
         ("https://duckduckgo.com", "https://duckduckgo.com", #line),
@@ -145,39 +143,20 @@ final class URLExtensionTests {
         #expect(url?.absoluteString == expectation, sourceLocation: .init(fileID: #fileID, filePath: #filePath, line: Int(line), column: 1))
     }
 
-    static let whenOneSlashIsMissingAfterHypertextScheme_ThenItShouldBeAdded_args = [
-        ("http:/duckduckgo.com", "http://duckduckgo.com", #line),
-        ("http://duckduckgo.com", "http://duckduckgo.com", #line),
-        ("https:/duckduckgo.com", "https://duckduckgo.com", #line),
-        ("https://duckduckgo.com", "https://duckduckgo.com", #line),
-        ("file:/Users/user/file.txt", "file:/Users/user/file.txt", #line),
+    nonisolated static let whenOneSlashIsMissingAfterHypertextScheme_ThenItShouldBeAdded_args = [
+        ("http:/duckduckgo.com", "http://duckduckgo.com/", #line),
+        ("http://duckduckgo.com", "http://duckduckgo.com/", #line),
+        ("https:/duckduckgo.com", "https://duckduckgo.com/", #line),
+        ("https://duckduckgo.com", "https://duckduckgo.com/", #line),
+        ("file:/Users/user/file.txt", "file:///Users/user/file.txt", #line),
         ("file://domain/file.txt", "file://domain/file.txt", #line),
         ("file:///Users/user/file.txt", "file:///Users/user/file.txt", #line),
     ]
     @available(iOS 16, macOS 13, *)
     @Test("Adding missing slash after hypertext scheme", .timeLimit(.minutes(1)), arguments: whenOneSlashIsMissingAfterHypertextScheme_ThenItShouldBeAdded_args)
     func whenOneSlashIsMissingAfterHypertextScheme_ThenItShouldBeAdded(string: String, expectation: String, line: Int) {
-        let url = URL.makeURLUsingNativePredictionLogic(from: string)
+        let url = URL.makeURL(from: string)
         #expect(url?.absoluteString == expectation, sourceLocation: .init(fileID: #fileID, filePath: #filePath, line: Int(line), column: 1))
-    }
-
-    static let whenMakingUrlFromSuggestionPhaseContainingColon_ThenVerifyHypertextScheme_args = [
-        (true, #line),
-        (false, #line),
-    ]
-    @available(iOS 16, macOS 13, *)
-    @Test("Verifying hypertext scheme when making URL from suggestion phrase with colon", .timeLimit(.minutes(1)), arguments: whenMakingUrlFromSuggestionPhaseContainingColon_ThenVerifyHypertextScheme_args)
-    func whenMakingUrlFromSuggestionPhaseContainingColon_ThenVerifyHypertextScheme(useUnifiedLogic: Bool, line: Int) {
-        let validUrl = URL.makeURL(fromSuggestionPhrase: "http://duckduckgo.com", useUnifiedLogic: useUnifiedLogic)
-        #expect(validUrl != nil)
-        #expect(validUrl?.scheme == "http")
-
-        let anotherValidUrl = URL.makeURL(fromSuggestionPhrase: "duckduckgo.com", useUnifiedLogic: useUnifiedLogic)
-        #expect(anotherValidUrl != nil)
-        #expect(validUrl?.scheme != nil)
-
-        let notURL = URL.makeURL(fromSuggestionPhrase: "type:pdf", useUnifiedLogic: useUnifiedLogic)
-        #expect(notURL == nil)
     }
 
     @available(iOS 16, macOS 13, *)
@@ -349,12 +328,12 @@ final class URLExtensionTests {
     @Test("Creating URLs with international characters", .timeLimit(.minutes(1)))
     func creatingURLsWithInternationalCharacters() throws {
         // URL with international characters in domain
-        let urlWithInternationalDomain = URL.makeURLUsingNativePredictionLogic(from: "https://例子.测试")
+        let urlWithInternationalDomain = URL.makeURL(from: "https://例子.测试")
         #expect(urlWithInternationalDomain?.host == "xn--fsqu00a.xn--0zwm56d")
-        #expect(urlWithInternationalDomain?.absoluteString == "https://xn--fsqu00a.xn--0zwm56d")
+        #expect(urlWithInternationalDomain?.absoluteString == "https://xn--fsqu00a.xn--0zwm56d/")
 
         // URL with international characters in path
-        let urlWithInternationalPath = URL.makeURLUsingNativePredictionLogic(from: "https://example.com/пример/测试")
+        let urlWithInternationalPath = URL.makeURL(from: "https://example.com/пример/测试")
         #expect(urlWithInternationalPath?.absoluteString == "https://example.com/%D0%BF%D1%80%D0%B8%D0%BC%D0%B5%D1%80/%E6%B5%8B%E8%AF%95")
     }
 
@@ -463,7 +442,7 @@ final class URLExtensionTests {
 
     // MARK: - Settings Pane URL Tests
 
-    static let settingsPaneURLFormationArgs = [
+    nonisolated static let settingsPaneURLFormationArgs = [
         // Privacy Protection panes
         (PreferencePaneIdentifier.defaultBrowser, "duck://settings/defaultBrowser"),
         (.privateSearch, "duck://settings/privateSearch"),
@@ -497,7 +476,7 @@ final class URLExtensionTests {
         #expect(URL.settingsPane(pane).absoluteString == expectedURL)
     }
 
-    static let settingsPaneURLParsingArgs = [
+    nonisolated static let settingsPaneURLParsingArgs = [
         // Standard duck://settings URLs (all panes)
         (URL.settingsPane(.defaultBrowser), PreferencePaneIdentifier.defaultBrowser as PreferencePaneIdentifier?),
         (URL.settingsPane(.privateSearch), .privateSearch as PreferencePaneIdentifier?),
@@ -554,7 +533,7 @@ final class URLExtensionTests {
 
     // MARK: - History Pane URL Tests
 
-    static let historyPaneURLFormationArgs = [
+    nonisolated static let historyPaneURLFormationArgs = [
         (HistoryPaneIdentifier.all, "duck://history?range=all"),
         (.today, "duck://history?range=today"),
         (.yesterday, "duck://history?range=yesterday"),
@@ -575,7 +554,7 @@ final class URLExtensionTests {
         #expect(URL.historyPane(range).absoluteString == expectedURL)
     }
 
-    static let historyPaneURLParsingArgs = [
+    nonisolated static let historyPaneURLParsingArgs = [
         // Valid duck://history URLs with path format
         (URL(string: "duck://history/all")!, HistoryPaneIdentifier.all as HistoryPaneIdentifier?),
         (URL(string: "duck://history/today")!, .today as HistoryPaneIdentifier?),
@@ -730,7 +709,7 @@ final class URLExtensionTests {
 
     // MARK: - Round-trip Tests: URL formation → TabContent → URL validation
 
-    static let settingsPaneRoundTripArgs: [PreferencePaneIdentifier] = [
+    nonisolated static let settingsPaneRoundTripArgs: [PreferencePaneIdentifier] = [
         // Privacy Protection panes
         .defaultBrowser, .privateSearch, .webTrackingProtection, .threatProtection,
         .cookiePopupProtection, .emailProtection,
@@ -777,7 +756,7 @@ final class URLExtensionTests {
         #expect(tabContent.urlForWebView == formedURL)
     }
 
-    static let historyPaneRoundTripArgs: [HistoryPaneIdentifier] = [
+    nonisolated static let historyPaneRoundTripArgs: [HistoryPaneIdentifier] = [
         // Time-based ranges
         .all, .today, .yesterday, .older,
         // Weekday ranges

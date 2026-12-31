@@ -1389,7 +1389,7 @@ private final class ClientToolsDocumentWebView: WKWebView {
     override var url: URL? { documentURL }
     override var isLoading: Bool { documentIsLoading }
 
-    override func evaluateJavaScript(_ javaScriptString: String, completionHandler: ((Any?, (any Error)?) -> Void)? = nil) {
+    override func evaluateJavaScript(_ javaScriptString: String, completionHandler: (@MainActor @Sendable (Any?, (any Error)?) -> Void)? = nil) {
         evaluatedScripts.append(javaScriptString)
         completionHandler?(nil, nil)
     }
@@ -1452,8 +1452,8 @@ private final class RecordingLocalModelService: AIChatLocalModelServing {
         cancelledOwnerIDs.append(ownerID)
     }
 
-    func requestAccess(ask: @MainActor (AIChatLocalModelAccessRequest) async -> AIChatLocalModelAccessReply.Result) async throws -> AIChatLocalModelAccessReply.Result {
-        await ask(.connect(model))
+    func requestAccess(ask: @MainActor (AIChatLocalModelAccessRequest) async -> AIChatLocalModelAccessReply.Result?) async throws -> AIChatLocalModelAccessReply.Result {
+        await ask(.connect(model)) ?? .declined
     }
 }
 
@@ -1466,7 +1466,7 @@ private final class StubLocalModelAccessPrompt: LocalModelAccessAsking {
         self.answer = answer
     }
 
-    func ask(from webView: WKWebView?, request: AIChatLocalModelAccessRequest) async -> AIChatLocalModelAccessReply.Result {
+    func ask(from webView: WKWebView?, request: AIChatLocalModelAccessRequest) async -> AIChatLocalModelAccessReply.Result? {
         askedRequests.append(request)
         return answer
     }

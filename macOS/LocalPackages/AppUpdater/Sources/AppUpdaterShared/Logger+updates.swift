@@ -19,5 +19,5 @@
 import os.log
 
 extension Logger {
-    public static var updates = { Logger(subsystem: "Updates", category: "") }()
+    public static let updates = { Logger(subsystem: "Updates", category: "") }()
 }

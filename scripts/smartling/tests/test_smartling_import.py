@@ -20,6 +20,15 @@ class SmartlingImportTests(unittest.TestCase):
         self.assertEqual(result.returncode, 1)
         self.assertIn('Submit the strings again', result.stdout)
 
+    def test_rejects_an_ios_job_that_returned_only_a_stringsdict(self):
+        with tempfile.TemporaryDirectory() as download:
+            (Path(download) / 'Localizable_de-DE.stringsdict').write_text('<plist/>', encoding='utf-8')
+
+            result = subprocess.run([str(SCRIPT), download, 'iOS'], cwd=REPO, capture_output=True, text=True)
+
+        self.assertEqual(result.returncode, 1)
+        self.assertIn('Submit the strings again', result.stdout)
+
 
 if __name__ == '__main__':
     unittest.main()

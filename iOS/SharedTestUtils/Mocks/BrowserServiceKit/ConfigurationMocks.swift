@@ -17,6 +17,7 @@
 //  limitations under the License.
 //
 
+import Foundation
 import Persistence
 import Bookmarks
 import DDGSync
@@ -29,7 +30,6 @@ import Combine
 import Common
 import FoundationExtensions
 @testable import DuckDuckGo
-@testable import Core
 
 class MockConfigurationStoring: ConfigurationStoring {
     func loadData(for configuration: Configuration) -> Data? {

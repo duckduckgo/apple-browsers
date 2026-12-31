@@ -109,7 +109,7 @@ final class CPMExtensionBaseURLPolicy {
               let uuid = UUID(uuidString: identifier) else { return nil }
 
         // Never stabilize a web-observable resource origin, even if a future bundled version adds resources.
-        if let resources = webExtension.manifest["web_accessible_resources"] {
+        if let resources = webExtension.cachedManifest["web_accessible_resources"] {
             guard let resources = resources as? [Any], resources.isEmpty else { return nil }
         }
 

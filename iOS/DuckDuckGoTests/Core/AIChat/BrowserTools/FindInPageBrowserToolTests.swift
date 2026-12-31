@@ -18,7 +18,7 @@
 //
 
 import AIChat
-import Core
+import AppStatistics
 import XCTest
 @testable import DuckDuckGo
 
@@ -172,7 +172,7 @@ final class FindInPageBrowserToolTests: XCTestCase {
     func testUnreadableOwnerDoesNotFallBackToSelectedReadableTab() async {
         let (tool, context, _) = make(ownerURL: "https://duck.ai/chat")
         let result = await tool.execute(arguments: ["query": "a"], context: context)
-        XCTAssertEqual(result, .failure(.unavailable))
+        XCTAssertEqual(result, .failure(.unavailableBecause(.duckAITab)))
         XCTAssertNil(reader.requestedTabID)
     }
 
@@ -180,7 +180,7 @@ final class FindInPageBrowserToolTests: XCTestCase {
         let (tool, context, _) = make()
         reader.pageContext = nil
         let missing = await tool.execute(arguments: ["query": "a"], context: context)
-        XCTAssertEqual(missing, .failure(.unavailable))
+        XCTAssertEqual(missing, .failure(.unavailableBecause(.pageUnreadable)))
         reader.pageContext = .document(title: "Document", url: "https://a.example/doc.pdf", mimeType: AIChatPageContextData.pdfMIMEType, data: "JVBERi0=")
         let document = await tool.execute(arguments: ["query": "PDF"], context: context)
         XCTAssertEqual(document, .failure(.unavailable))
@@ -212,12 +212,13 @@ final class FindInPageBrowserToolTests: XCTestCase {
 @MainActor
 private final class FindInPageStubReader: BrowserToolPageContentReading {
     var pageContext: AIChatPageContextData?
+    var failure = BrowserToolFailure.unavailableBecause(.pageUnreadable)
     var beforeReturn: (() -> Void)?
     private(set) var requestedTabID: String?
 
-    func pageContext(for tab: Tab, in scope: BrowserToolScope) async -> AIChatPageContextData? {
+    func pageContext(for tab: Tab, in scope: BrowserToolScope) async -> Result<AIChatPageContextData, BrowserToolFailure> {
         requestedTabID = tab.uid
         beforeReturn?()
-        return pageContext
+        return pageContext.map { .success($0) } ?? .failure(failure)
     }
 }

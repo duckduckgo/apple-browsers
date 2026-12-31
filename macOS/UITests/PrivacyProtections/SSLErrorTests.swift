@@ -27,10 +27,11 @@ final class SSLErrorTests: UITestCase {
     private var addressBarTextField: XCUIElement!
 
     /// Public hosts serving an expired certificate. badssl.com goes first; the others keep the tests running when it is slow or down.
+    /// ssl.com goes last because once one of its pages has loaded, later loads try HTTP/3 and can stall without showing the warning.
     private let expiredCertificateURLs = [
         URL(string: "https://expired.badssl.com/")!,
-        URL(string: "https://expired-rsa-dv.ssl.com/")!,
-        URL(string: "https://expired.sca1a.amazontrust.com/")!
+        URL(string: "https://expired.sca1a.amazontrust.com/")!,
+        URL(string: "https://expired-rsa-dv.ssl.com/")!
     ]
 
     /// Host that served the SSL error page in the current test
@@ -98,13 +99,8 @@ final class SSLErrorTests: UITestCase {
     override func setUpWithError() throws {
         try super.setUpWithError()
         app = XCUIApplication.setUp()
-        app.enforceSingleWindow()
         addressBarTextField = app.addressBar
-        XCTAssertTrue(addressBarTextField.waitForExistence(timeout: UITests.Timeouts.elementExistence),
-                      "Address bar should be available")
-        // Navigating before the home page has loaded replaces it in the history, so there is nothing to go back to
-        XCTAssertTrue(homePageElement.waitForExistence(timeout: UITests.Timeouts.navigation),
-                      "Home page should be loaded before the test navigates away")
+        openHomePageInNewWindow()
     }
 
     override func tearDown() {
@@ -114,6 +110,15 @@ final class SSLErrorTests: UITestCase {
     }
 
     // MARK: - Navigation Helpers
+
+    private func openHomePageInNewWindow() {
+        app.enforceSingleWindow()
+        XCTAssertTrue(addressBarTextField.waitForExistence(timeout: UITests.Timeouts.elementExistence),
+                      "Address bar should be available")
+        // Navigating before the home page has loaded replaces it in the history, so there is nothing to go back to
+        XCTAssertTrue(homePageElement.waitForExistence(timeout: UITests.Timeouts.navigation),
+                      "Home page should be loaded before the test navigates away")
+    }
 
     private func navigateTo(_ url: URL) {
         app.activateAddressBar()
@@ -127,8 +132,13 @@ final class SSLErrorTests: UITestCase {
     /// Navigates to the first candidate that shows the SSL warning page, so a slow or unreachable test host
     /// doesn't fail the test. A repeated URL is a retry of the same host.
     private func navigateToSSLErrorPage(candidates: [URL]) {
-        for url in candidates {
-            navigateTo(url)
+        for (attempt, url) in candidates.enumerated() {
+            if attempt > 0 {
+                // An error page left by the failed attempt would add a history entry, so Back would not reach the home page
+                openHomePageInNewWindow()
+            }
+            // A page cached by a test that accepted the risk would load without the warning, so every load uses its own URL
+            navigateTo(url.appendingParameter(name: "test", value: UUID().uuidString))
             guard warningTitle.waitForExistence(timeout: UITests.Timeouts.localTestServer) else { continue }
             sslSiteHost = url.host ?? ""
             return
@@ -258,9 +268,9 @@ final class SSLErrorTests: UITestCase {
         verifyLeaveThisSiteButtonIsAvailable()
     }
 
-    /// badssl.com is the only public host for this certificate error, so the URL is tried twice
+    /// badssl.com is the only public host for this certificate error, so the URL is tried three times
     private func retried(_ url: URL) -> [URL] {
-        [url, url]
+        [url, url, url]
     }
 
     // MARK: - Error Page Content Tests

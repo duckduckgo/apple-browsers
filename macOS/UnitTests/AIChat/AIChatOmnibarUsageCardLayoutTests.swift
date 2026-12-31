@@ -170,7 +170,7 @@ final class AIChatOmnibarUsageCardLayoutTests: XCTestCase {
         XCTAssertTrue(card.isShowingTermsOfService)
     }
 
-    func testWhenAPickedPageIsTooLargeThenTheFileTooLargeErrorStaysUntilAPickReadsFineAndSendStaysEnabled() throws {
+    func testWhenAPickedPageIsTooLargeThenTheFileTooLargeErrorShowsUntilItsLifetimeEndsAndSendStaysEnabled() throws {
         let container = loadContainer(requiresTermsOfService: false, featureFlagger: pasteTextFlagger())
         container.temporaryAttachmentErrorLifetime = 1
         let card = try XCTUnwrap(usageWarningCard(in: container.view))
@@ -178,13 +178,26 @@ final class AIChatOmnibarUsageCardLayoutTests: XCTestCase {
         container.omnibarController.updateText("summarize")
 
         container.omnibarController.onTabReadFinished?(.tooLarge)
-        let pastTemporaryLifetime = expectation(description: "temporary error lifetime elapsed")
-        DispatchQueue.main.asyncAfter(deadline: .now() + 2) { pastTemporaryLifetime.fulfill() }
-        wait(for: [pastTemporaryLifetime], timeout: 5)
+        drainMainQueue()
 
         XCTAssertEqual(visibleTexts(in: card), ["This file is too large. The maximum file size is 30MB."])
         XCTAssertFalse(card.isHidden)
         XCTAssertTrue(sendButton.isEnabled)
+
+        let pastTemporaryLifetime = expectation(description: "temporary error lifetime elapsed")
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2) { pastTemporaryLifetime.fulfill() }
+        wait(for: [pastTemporaryLifetime], timeout: 5)
+
+        XCTAssertTrue(card.isHidden)
+    }
+
+    func testWhenAPickedPageIsTooLargeThenALaterPickThatReadsFineClearsTheError() throws {
+        let container = loadContainer(requiresTermsOfService: false, featureFlagger: pasteTextFlagger())
+        let card = try XCTUnwrap(usageWarningCard(in: container.view))
+
+        container.omnibarController.onTabReadFinished?(.tooLarge)
+        drainMainQueue()
+        XCTAssertFalse(card.isHidden)
 
         container.omnibarController.onTabReadFinished?(nil)
         drainMainQueue()
@@ -212,6 +225,26 @@ final class AIChatOmnibarUsageCardLayoutTests: XCTestCase {
         drainMainQueue()
 
         XCTAssertTrue(card.isShowingTermsOfService)
+    }
+
+    func testWhenTheTermsOfServiceAreRequiredThenTheFileTooLargeErrorShowsUnderThemAndExpires() throws {
+        let featureFlagger = pasteTextFlagger()
+        featureFlagger.featuresStub[FeatureFlag.aiChatPageContextErrors.rawValue] = true
+        let container = loadContainer(requiresTermsOfService: true, featureFlagger: featureFlagger)
+        container.temporaryAttachmentErrorLifetime = 1
+        let card = try XCTUnwrap(usageWarningCard(in: container.view))
+
+        container.omnibarController.onTabReadFinished?(.tooLarge)
+        drainMainQueue()
+
+        XCTAssertTrue(card.isShowingTermsOfService)
+        XCTAssertTrue(stackedText(in: card).contains("This file is too large. The maximum file size is 30MB."))
+
+        let expired = expectation(description: "lifetime elapsed")
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2) { expired.fulfill() }
+        wait(for: [expired], timeout: 5)
+
+        XCTAssertFalse(stackedText(in: card).contains("This file is too large. The maximum file size is 30MB."))
     }
 
     func testWhenPageContextErrorsTurnOffThenTheFileTooLargeErrorClears() throws {
@@ -268,6 +301,49 @@ final class AIChatOmnibarUsageCardLayoutTests: XCTestCase {
         XCTAssertEqual(visibleTexts(in: card), ["Too big"])
     }
 
+    func testWhenPasteTextTurnsOnWithThePageTooLargeErrorShownThenTheErrorStillExpires() throws {
+        let featureFlagger = MockFeatureFlagger(featuresStub: [FeatureFlag.aiChatPageContextErrors.rawValue: true])
+        let container = loadContainer(requiresTermsOfService: false, featureFlagger: featureFlagger)
+        container.temporaryAttachmentErrorLifetime = 1
+        let card = try XCTUnwrap(usageWarningCard(in: container.view))
+        container.omnibarController.onTabReadFinished?(.tooLarge)
+        drainMainQueue()
+
+        featureFlagger.featuresStub[FeatureFlag.aiChatPasteText.rawValue] = true
+        featureFlagger.triggerUpdate()
+        drainMainQueue()
+        XCTAssertFalse(card.isHidden)
+
+        let pastTemporaryLifetime = expectation(description: "temporary error lifetime elapsed")
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2) { pastTemporaryLifetime.fulfill() }
+        wait(for: [pastTemporaryLifetime], timeout: 5)
+
+        XCTAssertTrue(card.isHidden)
+    }
+
+    func testWhenAnUnrelatedFlagUpdatesWhileThePageTooLargeErrorShowsThenItsDeadlineIsKept() throws {
+        let featureFlagger = pasteTextFlagger()
+        featureFlagger.featuresStub[FeatureFlag.aiChatPageContextErrors.rawValue] = true
+        let container = loadContainer(requiresTermsOfService: false, featureFlagger: featureFlagger)
+        container.temporaryAttachmentErrorLifetime = 2
+        let card = try XCTUnwrap(usageWarningCard(in: container.view))
+        container.omnibarController.onTabReadFinished?(.tooLarge)
+        drainMainQueue()
+
+        let midLifetime = expectation(description: "half the lifetime elapsed")
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { midLifetime.fulfill() }
+        wait(for: [midLifetime], timeout: 5)
+        featureFlagger.triggerUpdate()
+        drainMainQueue()
+        XCTAssertFalse(card.isHidden)
+
+        let pastOriginalDeadline = expectation(description: "original deadline passed")
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.3) { pastOriginalDeadline.fulfill() }
+        wait(for: [pastOriginalDeadline], timeout: 5)
+
+        XCTAssertTrue(card.isHidden)
+    }
+
     func testWhenThePromptIsOverTheLimitThenARejectionCoversItUntilItExpiresAndNeverCoversTheTermsOfService() throws {
         let container = loadContainer(requiresTermsOfService: false, featureFlagger: pasteTextFlagger())
         container.temporaryAttachmentErrorLifetime = 1
@@ -298,6 +374,10 @@ final class AIChatOmnibarUsageCardLayoutTests: XCTestCase {
         let featureFlagger = MockFeatureFlagger()
         featureFlagger.featuresStub[FeatureFlag.aiChatPasteText.rawValue] = true
         return featureFlagger
+    }
+
+    private func stackedText(in card: AIChatUsageWarningCardView) -> String {
+        card.subviews.filter { !$0.isHidden }.compactMap { ($0 as? NSTextView)?.string }.joined(separator: "\n")
     }
 
     private func visibleTexts(in card: AIChatUsageWarningCardView) -> [String] {

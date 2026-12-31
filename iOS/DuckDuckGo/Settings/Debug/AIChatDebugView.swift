@@ -59,6 +59,7 @@ struct AIChatDebugView: View {
                 NavigationLink(destination: AIChatUsageWarningsDebugView(duckAiNativeStorageHandler: duckAiNativeStorageHandler)) {
                     Text(verbatim: "Duck.ai Usage Warnings")
                 }
+                .accessibilityIdentifier("Debug.AIChat.UsageWarnings")
             }
 
             Section(header: Text(verbatim: "Boost Offer")) {
@@ -78,10 +79,10 @@ struct AIChatDebugView: View {
             if let aiChatLocalModel {
                 // Shows the prompt without needing a Duck.ai page that asks for access.
                 Section(header: Text(verbatim: "Local Model")) {
-                    // Back to a device that never set up local summaries, so the pop-up shows again whichever engine is active.
+                    // Back to a device that never set up local summaries. With the automatic opt-in flag on, the settings change
+                    // runs it again straight away; with it off, the pop-up shows again whichever engine is active.
                     Button {
-                        aiChatLocalModel.service.optOut()
-                        aiChatLocalModel.service.uninstallDownloadableModel()
+                        aiChatLocalModel.service.resetLocalSummaries()
                     } label: {
                         Text(verbatim: "Reset Local Summaries Opt-In")
                     }
@@ -404,7 +405,7 @@ private struct AIChatInputFooterDebugView: View {
             AIChatNewChatHintsSection()
             AIChatTermsOfServiceSection(duckAiNativeStorageHandler: duckAiNativeStorageHandler)
         }
-        .navigationTitle("Native Input Footer Messages")
+        .navigationTitle(Text(verbatim: "Native Input Footer Messages"))
     }
 }
 
@@ -415,7 +416,7 @@ private struct AIChatUsageWarningsDebugView: View {
         List {
             AIChatUsageWarningsSection(duckAiNativeStorageHandler: duckAiNativeStorageHandler)
         }
-        .navigationTitle("Duck.ai Usage Warnings")
+        .navigationTitle(Text(verbatim: "Duck.ai Usage Warnings"))
     }
 }
 
@@ -486,7 +487,8 @@ private struct AIChatUsageWarningsSection: View {
 
     var body: some View {
         Section(header: Text(verbatim: "Duck.ai Usage Warnings — Free"),
-                footer: Text(verbatim: status ?? defaultFooter)) {
+                footer: Text(verbatim: status ?? defaultFooter)
+                    .accessibilityIdentifier("Debug.DuckAI.UsageWarnings.Status")) {
             seedButtons(DuckAiUsageSnapshotSeed.freeSeeds)
         }
 
@@ -535,6 +537,7 @@ private struct AIChatUsageWarningsSection: View {
                 }
             }
             .foregroundColor(.primary)
+            .accessibilityIdentifier("Debug.DuckAI.UsageWarnings.Seed.\(seed.rawValue)")
         }
     }
 

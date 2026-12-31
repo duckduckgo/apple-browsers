@@ -19,7 +19,7 @@
 import Foundation
 import os.log
 
-import Core
+import AppTelemetry
 import PixelKit
 
 protocol TabInteractionStateSource {

@@ -21,7 +21,10 @@ import Bookmarks
 import BrowserServicesKit
 import Common
 import ConcurrencyExtensions
-import Core
+import AppStatistics
+import BrowserDataMigration
+import BrowserUtilities
+import InstallStatistics
 import CoreData
 import FoundationExtensions
 import History

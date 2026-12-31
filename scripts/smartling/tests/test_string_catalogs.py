@@ -3,6 +3,7 @@
 import contextlib
 import io
 import json
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -82,6 +83,17 @@ class ExportTests(RepoTestCase):
         (self.root / 'macOS/B/Localizable.xcstrings').unlink()
 
         self.assertEqual(list(self.export()), ['macOS~A~Localizable.xcstrings'])
+
+    def test_leaves_out_an_empty_key_with_no_english(self):
+        self.write('macOS/A/Localizable.xcstrings', catalog({'': {}, 'ok': {'localizations': {'en': unit('OK')}}}))
+
+        self.assertEqual(self.export(), {'macOS~A~Localizable.xcstrings': {'ok': {'localizations': {'en': unit('OK')}}}})
+
+    def test_leaves_out_a_string_whose_english_is_only_whitespace(self):
+        self.write('macOS/A/Localizable.xcstrings', catalog({' ': {'localizations': {'en': unit(' ')}},
+                                                             'ok': {'localizations': {'en': unit('OK')}}}))
+
+        self.assertEqual(self.export(), {'macOS~A~Localizable.xcstrings': {'ok': {'localizations': {'en': unit('OK')}}}})
 
     def test_finds_catalogs_in_folders_with_non_ascii_names(self):
         self.write('macOS/Café/Localizable.xcstrings', catalog({'ok': {'localizations': {'en': unit('OK')}}}))
@@ -235,6 +247,259 @@ class ImportTests(RepoTestCase):
 
         self.assertEqual(self.read(self.PATH)['strings']['x']['localizations']['de'], corrected)
         self.assertEqual((stats['imported'], stats['incomplete']), (1, 0))
+
+    def test_keeps_the_zero_form_the_english_gives_when_the_download_lacks_it(self):
+        self.write(self.PATH, catalog({'x': {'localizations': {
+            'en': plural({'zero': 'No other sites', 'one': '%d other site', 'other': '%d other sites'}),
+            'de': plural({'zero': 'Keine anderen Seiten', 'one': '%d andere Seite', 'other': '%d andere Seiten'})}}}))
+        folder = self.downloaded('de-DE', {'x': {'localizations': {
+            'de-DE': plural({'one': '%1$d weitere Seite', 'other': '%1$d weitere Seiten'})}}})
+
+        stats = string_catalogs.import_dir(self.root, folder)
+
+        self.assertEqual(self.read(self.PATH)['strings']['x']['localizations']['de'], plural({
+            'zero': 'Keine anderen Seiten', 'one': '%1$d weitere Seite', 'other': '%1$d weitere Seiten'}))
+        self.assertEqual(stats['imported'], 1)
+
+    def test_imports_a_japanese_plural_with_only_its_other_form_and_keeps_the_zero_form(self):
+        self.write(self.PATH, catalog({'x': {'localizations': {
+            'en': plural({'zero': 'No other sites', 'one': '%d other site', 'other': '%d other sites'}),
+            'ja': plural({'zero': '他のサイトはありません', 'other': '他の%dサイト'})}}}))
+        folder = self.downloaded('ja-JP', {'x': {'localizations': {'ja-JP': plural({'other': 'その他%1$dサイト'})}}})
+
+        stats = string_catalogs.import_dir(self.root, folder)
+
+        self.assertEqual(self.read(self.PATH)['strings']['x']['localizations']['ja'],
+                         plural({'zero': '他のサイトはありません', 'other': 'その他%1$dサイト'}))
+        self.assertEqual(stats['imported'], 1)
+
+    def test_keeps_the_zero_form_of_a_plural_substitution_the_english_gives(self):
+        def localization(text, forms):
+            return {'stringUnit': unit(text)['stringUnit'], 'substitutions': {'count': {
+                'argNum': 1, 'formatSpecifier': 'd', 'variations': {'plural': {
+                    form: unit(value) for form, value in forms.items()}}}}}
+        english = localization('%#@count@ and %2$@', {'zero': 'Only', 'one': '%d other', 'other': '%d others'})
+        german = localization('%#@count@ und %2$@', {'zero': 'Nur', 'one': '%d anderer', 'other': '%d andere'})
+        self.write(self.PATH, catalog({'x': {'localizations': {'en': english, 'de': german}}}))
+        downloaded = localization('%#@count@ und %2$@', {'one': '%1$d weiterer', 'other': '%1$d weitere'})
+        folder = self.downloaded('de-DE', {'x': {'localizations': {'de-DE': downloaded}}})
+
+        string_catalogs.import_dir(self.root, folder)
+
+        forms = self.read(self.PATH)['strings']['x']['localizations']['de']['substitutions']['count']['variations']['plural']
+        self.assertEqual(forms, {'zero': unit('Nur'), 'one': unit('%1$d weiterer'), 'other': unit('%1$d weitere')})
+
+    def test_keeps_a_substitution_translation_whose_download_lost_its_format_string(self):
+        def localization(text, forms):
+            return {'stringUnit': unit(text)['stringUnit'], 'substitutions': {'count': {
+                'argNum': 1, 'formatSpecifier': 'd', 'variations': {'plural': {
+                    form: unit(value) for form, value in forms.items()}}}}}
+        english = localization('%#@count@ new', {'one': '%d tab', 'other': '%d tabs'})
+        german = localization('%#@count@ neu', {'one': '%d Tab', 'other': '%d Tabs'})
+        self.write(self.PATH, catalog({'x': {'localizations': {'en': english, 'de': german}}}))
+        downloaded = localization('%#@count@ neu', {'one': '%d neuer Tab', 'other': '%d neue Tabs'})
+        del downloaded['stringUnit']
+        folder = self.downloaded('de-DE', {'x': {'localizations': {'de-DE': downloaded}}})
+
+        stats = string_catalogs.import_dir(self.root, folder)
+
+        self.assertEqual(self.read(self.PATH)['strings']['x']['localizations']['de'], german)
+        self.assertEqual(stats['imported'], 0)
+        self.assertEqual(stats['incomplete_strings'], [(self.PATH, 'x', 'de')])
+
+    def test_drops_a_zero_form_the_english_no_longer_gives(self):
+        self.write(self.PATH, catalog({'x': {'localizations': {
+            'en': plural({'one': '%d other site', 'other': '%d other sites'}),
+            'de': plural({'zero': 'Keine anderen Seiten', 'one': '%d andere Seite', 'other': '%d andere Seiten'})}}}))
+        corrected = plural({'one': '%1$d weitere Seite', 'other': '%1$d weitere Seiten'})
+        folder = self.downloaded('de-DE', {'x': {'localizations': {'de-DE': corrected}}})
+
+        string_catalogs.import_dir(self.root, folder)
+
+        self.assertEqual(self.read(self.PATH)['strings']['x']['localizations']['de'], corrected)
+
+    def test_leaves_out_a_kept_zero_form_that_reads_an_argument_the_english_no_longer_has(self):
+        def localization(text, forms):
+            return {'stringUnit': unit(text)['stringUnit'], 'substitutions': {'count': {
+                'argNum': 1, 'formatSpecifier': 'd', 'variations': {'plural': {
+                    form: unit(value) for form, value in forms.items()}}}}}
+        english = localization('%#@count@', {'zero': 'No bookmarks', 'one': '%d bookmark', 'other': '%d bookmarks'})
+        japanese = localization('%#@count@ %2$@', {'zero': '%2$@ にブックマークはありません', 'other': '%d 件のブックマーク'})
+        self.write(self.PATH, catalog({'x': {'localizations': {'en': english, 'ja': japanese}}}))
+        downloaded = localization('%#@count@', {'other': '%1$d 件のブックマーク'})
+        folder = self.downloaded('ja-JP', {'x': {'localizations': {'ja-JP': downloaded}}})
+
+        stats = string_catalogs.import_dir(self.root, folder)
+
+        self.assertEqual(self.read(self.PATH)['strings']['x']['localizations']['ja'], downloaded)
+        self.assertEqual((stats['imported'], stats['dropped_forms']), (1, 1))
+
+    def test_leaves_out_a_kept_zero_form_that_reads_a_substitution_the_translation_no_longer_has(self):
+        def localization(text, forms, substitutions=()):
+            return {'stringUnit': unit(text)['stringUnit'], 'substitutions': {
+                'count': {'argNum': 1, 'formatSpecifier': 'd', 'variations': {'plural': {
+                    form: unit(value) for form, value in forms.items()}}},
+                **{name: {'argNum': 2, 'formatSpecifier': 'd', 'variations': {'plural': {
+                    'other': unit('%d accounts')}}} for name in substitutions}}}
+        english = localization('%#@count@', {'zero': 'No devices', 'one': '%d device', 'other': '%d devices'})
+        japanese = localization('%#@count@', {'zero': 'デバイスなし %2$#@accounts@', 'other': '%d 台'}, ['accounts'])
+        self.write(self.PATH, catalog({'x': {'localizations': {'en': english, 'ja': japanese}}}))
+        downloaded = localization('%#@count@', {'other': '%1$d 台のデバイス'})
+        folder = self.downloaded('ja-JP', {'x': {'localizations': {'ja-JP': downloaded}}})
+
+        stats = string_catalogs.import_dir(self.root, folder)
+
+        self.assertEqual(self.read(self.PATH)['strings']['x']['localizations']['ja'], downloaded)
+        self.assertEqual(stats['dropped_forms'], 1)
+
+    def test_leaves_out_a_kept_zero_form_that_reads_a_substitution_at_another_argument(self):
+        def localization(text, forms, accounts_argument):
+            return {'stringUnit': unit(text)['stringUnit'], 'substitutions': {
+                'count': {'argNum': 1, 'formatSpecifier': 'd', 'variations': {'plural': {
+                    form: unit(value) for form, value in forms.items()}}},
+                'accounts': {'argNum': accounts_argument, 'formatSpecifier': 'd', 'variations': {'plural': {
+                    'other': unit('%d accounts')}}}}}
+        english = localization('%#@count@ %2$@ %3$#@accounts@', {'zero': 'No devices', 'one': '%d device',
+                                                                  'other': '%d devices'}, 3)
+        japanese = localization('%#@count@ %2$#@accounts@', {'zero': 'デバイスなし %2$#@accounts@', 'other': '%d 台'}, 2)
+        self.write(self.PATH, catalog({'x': {'localizations': {'en': english, 'ja': japanese}}}))
+        downloaded = localization('%#@count@ %2$@ %3$#@accounts@', {'other': '%1$d 台のデバイス'}, 3)
+        folder = self.downloaded('ja-JP', {'x': {'localizations': {'ja-JP': downloaded}}})
+
+        stats = string_catalogs.import_dir(self.root, folder)
+
+        self.assertEqual(self.read(self.PATH)['strings']['x']['localizations']['ja'], downloaded)
+        self.assertEqual(stats['dropped_forms'], 1)
+
+    def test_a_complete_import_succeeds_and_drops_an_optional_zero_form_marked_for_review(self):
+        english = plural({'zero': 'No chats', 'one': '%d chat', 'other': '%d chats'})
+        german = plural({'zero': 'Keine Chats', 'one': '%d Chat', 'other': '%d Chats'})
+        german['variations']['plural']['zero']['stringUnit']['state'] = 'needs_review'
+        self.write(self.PATH, catalog({'chats': {'localizations': {'en': english, 'de': german}}}))
+        downloaded = plural({'one': '%1$d Chat', 'other': '%1$d Chats'})
+        folder = self.downloaded('de-DE', {'chats': {'localizations': {'de-DE': downloaded}}})
+
+        with mock.patch.object(string_catalogs, 'repo_root', return_value=self.root), \
+                contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(string_catalogs.main(['import', '--require-complete', str(folder)]), 0)
+
+        self.assertEqual(self.read(self.PATH)['strings']['chats']['localizations']['de'], downloaded)
+
+    def test_leaves_out_a_kept_zero_form_that_reads_a_hyphenated_substitution_the_translation_no_longer_has(self):
+        def localization(text, forms, substitutions=()):
+            return {'stringUnit': unit(text)['stringUnit'], 'substitutions': {
+                'count': {'argNum': 1, 'formatSpecifier': 'd', 'variations': {'plural': {
+                    form: unit(value) for form, value in forms.items()}}},
+                **{name: {'argNum': 2, 'formatSpecifier': 'd', 'variations': {'plural': {
+                    'other': unit('%d users')}}} for name in substitutions}}}
+        english = localization('%#@count@', {'zero': 'No devices', 'one': '%d device', 'other': '%d devices'})
+        german = localization('%#@count@', {'zero': 'Keine Geräte %2$#@user-name@', 'one': '%d Gerät',
+                                            'other': '%d Geräte'}, ['user-name'])
+        self.write(self.PATH, catalog({'x': {'localizations': {'en': english, 'de': german}}}))
+        downloaded = localization('%#@count@', {'one': '%1$d Gerät', 'other': '%1$d Geräte'})
+        folder = self.downloaded('de-DE', {'x': {'localizations': {'de-DE': downloaded}}})
+
+        stats = string_catalogs.import_dir(self.root, folder)
+
+        self.assertEqual(self.read(self.PATH)['strings']['x']['localizations']['de'], downloaded)
+        self.assertEqual(stats['dropped_forms'], 1)
+
+    def test_does_not_import_a_translation_of_a_string_whose_english_is_blank(self):
+        self.write(self.PATH, catalog({'title': {'localizations': {'en': unit(' ')}}}))
+        folder = self.downloaded('de-DE', {'title': {'localizations': {'de-DE': unit('Verstanden')}}})
+
+        stats = string_catalogs.import_dir(self.root, folder)
+
+        self.assertEqual(self.read(self.PATH)['strings']['title']['localizations'], {'en': unit(' ')})
+        self.assertEqual(stats['imported'], 0)
+
+    def test_a_complete_import_fails_when_a_translation_lacks_a_plural_form(self):
+        self.write(self.PATH, catalog({'chats': {'localizations': {'en': plural({'one': '%d chat', 'other': '%d chats'})}}}))
+        folder = self.downloaded('pl-PL', {'chats': {'localizations': {'pl-PL': plural(
+            {'one': '%1$d czat', 'other': '%1$d czatu'})}}})
+
+        with mock.patch.object(string_catalogs, 'repo_root', return_value=self.root), \
+                contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()) as errors:
+            self.assertEqual(string_catalogs.main(['import', '--require-complete', str(folder)]), 3)
+
+        self.assertIn('pl translation of "chats" lacks a plural form', errors.getvalue())
+
+    def test_a_complete_import_fails_when_a_translation_and_the_catalog_both_lack_a_plural_form(self):
+        partial = plural({'one': '%1$d czat', 'other': '%1$d czatu'})
+        self.write(self.PATH, catalog({'chats': {'localizations': {
+            'en': plural({'one': '%d chat', 'other': '%d chats'}), 'pl': partial}}}))
+        folder = self.downloaded('pl-PL', {'chats': {'localizations': {'pl-PL': partial}}})
+
+        with mock.patch.object(string_catalogs, 'repo_root', return_value=self.root), \
+                contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(string_catalogs.main(['import', '--require-complete', str(folder)]), 3)
+
+    def test_a_complete_import_fails_when_a_plural_form_is_not_translated(self):
+        self.write(self.PATH, catalog({'tabs': {'localizations': {'en': plural({'one': '%d tab', 'other': '%d tabs'})}}}))
+        partly = plural({'one': '%1$d Tab', 'other': '%d tabs'})
+        partly['variations']['plural']['other']['stringUnit']['state'] = 'needs_review'
+        folder = self.downloaded('de-DE', {'tabs': {'localizations': {'de-DE': partly}}})
+
+        with mock.patch.object(string_catalogs, 'repo_root', return_value=self.root), \
+                contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(string_catalogs.main(['import', '--require-complete', str(folder)]), 3)
+
+    def test_a_complete_import_fails_and_keeps_the_translation_when_a_plural_form_is_blank(self):
+        german = plural({'one': '%d Ordner', 'other': '%d Ordner'})
+        self.write(self.PATH, catalog({'folders': {'localizations': {
+            'en': plural({'one': '%d folder', 'other': '%d folders'}), 'de': german}}}))
+        folder = self.downloaded('de-DE', {'folders': {'localizations': {'de-DE': plural(
+            {'one': '%1$d Ordner', 'other': '  '})}}})
+
+        with mock.patch.object(string_catalogs, 'repo_root', return_value=self.root), \
+                contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(string_catalogs.main(['import', '--require-complete', str(folder)]), 3)
+
+        self.assertEqual(self.read(self.PATH)['strings']['folders']['localizations']['de'], german)
+
+    def test_a_complete_import_succeeds_when_a_whitespace_string_keeps_its_whitespace_translation(self):
+        self.write(self.PATH, catalog({' ': {'localizations': {'en': unit(' '), 'de': unit(' ')}}}))
+        folder = self.downloaded('de-DE', {' ': {'localizations': {'de-DE': unit(' ')}}})
+
+        with mock.patch.object(string_catalogs, 'repo_root', return_value=self.root), \
+                contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(string_catalogs.main(['import', '--require-complete', str(folder)]), 0)
+
+    def test_a_complete_import_succeeds_when_a_string_is_not_translated_at_all(self):
+        self.write(self.PATH, catalog({'tabs': {'localizations': {'en': unit('Tabs')}}}))
+        folder = self.downloaded('de-DE', {'tabs': {'localizations': {'de-DE': unit('Tabs', 'needs_review')}}})
+
+        with mock.patch.object(string_catalogs, 'repo_root', return_value=self.root), \
+                contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(string_catalogs.main(['import', '--require-complete', str(folder)]), 0)
+
+    def test_a_complete_import_ignores_a_partly_translated_string_the_import_would_skip(self):
+        english = plural({'one': '%d tab', 'other': '%d tabs'})
+        partly = plural({'one': '%1$d Tab', 'other': '%d tabs'})
+        partly['variations']['plural']['other']['stringUnit']['state'] = 'needs_review'
+        cases = {
+            'removed': {},
+            'stale': {'tabs': {'extractionState': 'stale', 'localizations': {'en': english}}},
+            'not translatable': {'tabs': {'shouldTranslate': False, 'localizations': {'en': english}}},
+            'changed English': {'tabs': {'localizations': {'en': plural({'one': '%d window', 'other': '%d windows'})}}},
+        }
+        for name, strings in cases.items():
+            with self.subTest(name):
+                self.write(self.PATH, catalog(strings))
+                folder = self.downloaded('de-DE', {'tabs': {'localizations': {'en': english, 'de-DE': partly}}})
+
+                with mock.patch.object(string_catalogs, 'repo_root', return_value=self.root), \
+                        contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+                    self.assertEqual(string_catalogs.main(['import', '--require-complete', str(folder)]), 0)
+
+    def test_an_import_without_require_complete_succeeds_when_a_translation_lacks_a_plural_form(self):
+        self.write(self.PATH, catalog({'chats': {'localizations': {'en': plural({'one': '%d chat', 'other': '%d chats'})}}}))
+        folder = self.downloaded('pl-PL', {'chats': {'localizations': {'pl-PL': plural(
+            {'one': '%1$d czat', 'other': '%1$d czatu'})}}})
+
+        with mock.patch.object(string_catalogs, 'repo_root', return_value=self.root), \
+                contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(string_catalogs.main(['import', str(folder)]), 0)
 
     def test_takes_a_plain_translation_once_the_english_is_no_longer_plural(self):
         self.write(self.PATH, catalog({'chats': {'localizations': {
@@ -466,6 +731,14 @@ class CheckExtractionTests(RepoTestCase):
             self.assertEqual(string_catalogs.main(['check-extraction', '--platform', 'macOS',
                                                    '--derived-data', str(derived_data)]), 1)
 
+    def test_reports_a_string_in_code_that_its_catalog_does_not_have_in_an_archive_build(self):
+        self.intermediates = self.intermediates / 'ArchiveIntermediates/App/IntermediateBuildFilesPath'
+        self.write(self.PATH, catalog({'Address': {'localizations': {'en': unit('Address')}}}))
+        self.compile(self.APP, self.PATH)
+        derived_data = self.build('Text("Address")\nText("Mailing address")\n', [('Address', 1), ('Mailing address', 2)])
+
+        self.assertEqual(self.unsynced(derived_data), ['Mailing address'])
+
     def test_reports_a_string_that_only_another_targets_catalog_has(self):
         other = 'macOS/LocalPackages/Other/Sources/Other/Resources/Localizable.xcstrings'
         self.write(self.PATH, catalog({'Cancel': {'localizations': {'en': unit('Cancel')}}}))
@@ -562,6 +835,143 @@ class CheckExtractionTests(RepoTestCase):
         derived_data = self.build(source, [('Address', 1), ('Sample', 2), ('Sample', 4), ('After', 7)])
 
         self.assertEqual(self.unsynced(derived_data), ['After'])
+
+
+@unittest.skipUnless(shutil.which('ibtool'), 'needs Xcode')
+class StoryboardTests(RepoTestCase):
+
+    STORYBOARD = 'iOS/DuckDuckGo/Tutorials/HomeRow/Base.lproj/HomeRow.storyboard'
+    PATH = 'iOS/DuckDuckGo/Tutorials/HomeRow/HomeRow.xcstrings'
+
+    def setUp(self):
+        super().setUp()
+        for path in (self.STORYBOARD, self.PATH):
+            (self.root / path).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy(REPO / path, self.root / path)
+        subprocess.run(['git', 'add', '.'], cwd=self.root, check=True)
+        self.text = string_catalogs.storyboard_text(self.root / self.STORYBOARD)
+        self.key = sorted(self.text)[0]
+
+    def edit_storyboard(self, old, new):
+        file = self.root / self.STORYBOARD
+        file.write_text(file.read_text(encoding='utf-8').replace(old, new, 1), encoding='utf-8')
+
+    def test_syncing_drops_a_string_removed_from_its_storyboard_with_its_translations(self):
+        current = catalog({'kept.title': {'localizations': {'en': unit('Got it'), 'de': unit('Verstanden')}},
+                           'cleared.title': {'localizations': {'en': unit('Skip'), 'de': unit('Überspringen')}}})
+
+        synced = string_catalogs.synced_with_storyboard(current, {'kept.title': 'Got it'})
+
+        self.assertEqual(list(synced['strings']), ['kept.title'])
+
+    def test_syncing_drops_the_translations_of_a_string_whose_english_becomes_blank(self):
+        current = catalog({'title': {'localizations': {'en': unit('Got it'), 'de': unit('Verstanden')}}})
+
+        synced = string_catalogs.synced_with_storyboard(current, {'title': ' '})
+
+        self.assertEqual(synced['strings']['title']['localizations'], {'en': unit(' ')})
+
+    def test_exports_a_catalog_that_matches_its_storyboard(self):
+        self.assertIn('iOS~DuckDuckGo~Tutorials~HomeRow~HomeRow.xcstrings', self.export('iOS'))
+
+    def test_leaves_out_only_the_catalog_out_of_date_with_its_storyboard(self):
+        self.write('iOS/A/Localizable.xcstrings', catalog({'ok': {'localizations': {'en': unit('OK')}}}))
+        self.edit_storyboard(f'"{self.text[self.key]}"', '"Changed text"')
+
+        with contextlib.redirect_stderr(io.StringIO()) as warnings:
+            exported = self.export('iOS')
+
+        self.assertEqual(list(exported), ['iOS~A~Localizable.xcstrings'])
+        self.assertIn(self.PATH, warnings.getvalue())
+        self.assertIn('sync-storyboards', warnings.getvalue())
+
+    def test_a_complete_export_fails_on_a_catalog_out_of_date_with_its_storyboard(self):
+        self.edit_storyboard(f'"{self.text[self.key]}"', '"Changed text"')
+
+        with self.assertRaises(SystemExit) as error:
+            string_catalogs.export(self.root, 'iOS', self.root / 'export', complete=True)
+
+        self.assertIn(self.PATH, str(error.exception))
+        self.assertIn('sync-storyboards', str(error.exception))
+
+    def test_a_changed_storyboard_note_fails_the_check_and_syncing_gives_translators_the_new_one(self):
+        self.edit_storyboard('In a sense of &quot;I understand&quot;', 'Meaning we agree')
+
+        with mock.patch.object(string_catalogs, 'repo_root', return_value=self.root), \
+                contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            check = string_catalogs.main(['check-storyboards', '--platform', 'iOS'])
+            string_catalogs.main(['sync-storyboards', '--platform', 'iOS'])
+
+        comments = [entry.get('comment', '') for entry in self.read(self.PATH)['strings'].values()]
+        self.assertNotEqual(check, 0)
+        self.assertTrue(any('Note = "Meaning we agree"' in comment for comment in comments), comments)
+        self.assertFalse(any('I understand' in comment for comment in comments), comments)
+
+    def test_the_storyboard_check_passes_when_every_catalog_matches_its_storyboard(self):
+        with mock.patch.object(string_catalogs, 'repo_root', return_value=self.root), \
+                contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(string_catalogs.main(['check-storyboards', '--platform', 'iOS']), 0)
+
+    def test_the_storyboard_check_fails_on_a_catalog_out_of_date_with_its_storyboard(self):
+        self.edit_storyboard(f'"{self.text[self.key]}"', '"Changed text"')
+
+        with mock.patch.object(string_catalogs, 'repo_root', return_value=self.root), \
+                contextlib.redirect_stdout(io.StringIO()) as output:
+            self.assertEqual(string_catalogs.main(['check-storyboards', '--platform', 'iOS']), 1)
+
+        self.assertIn(self.PATH, output.getvalue())
+        self.assertIn('sync-storyboards', output.getvalue())
+
+    def test_the_storyboard_check_fails_when_a_storyboard_with_text_has_no_catalog(self):
+        (self.root / self.PATH).unlink()
+
+        with mock.patch.object(string_catalogs, 'repo_root', return_value=self.root), \
+                contextlib.redirect_stdout(io.StringIO()) as output:
+            self.assertEqual(string_catalogs.main(['check-storyboards', '--platform', 'iOS']), 1)
+
+        self.assertIn(f'{self.PATH} is missing for its storyboard', output.getvalue())
+
+    def test_a_complete_export_fails_when_a_storyboard_with_text_has_no_catalog(self):
+        (self.root / self.PATH).unlink()
+
+        with self.assertRaises(SystemExit) as error:
+            string_catalogs.export(self.root, 'iOS', self.root / 'export', complete=True)
+
+        self.assertIn(self.PATH, str(error.exception))
+
+    def test_sync_creates_the_catalog_of_a_storyboard_with_text(self):
+        (self.root / self.PATH).unlink()
+
+        self.assertEqual(string_catalogs.sync_storyboards(self.root, 'iOS'), [self.PATH])
+
+        strings = self.read(self.PATH)['strings']
+        self.assertEqual({key: entry['localizations']['en'] for key, entry in strings.items()},
+                         {key: unit(value) for key, value in self.text.items()})
+        self.assertEqual(string_catalogs.outdated_storyboard_catalogs(self.root, 'iOS'), [])
+
+    def test_a_storyboard_without_text_needs_no_catalog(self):
+        launch_screen = 'iOS/DuckDuckGo/UserInterfaceResources/Base.lproj/LaunchScreen.storyboard'
+        (self.root / launch_screen).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy(REPO / launch_screen, self.root / launch_screen)
+
+        self.assertEqual(string_catalogs.outdated_storyboard_catalogs(self.root, 'iOS'), [])
+
+    def test_sync_takes_the_storyboard_english_and_marks_only_its_translations_for_review(self):
+        before = self.read(self.PATH)['strings']
+        unchanged = sorted(self.text)[1]
+        self.edit_storyboard(f'"{self.text[self.key]}"', '"Changed text"')
+
+        self.assertEqual(string_catalogs.sync_storyboards(self.root, 'iOS'), [self.PATH])
+
+        strings = self.read(self.PATH)['strings']
+        self.assertEqual(strings[self.key]['localizations']['en'], unit('Changed text'))
+        self.assertEqual(strings[unchanged], before[unchanged])
+        translations = {k: v for k, v in strings[self.key]['localizations'].items() if k != 'en'}
+        self.assertTrue(translations)
+        self.assertEqual({unit['state'] for v in translations.values() for unit in string_catalogs.string_units(v)},
+                         {'needs_review'})
+        self.assertTrue(self.export('iOS'))
+
 
 if __name__ == '__main__':
     unittest.main()

@@ -20,7 +20,7 @@
 import UIKit
 import SwiftUI
 import History
-import Core
+import BrowserDataMigration
 import Persistence
 import CoreData
 

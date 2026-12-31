@@ -83,6 +83,30 @@ final class TranslationBannerPresenterTests: XCTestCase {
         XCTAssertFalse(presenter.isPresented)
     }
 
+    func testReplacingAnOfferWithProgressKeepsOtherPromptsSuspendedUntilTheBannerDisappears() async {
+        let presenter = makePresenter()
+        let disappeared = expectation(description: "Translation banner is no longer visible")
+        var visibilityChanges: [Bool] = []
+        presenter.onVisibilityChanged = { [host] isVisible in
+            visibilityChanges.append(isVisible)
+            if !isVisible {
+                XCTAssertTrue(host?.children.isEmpty == true)
+                disappeared.fulfill()
+            }
+        }
+
+        presenter.present(offer, in: host, nextTo: addressBar)
+        presenter.present(offer, state: .translating(0), in: host, nextTo: addressBar)
+
+        XCTAssertTrue(presenter.isVisible)
+        XCTAssertEqual(visibilityChanges, [true])
+
+        presenter.dismiss(animated: true)
+        await fulfillment(of: [disappeared], timeout: 1)
+        XCTAssertFalse(presenter.isVisible)
+        XCTAssertEqual(visibilityChanges, [true, false])
+    }
+
     func testPresentInProgressStateDoesNotAutoDismiss() async throws {
         let presenter = makePresenter(autoDismissDelay: 0.1, translatedDismissDelay: 0.1)
         presenter.present(offer, state: .translating(0), in: host, nextTo: addressBar)

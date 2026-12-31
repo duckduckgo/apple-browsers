@@ -43,6 +43,7 @@ final class OnboardingUserScript: NSObject, Subfeature {
         case setBookmarksBar
         case setSessionRestore
         case setShowHomeButton
+        case setThemeVariant
         case setDuckAiInAddressBar
         case setSearchAssist
         case setHideAIImages
@@ -88,6 +89,7 @@ final class OnboardingUserScript: NSObject, Subfeature {
             .setBookmarksBar: setBookmarksBar,
             .setSessionRestore: setSessionRestore,
             .setShowHomeButton: setShowHome,
+            .setThemeVariant: setThemeVariant,
             .setDuckAiInAddressBar: setDuckAiInAddressBar,
             .setSearchAssist: setPersonalization(.searchAssist),
             .setHideAIImages: setPersonalization(.hideAIImages),
@@ -143,6 +145,10 @@ final class OnboardingUserScript: NSObject, Subfeature {
     }
 
     // MARK: - Personalization requests
+
+    private struct ThemeVariantSelection: Decodable {
+        let themeVariant: String
+    }
 
     /// Starting values for the Search without AI step.
     struct AISearchSettings: Encodable, Equatable {
@@ -268,6 +274,14 @@ extension OnboardingUserScript {
         return nil
     }
 
+    @MainActor
+    private func setThemeVariant(params: Any, original: WKScriptMessage) async throws -> Encodable? {
+        guard let selection: ThemeVariantSelection = DecodableHelper.decode(from: params),
+              let themeVariant = ThemeName(rawValue: selection.themeVariant) else { return nil }
+        onboardingActionsManager.setThemeVariant(themeVariant)
+        return nil
+    }
+
     private func setSessionRestore(params: Any, original: WKScriptMessage) async throws -> Encodable? {
         guard let params = params as? [String: Bool], let enabled = params["enabled"] else { return nil }
         onboardingActionsManager.setSessionRestore(enabled: enabled)
@@ -293,7 +307,7 @@ extension OnboardingUserScript {
         return { [weak self] params, _ in
             guard let params = params as? [String: Bool], let enabled = params["enabled"] else { return nil }
             await self?.onboardingActionsManager.setPersonalization(setting, enabled: enabled)
-            return nil
+            return Result()
         }
     }
 
@@ -317,6 +331,7 @@ extension OnboardingUserScript {
         return nil
     }
 
+    @MainActor
     private func reportTelemetryEvent(params: Any, original: WKScriptMessage) async throws -> Encodable? {
         guard let event: OnboardingUserScript.TelemetryEvent = DecodableHelper.decode(from: params) else { return nil }
         onboardingActionsManager.reportTelemetryEvent(event)
@@ -339,7 +354,7 @@ extension OnboardingUserScript {
         guard let params = params as? [String: String],
               let reason = params["reason"].flatMap(OnboardingDownloadReason.init(rawValue:)) else { return nil }
         await onboardingActionsManager.setDownloadReason(reason)
-        return nil
+        return Result()
     }
 
     private func requestAISearchSettings(params: Any, original: WKScriptMessage) async throws -> Encodable? {

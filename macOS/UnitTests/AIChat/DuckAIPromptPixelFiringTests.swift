@@ -241,6 +241,7 @@ final class DuckAIPromptPixelFiringTests: XCTestCase {
             (.unreadable(.noWebView), "cant_read_page", "no_webview"),
             (.unreadable(.tabEvicted), "cant_read_page", "tab_evicted"),
             (.unreadable(.documentUnavailable), "cant_read_page", "document_unavailable"),
+            (.unreadable(.navigationFailed), "cant_read_page", "navigation_failed"),
             (.tooLarge, "file_too_large", "document_too_large")
         ]
         for (failure, error, reason) in expected {

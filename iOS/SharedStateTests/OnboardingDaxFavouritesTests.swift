@@ -17,6 +17,7 @@
 //  limitations under the License.
 //
 
+import UIKit
 import XCTest
 @_spi(Testing) import Persistence
 import Bookmarks
@@ -25,10 +26,10 @@ import DDGSync
 import History
 import BrowserServicesKit
 import RemoteMessaging
-import RemoteMessagingTestsUtils
 import DataBrokerProtection_iOS
 @testable import Configuration
-import Core
+import AppEnvironment
+import AppStatistics
 @_spi(Testing) import Subscription
 import Common
 @testable import DuckDuckGo
@@ -242,6 +243,7 @@ private final class MockIdleReturnEligibilityManagerForMainVC: IdleReturnEligibi
                 privacyStats: MockPrivacyStats(),
                 whatsNewRepository: MockWhatsNewMessageRepository(scheduledRemoteMessage: nil),
                 darkReaderFeatureSettings: MockDarkReaderFeatureSettings(),
+                onboardingResumeStepStore: InMemoryKeyValueStore().keyedStoring(),
                 onboardingManager: OnboardingManagerMock(),
                 usageContextProvider: UsageContextProvider(),
                 promptExposureReporter: MockPromptExposureReporter(),
@@ -640,6 +642,44 @@ private final class MockIdleReturnEligibilityManagerForMainVC: IdleReturnEligibi
 
         // THEN
         XCTAssertTrue(result)
+    }
+
+    func testMarkingDownloadsSeenKeepsTheToolbarTipDotUntilThePageChanges() throws {
+        let host = makeHost(sut.homePageConfiguration)
+        let featureFlagger = try XCTUnwrap(host.featureFlagger as? MockFeatureFlagger)
+        featureFlagger.enabledFeatureFlags = [.hideToolbarsMenuItem]
+        let url = try XCTUnwrap(URL(string: "https://example.com/archive.zip"))
+        let response = URLResponse(url: url, mimeType: "application/zip", expectedContentLength: 1, textEncodingName: nil)
+        _ = try XCTUnwrap(host.downloadManager.makeDownload(response: response, temporary: false))
+        let page = try XCTUnwrap(URL(string: "about:blank"))
+        host.tabManager.currentTabsModel.currentTab?.link = Link(title: nil, url: page)
+        host.loadInitialViewIfNeeded(drawsIdleReturnNewTabPage: false)
+        let tab = try XCTUnwrap(host.currentTab)
+        let button = host.viewCoordinator.menuToolbarButton
+        let unreadDownloadIcon = try XCTUnwrap(button.configuration?.image)
+
+        tab.toolbarMenuTipDidPresent()
+        host.downloadManager.markAllDownloadsSeen()
+        XCTAssertEqual(button.configuration?.image, unreadDownloadIcon)
+
+        tab.webView(tab.webView, didStartProvisionalNavigation: nil)
+        XCTAssertNotEqual(button.configuration?.image, unreadDownloadIcon)
+    }
+
+    func testToolbarTipsWaitForLinearAndContextualOnboardingToFinish() throws {
+        let host = makeHost(sut.homePageConfiguration)
+        host.onboardingResumeStepStore.resumeStep = .downloadReasonSelection
+        host.loadViewIfNeeded()
+        let daxDialogs = try XCTUnwrap(host.daxDialogsManager as? MockDaxDialogsManager)
+        daxDialogs.hasSeenOnboarding = true
+        XCTAssertFalse(host.hasCompletedBrowserOnboarding)
+
+        daxDialogs.hasSeenOnboarding = false
+        host.markOnboardingSeen()
+        XCTAssertFalse(host.hasCompletedBrowserOnboarding)
+
+        daxDialogs.hasSeenOnboarding = true
+        XCTAssertTrue(host.hasCompletedBrowserOnboarding)
     }
 
     func testWhenAddFavouriteIsCalled_ThenItShouldEnableAddFavouriteFlowOnContextualOnboardingLogic() {

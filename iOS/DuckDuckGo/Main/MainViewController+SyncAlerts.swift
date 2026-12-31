@@ -17,8 +17,8 @@
 //  limitations under the License.
 //
 
+import UIKit
 import Foundation
-import Core
 
 extension MainViewController: SyncAlertsPresenting {
     func showSyncPausedAlert(for error: AsyncErrorType) {

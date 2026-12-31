@@ -363,7 +363,7 @@ struct AIChatTabChatHeaderViewHomeButtonTests {
         var testDescription: String { "home \(homeButtonOn), handoff \(handoffOn), \(isPhone ? "iPhone" : "iPad") → \(expected)" }
     }
 
-    static let layoutCases: [LayoutCase] = [
+    nonisolated static let layoutCases: [LayoutCase] = [
         LayoutCase(homeButtonOn: true, handoffOn: true, isPhone: true, expected: .newTabActionsWithHomeButton),
         LayoutCase(homeButtonOn: true, handoffOn: true, isPhone: false, expected: .newTabActions),
         LayoutCase(homeButtonOn: true, handoffOn: false, isPhone: true, expected: .standard),

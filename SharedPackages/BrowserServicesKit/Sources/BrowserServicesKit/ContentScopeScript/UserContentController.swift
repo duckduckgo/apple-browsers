@@ -139,9 +139,14 @@ final public class UserContentController: WKUserContentController {
         guard userScriptFrameScope != .allFrames else { return prepared }
         let subframeScripts = userScriptFrameScope == .essentialInSubframes ? provider.essentialProtections : []
         let inSubframes = Set(subframeScripts.map { ObjectIdentifier($0) })
+        // A `WKUserScript` shared between web views can't point back at this one's script, so match those through
+        // these assets' own scripts. Asking a sharing script for its `WKUserScript` returns the cached one.
+        let sharingScripts = provider.userScripts.filter(\.sharesWKUserScript)
+        let sharedScriptOwners = Dictionary(sharingScripts.map { (ObjectIdentifier($0.makeWKUserScriptSync()), $0) },
+                                            uniquingKeysWith: { first, _ in first })
         return prepared.map { wkUserScript in
             // The copy needs the source script's content world, which `WKUserScript` doesn't expose.
-            guard let userScript = wkUserScript.userScript else { return wkUserScript }
+            guard let userScript = wkUserScript.userScript ?? sharedScriptOwners[ObjectIdentifier(wkUserScript)] else { return wkUserScript }
             let forMainFrameOnly = wkUserScript.isForMainFrameOnly || !inSubframes.contains(ObjectIdentifier(userScript))
             return WKUserScript(source: wkUserScript.source,
                                 injectionTime: wkUserScript.injectionTime,

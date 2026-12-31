@@ -30,6 +30,7 @@ IDS = {
 # The tab switcher ships in two layouts that alternate between runs.
 NEW_TAB = ['role=button label="New Tab"', 'label="Add 24"']
 DONE = ["id=TabSwitcher.Button.Done", 'role=button label="Done"']
+SETTINGS_DONE = "id=Settings.Button.Done"
 FIXTURE_TAB = 'label="Open \\"verify-ios fixture\\" at 127.0.0.1" nth=0'
 
 
@@ -56,22 +57,34 @@ ONBOARDING = {
 # Only fresh_start sets these: check rejects them in a proof's PROFILE.
 ONBOARDING_KEYS = frozenset(k for start in ONBOARDING.values() for k in start)
 # What each onboarding start shows first, once the intro's typing animation has finished: the button's key in the
-# app's Localizable.strings, so the locator follows the proof's LANGUAGE. Use onboarding_intro() for the locator.
+# app's Localizable table, so the locator follows the proof's LANGUAGE. Use onboarding_intro() for the locator.
 ONBOARDING_INTRO = {"newUser": "onboarding.intro.cta", "returningUser": "onboarding.intro.cta.skip",
                     "returningUserRestore": "onboarding.restore.prompt.restore.cta"}
-STRINGS = "iOS/DuckDuckGo/UserInterfaceResources"
+CATALOG = "iOS/DuckDuckGo/UserInterfaceResources/Localizable.xcstrings"
 
 
 def app_string(key, language="en"):
-    """The app's text for a Localizable.strings `key` in `language`: from the built app when there is one, else from
-    this checkout's sources. Falls back to English when the language has no strings file."""
+    """The app's text for a Localizable `key` in `language`: from the built app's compiled strings when there is one,
+    else from this checkout's String Catalog. Falls back to English when the language has no translation."""
+    catalog = None
     for lang in dict.fromkeys([language, language.split("-")[0], "en"]):
-        for path in (f"{env.APP}/{lang}.lproj/Localizable.strings", f"{env.ROOT}/{STRINGS}/{lang}.lproj/Localizable.strings"):
+        path = f"{env.APP}/{lang}.lproj/Localizable.strings"
+        if os.path.exists(path):
+            p = env.run(["plutil", "-convert", "json", "-o", "-", path])
+            strings = json.loads(p.stdout) if p.returncode == 0 else {}
+            if key in strings:
+                return strings[key]
+        if catalog is None:
+            path = f"{env.ROOT}/{CATALOG}"
+            catalog = {}
             if os.path.exists(path):
-                p = env.run(["plutil", "-convert", "json", "-o", "-", path])
-                strings = json.loads(p.stdout) if p.returncode == 0 else {}
-                if key in strings:
-                    return strings[key]
+                with open(path, encoding="utf-8") as f:
+                    catalog = json.load(f).get("strings", {})
+        unit = catalog.get(key, {}).get("localizations", {}).get(lang, {}).get("stringUnit", {})
+        if unit.get("value"):
+            return unit["value"]
+        if lang == "en" and key in catalog and "en" not in catalog[key].get("localizations", {}):
+            return key
     raise Failed(f"no app string {key!r} for language {language!r}")
 
 
@@ -81,13 +94,16 @@ def onboarding_intro(ios, start):
     return "role=button label=" + shlex.quote(app_string(ONBOARDING_INTRO[start], ios.language["language"]))
 
 
-def fresh_start(ios, onboarding=None):
+def fresh_start(ios, onboarding=None, install_statistics=False):
     """Known state: reinstalled app, onboarding skipped, pinned flags, default capture conditions (light, default text
     size, portrait, live status bar), one blank tab (or the proof's PROFILE), address bar not focused.
     (A fresh tab sometimes opens with the bar focused and sometimes not; this always leaves it unfocused.)
 
     `onboarding` ("newUser", "returningUser", "returningUserRestore") starts on the onboarding intro instead, as that
-    kind of user; the step adds the ONBOARDING keys to PROFILE and returns once the intro shows. See onboarding.md."""
+    kind of user; the step adds the ONBOARDING keys to PROFILE and returns once the intro shows. See onboarding.md.
+
+    `install_statistics=True` starts the install with an ATB, as an existing user's has: features that split new from
+    existing users by install statistics then see an existing user. Without it every fresh start is a new install."""
     if onboarding is not None and onboarding not in ONBOARDING:
         raise ValueError(f"fresh_start: onboarding must be one of {sorted(ONBOARDING)} or None, not {onboarding!r}")
     for key in ONBOARDING_KEYS:   # an earlier fresh_start's choice; check rejects them in PROFILE
@@ -101,7 +117,7 @@ def fresh_start(ios, onboarding=None):
             raise ValueError("the Duck.ai onboarding flow never shows the restore prompt: use onboarding="
                              "\"returningUser\" with debug.onboarding.flowType duckAI")
     ios.profile.update(ONBOARDING.get(onboarding, {}))
-    ios.reset(onboarding=bool(onboarding))
+    ios.reset(onboarding=bool(onboarding), install_statistics=install_statistics)
     ios.default_capture_conditions()
     if onboarding:
         ios.wait(onboarding_intro(ios, onboarding), "visible", 30)
@@ -133,7 +149,8 @@ def serve(name, body):
 def embedded_privacy_config():
     """The privacy configuration this checkout's app embeds, as a dict: a complete base to change a few features in
     and serve as privacyConfigURL."""
-    with open(os.path.join(env.ROOT, "iOS/Core/ContentBlocker/PrivacyConfiguration/ios-config.json")) as f:
+    config = "iOS/LocalPackages/BrowserPrivacy/Sources/EmbeddedPrivacyConfiguration/ios-config.json"
+    with open(os.path.join(env.ROOT, config)) as f:
         return json.load(f)
 
 
@@ -216,15 +233,87 @@ def _simctl(ios, *args):
 
 def reset_location_permission(ios):
     """Forget the app's iOS location grant (back to "not determined"), and again after the proof."""
-    ios.on_cleanup("reset the app's iOS location permission",
-                   lambda: _simctl(ios, "privacy", ios.d.udid, "reset", "location", env.BUNDLE))
-    _simctl(ios, "privacy", ios.d.udid, "reset", "location", env.BUNDLE)
+    system_permission(ios, "location")
+
+
+def system_permission(ios, service, action="reset"):
+    """Set the app's iOS grant for `service` (location, camera, microphone): "reset" (not determined), "grant" or
+    "revoke". It's reset again after the proof. A reinstall forgets grants and revokes, so set those after fresh_start
+    and then call `ios.launch()`: iOS ends the app when a grant changes."""
+    ios.on_cleanup(f"reset the app's iOS {service} permission",
+                   lambda: _simctl(ios, "privacy", ios.d.udid, "reset", service, env.BUNDLE))
+    _simctl(ios, "privacy", ios.d.udid, action, service, env.BUNDLE)
 
 
 def set_simulated_location(ios, lat, lon):
     """Give the simulator a location fix; cleared again after the proof (the undo is registered first)."""
     ios.on_cleanup("clear the simulated location", lambda: _simctl(ios, "location", ios.d.udid, "clear"))
     _simctl(ios, "location", ios.d.udid, "set", f"{lat},{lon}")
+
+
+def reload(ios):
+    """Reload the page with the address bar's reload button: `Browser.OmniBar.Button.Refresh` on iPhone,
+    `Browser.OmniBar.Button.RefreshExternal` on iPad. On the fixture, prove the reload with `#status`: tap
+    "change status" before, and it reads `idle` again after."""
+    tap_first_present(ios, ["id=Browser.OmniBar.Button.Refresh", "id=Browser.OmniBar.Button.RefreshExternal"])
+
+
+def open_site_permissions(ios):
+    """Browsing menu, then Site Permissions: the sheet for the current site. The item shows only on a web page."""
+    ios.tap(BROWSING_MENU[ios.device])
+    ios.scroll_to("id=BrowsingMenu.SitePermissions")
+    ios.tap("id=BrowsingMenu.SitePermissions")
+    ios.wait("id=SitePermissions.Sheet.Title", "visible", 10)
+
+
+def open_site_permission_settings(ios):
+    """Settings, then Site Permissions: the global defaults and the list of sites with a saved choice."""
+    open_settings(ios)
+    ios.scroll_to("id=Settings.SitePermissions")
+    ios.tap("id=Settings.SitePermissions")
+    ios.wait("id=Settings.SitePermissions.Global.camera", "visible", 10)
+
+
+def choose_permission(ios, row, option):
+    """Pick `option` ("Always Allow", "Never Allow", "Ask Each Time") in a permission row's menu: a sheet row
+    (`id=SitePermissions.Sheet.Camera`) or a Settings row (`id=Settings.SitePermissions.Global.camera`). Settings rows
+    take taps only on their trailing value, so the tap lands there."""
+    ios.tap(row, at=(0.85, 0.5))
+    ios.tap(f'role=button label="{option}"')
+    ios.eventually(f"{row} reads {option}", lambda: ios.get(row) == option)
+
+
+def deliver_location(ios, lat, lon, done, timeout=15):
+    """Keep a location fix coming until `done()` is true. The simulator sends a fix only when its location moves, and a
+    page asks for a fresh one, so a fix set before the request never reaches it: move the location by a hair each
+    second. Call `set_simulated_location` first, which registers the undo. Returns `done()`."""
+    end, step = time.time() + timeout, 0
+    while not done() and time.time() < end:
+        step += 1
+        _simctl(ios, "location", ios.d.udid, "set", f"{lat + (step % 2) * 0.00001},{lon}")
+        time.sleep(1)
+    return done()
+
+
+# ---------------------------------------------------------------- leaving and returning
+def leave_and_return(ios, away, cold=False, link=None):
+    """Leave the app with Home, stay away `away` seconds, then come back: from the background (warm), with a new
+    launch (cold), or through `link`, a URL opened from outside the app (warm). Home first either way: the app records
+    when it was left only on its background transition, so a relaunch alone measures nothing. Ends with the browser's
+    address bar present."""
+    assert not (cold and link), "a link that launches the app would skip the proof's launch arguments"
+    ios.home()
+    if cold:
+        time.sleep(away)
+        ios.launch()
+    elif link:
+        ios.open_link(link, after=away)
+        # Until iOS hands the link over, the app is still in the background and every read is refused.
+        ios.eventually("the link brought the app back", lambda: ios.exists("id=searchEntry"), 20)
+        return
+    else:
+        ios.activate(after=away)
+    ios.wait("id=searchEntry", "exists", 20)
 
 
 # ---------------------------------------------------------------- fire button
@@ -524,9 +613,9 @@ def open_settings(ios):
     dismiss_address_bar(ios)
     ios.tap(BROWSING_MENU[ios.device])
     ios.tap('role=button label="Settings"')
-    if not ios.exists('role=button label="Done"', 5):
+    if not ios.exists(SETTINGS_DONE, 5):
         ios.tap('role=button label="Settings"')
-    ios.wait('role=button label="Done"', "visible", 10)
+    ios.wait(SETTINGS_DONE, "visible", 10)
 
 
 def open_sync_settings(ios):
@@ -623,16 +712,22 @@ def turn_off_and_delete_server_data(ios):
 
 
 def close_settings(ios):
-    """From Settings or a screen one level inside it (Sync & Backup): back, then Done, to the browser."""
-    if ios.exists("id=BackButton", 1):
-        ios.tap("id=BackButton")
-    ios.wait('role=button label="Done"', "visible", 10)
+    """From Settings or a screen inside it (Sync & Backup, a site's permissions): back to Settings, then Done."""
+    for _ in range(3):
+        if not ios.exists("id=BackButton", 1):
+            break
+        try:
+            ios.tap("id=BackButton")
+        except Failed as e:
+            if runner_code(e) != "NOT_FOUND":   # the screen we left can still show its Back button while it slides away
+                raise
+    ios.wait(SETTINGS_DONE, "visible", 10)
     try:
-        ios.tap('role=button label="Done"')
+        ios.tap(SETTINGS_DONE)
     except Failed as e:
         if runner_code(e) != "MATCHES_CHANGED":
             raise
-        ios.tap('role=button label="Done"')
+        ios.tap(SETTINGS_DONE)
     ios.wait("id=searchEntry", "exists", 10)
 
 
@@ -658,6 +753,116 @@ def recover_with_code(ios, code):
             return False
     raise Failed("recovery showed neither the success screen nor \"Sync failed.\" within 60 s",
                  runner=dict(code="TIMEOUT"))
+
+
+# ---------------------------------------------------------------- launch promos (features/launch-promos.md)
+# A relaunch soon after the app last went to the background skips every launch prompt ("quick return", 30 min).
+PROMO_FLAGS = {"skipPromosOnQuickReturn": False}
+# Each launch promo's own flag, for a proof that keeps the others out of the way: pin the ones it doesn't prove off.
+# The default browser prompt and What's New have no flag.
+PROMO_FLAG = {
+    "win-back": "winBackOffer",
+    "subscription-skipped-onboarding": "subscriptionPromoForReinstallers",
+    "subscription-existing-user": "subscriptionPromoForExistingUsers",
+    "address-bar-picker": "showAIChatAddressBarChoiceScreen",
+    "cookie-opt-in": "cookiePopupOptInDialog",
+    "app-rating": "appRatingPromptCoordination",
+}
+
+
+def promo_flags(*keep):
+    """PROMO_FLAGS with every promo flag off except those of the promos named in `keep` (keys of PROMO_FLAG), on."""
+    return {**PROMO_FLAGS, **{flag: promo in keep for promo, flag in PROMO_FLAG.items()}}
+
+
+def expect_no_prompt(ios, prompt, wait=8):
+    """A launch prompt appears a moment after launch, so absence needs a wait, not an immediate hidden check."""
+    ios.check(f"no {prompt} after launch", not ios.exists(prompt, wait))
+KEYBOARD_INTRO = "id=UIContinuousPathIntroductionView"
+
+
+def promo_start(ios):
+    """Known state for a launch prompt proof: reinstall and launch as a new install (PROFILE without
+    debug.daysSinceInstall, so nothing that needs an aged install shows yet), restore default capture conditions and
+    leave the address bar. The age goes back into PROFILE for the next launch: call ios.mark(), then
+    relaunch_for_prompt, so the prompt's pixels count."""
+    aged = {k: ios.profile.pop(k) for k in ("debug.daysSinceInstall",) if k in ios.profile}
+    try:
+        ios.reset()
+    finally:
+        ios.profile.update(aged)
+    ios.default_capture_conditions()
+    dismiss = [m for m in ios.find(ids(ios)["dismiss"]) if m["hittable"]]
+    if dismiss:   # a prompt that needs no age (What's New, win-back) can already cover it
+        leave_address_bar(ios)
+
+
+def leave_address_bar(ios):
+    """After a prompt closes, the new-tab page can focus the address bar, and the first keyboard on a new simulator
+    brings the system's slide-to-type introduction (Continue). Answers that, then dismisses the bar."""
+    if ios.exists(KEYBOARD_INTRO, 1):
+        ios.tap('role=button label="Continue"')
+    dismiss_address_bar(ios)
+
+
+def open_debug_screen(ios, title):
+    """Hold the browsing menu (a Debug build opens the Debug list), type `title` into the list's Filter and open that
+    row. Filter, not scroll: pinned screens appear twice in the list."""
+    leave_address_bar(ios)
+    ios.long_press(BROWSING_MENU[ios.device])
+    ios.wait("id=Debug.List", "exists", 10)
+    ios.tap('label="Filter"')
+    ios.type("-", title)
+    row = f'role=button label="{title}" nth=0'
+    ios.tap(row)
+    if not ios.exists("id=BackButton", 3) and ios.exists(row, 1):   # the tap can miss while the filtered list settles
+        ios.tap(row)
+    ios.wait("id=BackButton", "visible", 10)
+
+
+def close_debug(ios):
+    """From a Debug screen one level in (or the list itself): back, then close, to the browser. Back lands on the list
+    with its Filter still active, where `Debug.Close` does nothing: iPhone cancels the filter with the search field's
+    `label="close"` first; iPad taps outside the Debug popover (the hittable `PopoverDismissRegion`)."""
+    if ios.exists("id=BackButton", 1):
+        ios.tap("id=BackButton")
+    if ios.device == "ipad":
+        regions = [i for i, m in enumerate(ios.find("id=PopoverDismissRegion")) if m["hittable"]]
+        ios.tap(f"id=PopoverDismissRegion nth={regions[0]}" if regions else "id=Debug.Close")
+    else:
+        if ios.exists('role=button label="Clear text"', 1):
+            ios.tap('role=button label="close"')
+        ios.tap("id=Debug.Close")
+    ios.wait("id=Debug.List", "hidden", 10)
+
+
+def reset_modal_cooldown(ios):
+    """Debug > Prompt Coordination > Reset Modal Cooldown (Debug Only): the 24 h gap after a launch prompt ends now, so
+    the next launch can show another. Proof: Last Modal Appearance reads "Never" (with Last RMF Appearance, two)."""
+    open_debug_screen(ios, "Prompt Coordination")
+    ios.scroll_to('role=button label="Reset Modal Cooldown (Debug Only)"')
+    ios.tap('role=button label="Reset Modal Cooldown (Debug Only)"')
+    ios.eventually("Last Modal Appearance reads Never", lambda: len(ios.find('label="Never"')) >= 2)
+    close_debug(ios)
+
+
+def debug_action(ios, screen, button):
+    """Open a Debug screen and press one of its buttons, then return to the browser."""
+    open_debug_screen(ios, screen)
+    ios.scroll_to(f'role=button label="{button}"')
+    ios.tap(f'role=button label="{button}"')
+    close_debug(ios)
+
+
+def relaunch_for_prompt(ios, prompt, timeout=15, tries=2):
+    """Relaunch (PROFILE is applied again) until `prompt` shows. A fresh install's first statistics request can reset
+    the install age that debug.daysSinceInstall set, so a prompt that needs an aged install may need a second launch.
+    Returns the attempt it showed on."""
+    for attempt in range(1, tries + 1):
+        ios.launch()
+        if ios.exists(prompt, timeout):
+            return attempt
+    raise Failed(f"{prompt} didn't show after {tries} launches", runner=dict(code="NOT_FOUND"))
 
 
 # ---------------------------------------------------------------- tracing (no effect outside a traced device run)

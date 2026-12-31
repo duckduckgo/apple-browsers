@@ -2,49 +2,49 @@
     "m_netp_adapter_end_temporary_shutdown_state_attempt_failure": {
         "description": "Fired when the VPN adapter fails to end its temporary shutdown state on the first attempt",
         "owners": ["samsymons"],
-        "triggers": ["other"],
+        "triggers": ["exception"],
         "suffixes": ["first_daily_count", "platform", "form_factor"],
         "parameters": ["appVersion", "pixelSource", "errorCode", "errorDomain", "underlyingErrorCode", "underlyingErrorDomain"]
     },
     "m_netp_adapter_end_temporary_shutdown_state_recovery_success": {
         "description": "Fired when the VPN adapter successfully recovers and ends its temporary shutdown state after an initial failure",
         "owners": ["samsymons"],
-        "triggers": ["other"],
+        "triggers": ["feature_lifecycle"],
         "suffixes": ["first_daily_count", "platform", "form_factor"],
         "parameters": ["appVersion", "pixelSource", "errorCode", "errorDomain", "underlyingErrorCode", "underlyingErrorDomain"]
     },
     "m_netp_adapter_end_temporary_shutdown_state_recovery_failure": {
         "description": "Fired when the VPN adapter fails to recover and end its temporary shutdown state after an initial failure",
         "owners": ["samsymons"],
-        "triggers": ["other"],
+        "triggers": ["exception"],
         "suffixes": ["first_daily_count", "platform", "form_factor"],
         "parameters": ["appVersion", "pixelSource", "errorCode", "errorDomain", "underlyingErrorCode", "underlyingErrorDomain"]
     },
     "m_netp_ev_enable_attempt": {
         "description": "Fired at the start of a VPN connection attempt",
         "owners": ["diegoreymendez", "samsymons"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction", "feature_lifecycle"],
         "suffixes": ["legacy_daily_count", "platform", "form_factor"],
         "parameters": ["appVersion", "connectionAttemptSource"]
     },
     "m_netp_ev_enable_attempt_success": {
         "description": "Fired when a VPN connection attempt succeeds",
         "owners": ["diegoreymendez", "samsymons"],
-        "triggers": ["other"],
+        "triggers": ["feature_lifecycle"],
         "suffixes": ["legacy_daily_count", "platform", "form_factor"],
         "parameters": ["appVersion", "connectionAttemptSource"]
     },
     "m_netp_ev_enable_attempt_failure": {
         "description": "Fired when a VPN connection attempt fails",
         "owners": ["diegoreymendez", "samsymons"],
-        "triggers": ["other"],
+        "triggers": ["exception"],
         "suffixes": ["legacy_daily_count", "platform", "form_factor"],
         "parameters": ["appVersion", "connectionAttemptSource"]
     },
     "m_netp_tunnel_start_attempt_on_demand_without_access_token": {
         "description": "Fired when an on-demand VPN start attempt fails before reaching the actual tunnel start, due to a prerequisite failure such as a missing or unfetchable subscription token, missing settings, or other startup errors. Error parameters identify the underlying cause.",
         "owners": ["diegoreymendez", "samsymons"],
-        "triggers": ["other"],
+        "triggers": ["exception"],
         "suffixes": ["legacy_daily_count", "platform", "form_factor"],
         "parameters": ["appVersion", "pixelSource", "errorCode", "errorDomain", "underlyingErrorCode", "underlyingErrorDomain"]
     },
@@ -203,7 +203,7 @@
     "m_ios_wide_vpn_ip_leak_check": {
         "description": "Wide pixel sent at the end of each VPN IP leak check cycle (HTTP/HTTPS/STUN probes over IPv4 and IPv6 against the leak check endpoint, classified against the current tunnel egress IP)",
         "owners": ["samsymons"],
-        "triggers": ["other"],
+        "triggers": ["feature_lifecycle", "scheduled"],
         "suffixes": ["daily"],
         "parameters": [
             "appVersion",

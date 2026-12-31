@@ -19,7 +19,9 @@
 
 import SwiftUI
 import AppIntents
-import Core
+import AppEnvironment
+import AppRouting
+import AppTelemetry
 import PixelKit
 
 @available(iOS 17.0, *)

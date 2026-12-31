@@ -19,7 +19,6 @@
 
 import Foundation
 import WebKit
-import Core
 import PrivacyConfig
 import WebExtensions
 import FeatureFlags_iOS

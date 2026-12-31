@@ -53,6 +53,8 @@ let package = Package(
             dependencies: [
                 "EventHub",
                 .product(name: "PrivacyConfigTestsUtils", package: "BrowserServicesKit"),
-            ]),
+            ],
+            swiftSettings: [.enableExperimentalFeature("StrictConcurrency")]
+        ),
     ]
 )

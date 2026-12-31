@@ -18,7 +18,7 @@
 //
 
 import Foundation
-import Core
+import BrowserUtilities
 import AIChat
 import BrowserServicesKit
 import WideEvent

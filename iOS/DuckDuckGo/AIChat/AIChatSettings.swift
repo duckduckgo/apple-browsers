@@ -21,7 +21,10 @@ import PrivacyConfig
 import AIChat
 import Combine
 import Foundation
-import Core
+import AppEnvironment
+import AppTelemetry
+import BrowserPrivacy
+import EmbeddedPrivacyConfiguration
 import Persistence
 import FeatureFlags_iOS
 import PixelKit
@@ -338,6 +341,15 @@ extension AIChatSettings: AIChatPageSummariesModelStoring {
         set {
             userSettings.setPageSummariesModel(newValue)
         }
+    }
+
+    var hasSavedPageSummariesModel: Bool {
+        keyValueStore.object(forKey: .pageSummariesModelKey) != nil
+    }
+
+    func removeSavedPageSummariesModel() {
+        keyValueStore.removeObject(forKey: .pageSummariesModelKey)
+        notificationCenter.post(name: .aiChatSettingsChanged, object: nil)
     }
 
     /// Other `AIChatSettings` instances write to the same store, so this follows the shared notification.

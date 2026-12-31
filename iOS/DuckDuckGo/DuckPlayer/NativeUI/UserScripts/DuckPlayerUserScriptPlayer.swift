@@ -24,7 +24,7 @@ import Common
 import FoundationExtensions
 import UserScript
 import Combine
-import Core
+import AppTelemetry
 import BrowserServicesKit
 import DuckPlayer
 import PixelKit

@@ -511,21 +511,6 @@ final class AppearancePreferences: ObservableObject {
         set { persistor.tabSidebarExpandsOnHover = newValue }
     }
 
-    var darkReaderFeatureSettings: DarkReaderFeatureSettings?
-
-    var isForceDarkModeVisible: Bool {
-        guard let darkReaderFeatureSettings else { return false }
-        return darkReaderFeatureSettings.isFeatureEnabled && themeAppearance != .light
-    }
-
-    var forceDarkModeEnabled: Bool {
-        get { darkReaderFeatureSettings?.isForceDarkModeEnabled ?? false }
-        set {
-            darkReaderFeatureSettings?.setForceDarkModeEnabled(newValue)
-            objectWillChange.send()
-        }
-    }
-
     func updateUserInterfaceStyle() {
         NSApp.appearance = themeAppearance.appearance
     }

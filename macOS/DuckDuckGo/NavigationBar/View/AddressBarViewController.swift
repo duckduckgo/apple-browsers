@@ -284,7 +284,8 @@ final class AddressBarViewController: NSViewController {
          aiChatMenuConfig: AIChatMenuVisibilityConfigurable,
          aiChatCoordinator: AIChatCoordinating,
          featureFlagger: FeatureFlagger,
-         adBlockingAvailability: AdBlockingAvailabilityProviding) {
+         adBlockingAvailability: AdBlockingAvailabilityProviding,
+         extensionsPromo: ExtensionsPromoDelegate? = nil) {
         self.tabCollectionViewModel = tabCollectionViewModel
         self.bookmarkManager = bookmarkManager
         self.privacyConfigurationManager = privacyConfigurationManager
@@ -301,7 +302,9 @@ final class AddressBarViewController: NSViewController {
             ),
             searchPreferences: searchPreferences,
             themeManager: themeManager,
-            featureFlagger: featureFlagger
+            featureFlagger: featureFlagger,
+            extensionsPromo: burnerMode.isBurner ? nil : extensionsPromo ?? NSApp.delegateTyped.extensionsAddressBarPromoDelegate,
+            passwordManagerMatcher: PasswordManagerSuggestionMatcher(webExtensionManager: { NSApp.delegateTyped.webExtensionManager })
         )
         self.isBurner = burnerMode.isBurner
         self.onboardingPixelReporter = onboardingPixelReporter

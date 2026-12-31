@@ -83,10 +83,6 @@ enum UserDefaultsKeys: String, StorageKeyDescribing {
     case debugCustomBaseURL = "debug_customBaseURL"
     case debugCustomDuckAIBaseURL = "debug_customDuckAIBaseURL"
 
-    // MARK: - DarkReader
-
-    case forceDarkModeOnWebsites = "forceDarkModeOnWebsites"
-
     // MARK: - YouTube Ad Blocking
 
     case youTubeAdBlockingEnabled = "preferences_youtube-ad-blocking_enabled"

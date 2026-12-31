@@ -46,11 +46,10 @@ final class UserContentUpdating {
     struct NewContent: UserContentControllerNewContent {
         let rulesUpdate: ContentBlockerRulesManager.UpdateEvent
         let sourceProvider: ScriptSourceProviding
-        let contentScopePreferences: ContentScopePreferences
 
         var makeUserScripts: @MainActor (ScriptSourceProviding) -> UserScripts {
-            { [contentScopePreferences] sourceProvider in
-                UserScripts(with: sourceProvider, contentScopePreferences: contentScopePreferences)
+            { sourceProvider in
+                UserScripts(with: sourceProvider)
             }
         }
     }
@@ -138,8 +137,12 @@ final class UserContentUpdating {
             .compactMap { $0 } // drop initial nil
             .eraseToAnyPublisher()
 
-        let makeValue: (Update) async -> NewContent = { [weak self] rulesUpdate in
+        let makeValue: (Update, SelectionToolsAvailability) async -> NewContent = { [weak self] rulesUpdate, selectionToolsAvailability in
             let syncServiceProvider = self?.syncServiceProvider ?? { nil }
+            // It asks WebKit for the loaded extensions, which is main-actor state, so read it before going to the background
+            let isAppleSurrogateRedirectionEnabled = await MainActor.run {
+                webExtensionAvailability?.isAppleSurrogateRedirectionEnabled == true
+            }
             let newContentTask = Task.detached(priority: .utility) {
                 let sourceProvider = ScriptSourceProvider(configStorage: configStorage,
                                                           privacyConfigurationManager: privacyConfigurationManager,
@@ -164,6 +167,7 @@ final class UserContentUpdating {
                                                           fireproofDomains: fireproofDomains,
                                                           fireCoordinator: fireCoordinator,
                                                           autoconsentManagement: autoconsentManagement,
+                                                          contentScopePreferences: contentScopePreferences,
                                                           syncServiceProvider: syncServiceProvider,
                                                           syncErrorHandler: syncErrorHandler,
                                                           aiChatBonusOffer: aiChatBonusOffer,
@@ -171,8 +175,12 @@ final class UserContentUpdating {
                                                           dockCustomization: dockCustomization,
                                                           reinstallUserDetection: reinstallUserDetection,
                                                           installDateProvider: installDateProvider,
-                                                          topSitesPickerFaviconSeeder: topSitesPickerFaviconSeeder)
-                return NewContent(rulesUpdate: rulesUpdate, sourceProvider: sourceProvider, contentScopePreferences: contentScopePreferences)
+                                                          topSitesPickerFaviconSeeder: topSitesPickerFaviconSeeder,
+                                                          selectionToolsAvailability: selectionToolsAvailability,
+                                                          isAppleSurrogateRedirectionEnabled: isAppleSurrogateRedirectionEnabled)
+                // Every tab shares these, so build them here rather than when the first tab asks
+                sourceProvider.buildContentScopeSources()
+                return NewContent(rulesUpdate: rulesUpdate, sourceProvider: sourceProvider)
             }
             return await newContentTask.value
         }
@@ -183,12 +191,15 @@ final class UserContentUpdating {
             // regenerate UserScripts on gpcEnabled preference updated
                 .combineLatest(webTrackingProtectionPreferences.$isGPCEnabled)
                 .map { $0.0 } // drop gpcEnabled value: $0.1
+            // and when the user becomes internal, which Content Scope Scripts read from the per-update properties
+                .combineLatest(featureFlagger.internalUserDecider.isInternalUserPublisher.removeDuplicates())
+                .map { $0.0 } // drop isInternalUser value: $0.1
                 .combineLatest(onNotificationWithInitial(.autofillUserSettingsDidChange), combine)
                 .combineLatest(onNotificationWithInitial(.autofillScriptDebugSettingsDidChange), combine)
                 .combineLatest(onNotificationWithInitial(.contentScopeDebugStateDidChange), combine)
-            // regenerate UserScripts on selection tools availability change, so new pages get it in their injected config
+            // regenerate UserScripts on selection tools availability change, so new pages get it in their injected config.
+            // The value is kept: the shared isolated source is built from it, off the main thread.
                 .combineLatest(selectionToolsAvailability)
-                .map { $0.0 } // drop availability value: $0.1
                 .combineLatest($isDependenciesProviderInitialized.removeDuplicates())
                 .filter { (_, isInitialized) in isInitialized } // only proceed if provider was initialized
                 .sink { (value, _) in
@@ -199,7 +210,7 @@ final class UserContentUpdating {
                 cancellable.cancel()
             }
         }
-            .map { await makeValue($0) }
+            .map { await makeValue($0.0, $0.1) }
 
         updatesTask = Task {
             // DefaultScriptSourceProvider instance should be created once per rules/config change and fed into UserScripts initialization

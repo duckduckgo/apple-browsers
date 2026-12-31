@@ -24,7 +24,6 @@ import Foundation
 import History
 import os.log
 import PixelKit
-import PrivacyConfig
 import Suggestions
 import WebExtensions
 
@@ -36,25 +35,12 @@ protocol SuggestionContainerProtocol {
     func getSuggestions(for query: String, useCachedData: Bool, completion: ((SuggestionResult?) -> Void)?)
 }
 
-struct SuggestionLoadingDecider {
-    let featureFlagger: FeatureFlagger
-
-    func shouldLoadSuggestions(for input: String) -> Bool {
-        // We want to always load suggestions, except for when the user has typed a URL that looks "complete".
-        // We define this as a URL with a path equal to a single slash (root URL).
-        // Skip suggestions when all of the following are true:
-        // * input can be converted to a URL
-        // * input starts with http[s]
-        // * converted URL is root (no path)
-        // * the user typed the trailing "/"
-        guard let url = URL.makeURL(fromSuggestionPhrase: input, useUnifiedLogic: featureFlagger.isFeatureOn(.unifiedURLPredictor)) else {
-            return true
-        }
-
-        if URL.NavigationalScheme.hypertextSchemes.contains(where: { input.hasPrefix($0.rawValue) }), url.isRoot, input.last == "/" {
-            return false
-        }
-        return true
+enum SuggestionLoadingDecider {
+    static func shouldLoadSuggestions(for input: String) -> Bool {
+        // On macOS only suppress suggestions when the user typed the scheme and the trailing slash.
+        guard input.last == "/",
+              URL.NavigationalScheme.hypertextSchemes.contains(where: { input.hasPrefix($0.rawValue) }) else { return true }
+        return URL.addressBarURL(from: input)?.isRoot != true
     }
 }
 
@@ -79,7 +65,6 @@ final class SuggestionContainer: SuggestionContainerProtocol {
     private let bookmarkProvider: BookmarkProvider
 
     private let startupPreferences: StartupPreferences
-    private let featureFlagger: FeatureFlagger
     private let webExtensionAvailability: WebExtensionAvailabilityProviding
     private let loading: SuggestionLoading
     private let burnerMode: BurnerMode
@@ -101,7 +86,6 @@ final class SuggestionContainer: SuggestionContainerProtocol {
         historyProvider: HistoryProvider,
         bookmarkProvider: BookmarkProvider,
         startupPreferences: StartupPreferences? = nil,
-        featureFlagger: FeatureFlagger? = nil,
         webExtensionAvailability: WebExtensionAvailabilityProviding? = nil,
         burnerMode: BurnerMode,
         isUrlIgnored: @escaping (URL) -> Bool,
@@ -112,12 +96,9 @@ final class SuggestionContainer: SuggestionContainerProtocol {
         self.bookmarkProvider = bookmarkProvider
         self.historyProvider = historyProvider
         self.startupPreferences = startupPreferences ?? NSApp.delegateTyped.startupPreferences
-        let effectiveFeatureFlagger = featureFlagger ?? NSApp.delegateTyped.featureFlagger
-        self.featureFlagger = effectiveFeatureFlagger
         self.webExtensionAvailability = webExtensionAvailability ?? NSApp.delegateTyped.webExtensionAvailability
-        let suggestionLoadingDecider = SuggestionLoadingDecider(featureFlagger: effectiveFeatureFlagger)
         self.loading = suggestionLoading ?? SuggestionLoader(
-            shouldLoadSuggestionsForUserInput: suggestionLoadingDecider.shouldLoadSuggestions(for:),
+            shouldLoadSuggestionsForUserInput: SuggestionLoadingDecider.shouldLoadSuggestions(for:),
             isUrlIgnored: isUrlIgnored
         )
         self.urlSession = urlSession ?? URLSession(configuration: .ephemeral)

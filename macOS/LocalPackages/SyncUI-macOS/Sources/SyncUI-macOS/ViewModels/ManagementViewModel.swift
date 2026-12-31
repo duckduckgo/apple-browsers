@@ -19,7 +19,7 @@
 import Foundation
 
 @MainActor
-public protocol ManagementViewModel: ObservableObject {
+public protocol ManagementViewModel: ObservableObject, Sendable {
 
     var isDataSyncingAvailable: Bool { get }
     var isConnectingDevicesAvailable: Bool { get }

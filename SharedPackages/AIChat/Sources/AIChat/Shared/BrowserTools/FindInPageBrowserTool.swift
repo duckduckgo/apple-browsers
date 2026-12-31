@@ -76,7 +76,7 @@ public final class FindInPageBrowserTool: BrowserTool {
         case .success(let page): pageContext = page
         }
 
-        guard let tabID = pageContext.tabId else { return .failure(.unavailable) }
+        guard let tabID = pageContext.tabId else { return .failure(.unavailableBecause(.invalidOutput)) }
         let found = Self.search(content: pageContext.content, query: query, caseSensitive: options.caseSensitive, maxMatches: options.maxMatches)
         return .success([
             "tabId": .string(tabID),
@@ -160,7 +160,7 @@ public final class FindInPageBrowserTool: BrowserTool {
     }
 
     public func clientToolResult(from value: JSONValue) -> BrowserToolResult {
-        guard var fields = value.objectValue, let matches = fields["matches"]?.arrayValue else { return .failure(.unavailable) }
+        guard var fields = value.objectValue, let matches = fields["matches"]?.arrayValue else { return .failure(.unavailableBecause(.invalidOutput)) }
         fields["title"] = BrowserToolOutputLimits.clip(fields["title"], to: BrowserToolOutputLimits.title)
         fields["url"] = BrowserToolOutputLimits.redactedURL(fields["url"])
         fields["matches"] = .array(matches.map { match in

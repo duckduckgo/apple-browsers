@@ -30,7 +30,7 @@ import sys
 from typing import Dict, List, Tuple
 
 from check_marker_consistency import Finding, check_all, check_changed
-from translation_rules import format_problems
+from translation_rules import format_problems, substitution_problems
 
 PLURAL_CATEGORIES = {"zero", "one", "two", "few", "many", "other"}
 
@@ -39,8 +39,10 @@ def is_plural(sub_path: str) -> bool:
     return any(part in PLURAL_CATEGORIES for part in sub_path.split("."))
 
 
-def format_rule(source_value: str, loc_value: str, sub_path: str) -> List[str]:
-    return format_problems(loc_value, source_value, plural=is_plural(sub_path))
+def format_rule(source_value: str, loc_value: str, sub_path: str, first_position: int = 1,
+                english_variants: List[str] = None) -> List[str]:
+    return format_problems(loc_value, source_value, plural=is_plural(sub_path), first_position=first_position,
+                           english_variants=english_variants)
 
 
 def report(findings: List[Finding], mode_label: str) -> int:
@@ -72,8 +74,10 @@ def main() -> int:
     args = parser.parse_args()
 
     if args.all:
-        return report(check_all(args.platform, rule=format_rule), mode_label="in the tree")
-    return report(check_changed(args.platform, rule=format_rule, recheck_on_source_change=False),
+        return report(check_all(args.platform, rule=format_rule, localization_rule=substitution_problems),
+                      mode_label="in the tree")
+    return report(check_changed(args.platform, rule=format_rule, recheck_on_source_change=False,
+                                localization_rule=substitution_problems),
                   mode_label="introduced by this PR")
 
 

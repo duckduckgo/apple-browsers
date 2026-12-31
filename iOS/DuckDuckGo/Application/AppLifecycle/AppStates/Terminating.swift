@@ -17,8 +17,11 @@
 //  limitations under the License.
 //
 
-import UIKit.UIApplication
-import Core
+import AppExtensionTelemetry
+import UIKit
+import AppEnvironment
+import AppTelemetry
+import BrowserDataMigration
 import Persistence
 import PixelKit
 

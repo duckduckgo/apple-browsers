@@ -17,10 +17,13 @@
 //  limitations under the License.
 //
 
-import UIKit
+import AppEnvironment
+import AppStatistics
+import AppTelemetry
+import Common
 import Persistence
-import Core
 import PixelKit
+import UIKit
 
 enum TabsModelStorageKey {
     case normal
@@ -59,6 +62,7 @@ class TabsModelPersistence: TabsModelPersisting {
         static let fireStorageName = "FireTabsModel"
         static let storageKey = "TabsModelKey"
         static let legacyUDKey = "com.duckduckgo.opentabs"
+        static let archivedLinkClassName = "Core.Link"
     }
 
     private let normalStore: ThrowingKeyValueStoring
@@ -108,6 +112,7 @@ class TabsModelPersistence: TabsModelPersisting {
         do {
             let unarchiver = try NSKeyedUnarchiver(forReadingFrom: data)
             unarchiver.requiresSecureCoding = false
+            unarchiver.setClass(Link.self, forClassName: Constants.archivedLinkClassName)
             let model = unarchiver.decodeObject(of: TabsModel.self, forKey: NSKeyedArchiveRootObjectKey)
             if let error = unarchiver.error {
                 throw error
@@ -119,6 +124,17 @@ class TabsModelPersistence: TabsModelPersisting {
             Logger.general.error("Something went wrong unarchiving TabsModel \(error.localizedDescription, privacy: .public)")
         }
         return nil
+    }
+
+    private func archive(_ model: TabsModel) throws -> Data {
+        let archiver = NSKeyedArchiver(requiringSecureCoding: false)
+        archiver.setClassName(Constants.archivedLinkClassName, for: Link.self)
+        archiver.encode(model, forKey: NSKeyedArchiveRootObjectKey)
+        archiver.finishEncoding()
+        if let error = archiver.error {
+            throw error
+        }
+        return archiver.encodedData
     }
 
     public func getTabsModel(for key: TabsModelStorageKey) throws -> TabsModel? {
@@ -162,7 +178,7 @@ class TabsModelPersistence: TabsModelPersisting {
         let snapshot = model.archivalSnapshot()
         let data: Data
         do {
-            data = try NSKeyedArchiver.archivedData(withRootObject: snapshot, requiringSecureCoding: false)
+            data = try archive(snapshot)
         } catch {
             PixelKit.fire(Pixel.Event.tabsStoreSaveError.withError(error),
                           frequency: .dailyAndStandard)
@@ -200,7 +216,7 @@ class TabsModelPersistence: TabsModelPersisting {
         let snapshot = model.archivalSnapshot()
         let data: Data
         do {
-            data = try NSKeyedArchiver.archivedData(withRootObject: snapshot, requiringSecureCoding: false)
+            data = try archive(snapshot)
         } catch {
             PixelKit.fire(Pixel.Event.tabsStoreSaveError.withError(error),
                           frequency: .dailyAndStandard)

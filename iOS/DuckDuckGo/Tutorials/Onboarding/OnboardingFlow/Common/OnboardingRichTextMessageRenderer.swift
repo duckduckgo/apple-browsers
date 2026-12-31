@@ -19,7 +19,6 @@
 
 import Foundation
 import DesignResourcesKitIcons
-import Core
 
 enum OnboardingRichTextMessageRenderer {
 

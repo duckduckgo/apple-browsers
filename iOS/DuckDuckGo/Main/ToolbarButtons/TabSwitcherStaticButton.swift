@@ -18,7 +18,6 @@
 //
 
 import UIKit
-import Core
 
 final class TabSwitcherStaticButton: BrowserChromeButton, TabSwitcherButton {
 

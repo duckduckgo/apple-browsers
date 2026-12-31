@@ -19,7 +19,9 @@
 
 import UIKit
 import Combine
-import Core
+import AppStatistics
+import AppTelemetry
+import BrowserDataMigration
 import Bookmarks
 import Suggestions
 import Persistence
@@ -563,7 +565,6 @@ class SuggestionTrayViewController: UIViewController {
             requestRunner.run(request, completion: completion)
         }
         let loader = SearchSuggestionsLoader(dataSource: dataSource,
-                                             useUnifiedURLPrediction: featureFlagger.isFeatureOn(.unifiedURLPredictor),
                                              featureFlagger: featureFlagger)
         let querySubject = CurrentValueSubject<String, Never>("")
         let source = SearchSuggestionsSource(loader: loader,

@@ -208,7 +208,7 @@ private final class MockURLWebView: WKWebView {
 
     override var url: URL? { mockedURL }
 
-    override func evaluateJavaScript(_ javaScriptString: String, completionHandler: ((Any?, (any Error)?) -> Void)? = nil) {
+    override func evaluateJavaScript(_ javaScriptString: String, completionHandler: (@MainActor @Sendable (Any?, (any Error)?) -> Void)? = nil) {
         onEvaluateJavaScript?()
     }
 }

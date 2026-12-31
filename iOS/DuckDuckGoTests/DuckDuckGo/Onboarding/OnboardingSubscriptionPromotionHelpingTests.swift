@@ -17,9 +17,11 @@
 //  limitations under the License.
 //
 
+import AppExtensionTelemetry
 import XCTest
 import Testing
-import Core
+import AppStatistics
+import AppTelemetry
 import Onboarding
 @_spi(Testing) import Subscription
 import FeatureFlags_iOS

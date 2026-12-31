@@ -93,7 +93,11 @@ protocol OmniBarDelegate: AnyObject {
     func onDidEndEditing()
 
     /// SwitchBar
-    func onPromptSubmitted(_ query: String, tools: [AIChatRAGTool]?, controlValues: IPadDuckAIControlValues, termsAccepted: Bool)
+    @MainActor
+    func onPromptSubmitted(_ query: String, tools: [AIChatRAGTool]?, controlValues: IPadDuckAIControlValues, termsAccepted: Bool,
+                           tabAttachmentRequest: MultiTabAttachmentRequest?)
+    @MainActor
+    func omnibarTabAttachmentSource(for tab: Tab) -> MultiTabAttachmentSource?
 
     func onSelectFavorite(_ favorite: BookmarkEntity)
     func onEditFavorite(_ favorite: BookmarkEntity)
@@ -122,6 +126,10 @@ protocol OmniBarDelegate: AnyObject {
 
     /// Called when text changes in the AI Chat text view (iPad tab mode), for filtering chat history suggestions.
     func onAIChatQueryUpdated(_ query: String)
+
+    /// The `@` tab list opened, changed its rows, or closed (`nil`) in the expanded iPad input.
+    @MainActor
+    func onTabMentionSuggestionsChanged(_ suggestions: [MultiTabMentionController.Suggestion]?)
 
     // MARK: - Experimental Address Bar
     func onExperimentalAddressBarTapped()
@@ -162,6 +170,8 @@ protocol OmniBarDelegate: AnyObject {
 }
 
 extension OmniBarDelegate {
+
+    func omnibarTabAttachmentSource(for tab: Tab) -> MultiTabAttachmentSource? { nil }
 
     func onOmniBarTextEdited(_ text: String) {
 
@@ -261,6 +271,7 @@ extension OmniBarDelegate {
     func onOmniBarFooterLinkTapped(_ url: URL) {}
 
     func onAIChatQueryUpdated(_ query: String) {}
+    func onTabMentionSuggestionsChanged(_ suggestions: [MultiTabMentionController.Suggestion]?) {}
 
     // Default no-op implementations for experimental address bar pixel hooks
     func onExperimentalAddressBarTapped() {}

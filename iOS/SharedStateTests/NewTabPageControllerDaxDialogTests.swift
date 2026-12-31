@@ -21,12 +21,10 @@ import XCTest
 @testable import DuckDuckGo
 import Bookmarks
 import Combine
-import Core
 import SwiftUI
 @_spi(Testing) import Persistence
 import BrowserServicesKit
 import RemoteMessaging
-import RemoteMessagingTestsUtils
 @_spi(Testing) import Subscription
 import Onboarding
 
@@ -605,6 +603,21 @@ final class NewTabPageControllerDaxDialogTests: XCTestCase {
         XCTAssertEqual(self.dialogFactory.homeDialog, expectedSpec)
         XCTAssertNotNil(self.dialogFactory.onDismiss)
         XCTAssertNil(self.dialogFactory.endOfJourneyContent)
+    }
+
+    func testWhenFocusedFavoritesPageAppearsWithSubscriptionPromoPendingThenNoDaxDialogIsCreated() throws {
+        // GIVEN
+        let focusedPage = makeNewTabPage(homePageMessagesConfiguration: makeConfiguration())
+        specProvider.specToReturn = .subscriptionPromotion
+        specProvider.subscriptionPromotionPending = true
+
+        // WHEN
+        focusedPage.viewDidAppear(false)
+
+        // THEN
+        XCTAssertFalse(specProvider.nextHomeScreenMessageNewCalled)
+        XCTAssertNil(dialogFactory.homeDialog)
+        XCTAssertTrue(focusedPage.children.allSatisfy { $0 is UIHostingController<NewTabPageView> })
     }
 
     func testWhenOnboardingCompletesWithInitialSpecThenDaxDialogIsCreated() throws {

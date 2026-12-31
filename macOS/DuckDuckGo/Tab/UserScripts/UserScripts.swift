@@ -59,6 +59,7 @@ final class UserScripts: UserScriptsProvider, ReleaseNotesUserScriptProvider {
     let aiChatUserScript: AIChatUserScript?
     let pageContextUserScript: PageContextUserScript?
     let subscriptionUserScript: SubscriptionUserScript?
+    private(set) var stripeCheckoutNavigationHandler: StripeCheckoutNavigationHandling?
     let internalFeedbackUserScript: InternalFeedbackUserScript
     let historyViewUserScript: HistoryViewUserScript
     let serpSettingsUserScript: SERPSettingsUserScript?
@@ -74,36 +75,8 @@ final class UserScripts: UserScriptsProvider, ReleaseNotesUserScriptProvider {
     /// `nil` when web extensions are unavailable or the user is not an internal user.
     let webExtensionPageStubUserScript: UserScript?
 
-    private let contentScopePreferences: ContentScopePreferences
-
-    /// The page-world and isolated content scope scripts. C-S-S runs selectionTools in the isolated world, so only that
-    /// script's config carries the user's availability; the page-world one gets every web view's default, off.
-    @MainActor
-    static func makeContentScopeUserScripts(sourceProvider: ScriptSourceProviding,
-                                            properties: ContentScopeProperties,
-                                            selectionToolsConfigs: SelectionToolsConfigs) throws -> (pageWorld: ContentScopeUserScript, isolated: ContentScopeUserScript) {
-        // Native-only — Duck.ai gates on `supportsBrowserTools` and never reads this key.
-        // Windows found injecting it broke the aiChat message bridge, which is shared code.
-        let nativeOnlyFeatures = [PrivacyFeature.aiChatBrowserTools.rawValue]
-        let disableScriptSurrogateInjection = sourceProvider.webExtensionAvailability?.isAppleSurrogateRedirectionEnabled == true
-        let configGenerator = ContentScopePrivacyConfigurationJSONGenerator(
-            featureFlagger: sourceProvider.featureFlagger,
-            privacyConfigurationManager: sourceProvider.privacyConfigurationManager,
-            excludedFeatures: [PrivacyFeature.autoconsent.rawValue, PrivacyFeature.eventHub.rawValue] + nativeOnlyFeatures)
-        let isolatedConfigGenerator = SelectionToolsConfigPatch(
-            base: ContentScopePrivacyConfigurationJSONGenerator(
-                featureFlagger: sourceProvider.featureFlagger,
-                privacyConfigurationManager: sourceProvider.privacyConfigurationManager,
-                excludedFeatures: ContentScopePrivacyConfigurationJSONGenerator.defaultExcludedFeatures + nativeOnlyFeatures),
-            availability: { selectionToolsConfigs.availability })
-        let pageWorld = try ContentScopeUserScript(sourceProvider.privacyConfigurationManager, properties: properties, scriptContext: .contentScope(surrogateTrackerData: sourceProvider.trackerProtectionDataSource?.surrogateFilteredTrackerData, disableScriptSurrogateInjection: disableScriptSurrogateInjection), allowedNonisolatedFeatures: [PageContextUserScript.featureName, "webCompat", TrackerProtectionSubfeature.featureNameValue], privacyConfigurationJSONGenerator: configGenerator)
-        let isolated = try ContentScopeUserScript(sourceProvider.privacyConfigurationManager, properties: properties, scriptContext: .contentScopeIsolated, privacyConfigurationJSONGenerator: isolatedConfigGenerator)
-        return (pageWorld, isolated)
-    }
-
     // swiftlint:disable:next cyclomatic_complexity
     init(with sourceProvider: ScriptSourceProviding,
-         contentScopePreferences: ContentScopePreferences,
          duckAiNativeStorageHandler: DuckAiNativeStorageHandling? = NSApp.delegateTyped.duckAiNativeStorageHandler,
          segmentSkipPreferences: SegmentSkipPreferences = NSApp.delegateTyped.segmentSkipPreferences,
          segmentSkipSegmentsProvider: SegmentSkipSegmentsProvider = NSApp.delegateTyped.segmentSkipSegmentsProvider,
@@ -112,7 +85,6 @@ final class UserScripts: UserScriptsProvider, ReleaseNotesUserScriptProvider {
          selectionSkillActions: SelectionSkillActions = NSApp.delegateTyped.selectionSkillActions,
          aiChatDebugURLSettings: (any KeyedStoring<AIChatDebugURLSettings>)? = nil) {
 
-        self.contentScopePreferences = contentScopePreferences
         let featureFlagger = sourceProvider.featureFlagger
         segmentSkipSubfeature = SegmentSkipSubfeature(segmentsProvider: segmentSkipSegmentsProvider,
                                                         preferences: segmentSkipPreferences,
@@ -198,29 +170,9 @@ final class UserScripts: UserScriptsProvider, ReleaseNotesUserScriptProvider {
         }
         homepageAiChatsProvider.storageUserScript = duckAiNativeStorageUserScript
 
-        let isGPCEnabled = sourceProvider.webTrackingProtectionPreferences.isGPCEnabled
-        let privacyConfig = sourceProvider.privacyConfigurationManager.privacyConfig
-        let sessionKey = sourceProvider.sessionKey ?? ""
-        let messageSecret = sourceProvider.messageSecret ?? ""
-        let currentCohorts = sourceProvider.currentCohorts ?? []
-        let themeVariant = Application.appDelegate.appearancePreferences.themeName.rawValue
-        let prefs = ContentScopeProperties(gpcEnabled: isGPCEnabled,
-                                           sessionKey: sessionKey,
-                                           messageSecret: messageSecret,
-                                           isInternalUser: sourceProvider.featureFlagger.internalUserDecider.isInternalUser,
-                                           debug: contentScopePreferences.isDebugStateEnabled,
-                                           featureToggles: ContentScopeFeatureToggles.supportedFeaturesOnMacOS(privacyConfig),
-                                           currentCohorts: currentCohorts,
-                                           themeVariant: themeVariant)
-        do {
-            (contentScopeUserScript, contentScopeUserScriptIsolated) = try Self.makeContentScopeUserScripts(
-                sourceProvider: sourceProvider, properties: prefs, selectionToolsConfigs: selectionToolsConfigs)
-        } catch {
-            if let error = error as? UserScriptError {
-                error.fireLoadJSFailedPixelIfNeeded()
-            }
-            fatalError("Failed to initialize ContentScopeUserScript: \(error.localizedDescription)")
-        }
+        contentScopeUserScript = ContentScopeUserScript(source: sourceProvider.contentScopeSource,
+                                                        allowedNonisolatedFeatures: [PageContextUserScript.featureName, "webCompat", TrackerProtectionSubfeature.featureNameValue])
+        contentScopeUserScriptIsolated = ContentScopeUserScript(source: sourceProvider.contentScopeIsolatedSource)
 
         autofillScript = WebsiteAutofillUserScript(scriptSourceProvider: sourceProvider.autofillSourceProvider!)
 
@@ -378,6 +330,7 @@ final class UserScripts: UserScriptsProvider, ReleaseNotesUserScriptProvider {
                                                            wideEvent: Application.appDelegate.wideEvent,
                                                            pendingTransactionHandler: pendingTransactionHandler, flowPerformer: flowPerformer, requestValidator: DefaultScriptRequestValidator(subscriptionManager: subscriptionManager))
 
+        stripeCheckoutNavigationHandler = delegate as? StripeCheckoutNavigationHandling
         subscriptionPagesUserScript.registerSubfeature(delegate: delegate)
         userScripts.append(subscriptionPagesUserScript)
 

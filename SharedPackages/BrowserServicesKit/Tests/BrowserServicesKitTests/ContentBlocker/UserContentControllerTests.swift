@@ -281,6 +281,31 @@ final class UserContentControllerTests: XCTestCase {
     }
 
     @MainActor
+    func testWhenScriptsShareTheirWKUserScriptThenTheyStillFollowTheFrameScope() async throws {
+        let essentialSource = SharedWKUserScript(source: "EssentialScript", injectionTime: .atDocumentStart,
+                                                 forMainFrameOnly: false, requiresRunInPageContentWorld: true)
+        let nonEssentialSource = SharedWKUserScript(source: "NonEssentialScript", injectionTime: .atDocumentStart,
+                                                    forMainFrameOnly: false, requiresRunInPageContentWorld: false)
+        // Another web view's scripts made the shared `WKUserScript`s first, as with every tab after the first
+        _ = SharingUserScript(shared: essentialSource).makeWKUserScriptSync()
+        _ = SharingUserScript(shared: nonEssentialSource).makeWKUserScriptSync()
+        let essential = SharingUserScript(shared: essentialSource)
+        let scripts = FixedScriptProvider(scripts: [essential, SharingUserScript(shared: nonEssentialSource)], essentialScripts: [essential])
+        let e = assetsInstalledExpectation()
+        let update = ContentBlockerRulesManager.UpdateEvent(rules: [], changes: [:], completionTokens: [])
+        assetsSubject.send(NewContent(rulesUpdate: update, sourceProvider: .init(scriptProvider: scripts)))
+        await fulfillment(of: [e], timeout: 1)
+        XCTAssertEqual(ucc.userScripts.map(\.isForMainFrameOnly), [false, false])
+
+        ucc.setUserScriptFrameScope(.essentialInSubframes)
+        XCTAssertEqual(ucc.userScripts.map(\.isForMainFrameOnly), [false, true])
+        XCTAssertTrue(ucc.userScripts[1].source.contains("NonEssentialScript"))
+
+        ucc.setUserScriptFrameScope(.mainFrameOnly)
+        XCTAssertEqual(ucc.userScripts.map(\.isForMainFrameOnly), [true, true])
+    }
+
+    @MainActor
     func testWhenContentBlockingAssetsPublished_contentRuleListsAreInstalled() async throws {
         let rules1 = await ContentBlockingRulesHelper().makeFakeRules(name: "list1")!
         let rules2 = await ContentBlockingRulesHelper().makeFakeRules(name: "list2")!
@@ -587,4 +612,30 @@ final class MockReplyUserScript: MockUserScript, WKScriptMessageHandlerWithReply
                                replyHandler: @escaping (Any?, String?) -> Void) {
         replyHandler(nil, nil)
     }
+}
+
+/// A script whose `WKUserScript` is shared by every instance made from the same source, as the Content Scope Scripts are.
+private final class SharingUserScript: NSObject, UserScript {
+    private let shared: SharedWKUserScript
+
+    init(shared: SharedWKUserScript) {
+        self.shared = shared
+    }
+
+    var source: String { shared.source }
+    let injectionTime: WKUserScriptInjectionTime = .atDocumentStart
+    let forMainFrameOnly = false
+    let messageNames: [String] = []
+    var sharesWKUserScript: Bool { true }
+
+    func makeWKUserScript() async -> WKUserScriptBox {
+        await shared.makeWKUserScript()
+    }
+
+    @MainActor
+    func makeWKUserScriptSync() -> WKUserScript {
+        shared.makeWKUserScriptSync()
+    }
+
+    func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {}
 }

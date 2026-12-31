@@ -18,7 +18,6 @@
 //
 
 import AIChat
-import Core
 import UIKit
 
 // MARK: - Contextual AI Chat

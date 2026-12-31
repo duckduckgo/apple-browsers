@@ -58,14 +58,6 @@ enum WebExtensionPixel: PixelKit.Event {
     case embeddedUpgraded(fromVersion: String?, toVersion: String?)
     case embeddedInstallError(error: Error)
 
-    // MARK: - DarkReader Extensions
-
-    case darkReaderInstalled
-    case darkReaderUpgraded(fromVersion: String?, toVersion: String?)
-    case darkReaderInstallError(error: Error)
-    case darkReaderEnabled
-    case darkReaderDisabled
-
     // MARK: - Ad Blocking Extension
 
     case adBlockingExtensionInstalled
@@ -93,7 +85,6 @@ enum WebExtensionPixel: PixelKit.Event {
 
     case stateChecked
     case embeddedNotLoaded
-    case darkReaderNotLoaded
     case adBlockingExtensionNotLoaded
     case adBlockingScriptletsNotFetched(extensionLoaded: Bool)
     // MARK: - Daily State
@@ -136,6 +127,12 @@ enum WebExtensionPixel: PixelKit.Event {
     case nativeMessagingBlocked(extension: WebExtensionPixelExtension)
     case nativeMessagingAlertShown(extension: WebExtensionPixelExtension, source: NativeMessagingAlertSource)
     case nativeMessagingAlertLearnMoreClicked(extension: WebExtensionPixelExtension)
+
+    // MARK: - Password manager extensions promos
+
+    case promoShown(source: ExtensionsPromoSource, offer: PasswordManagerPromoOffer)
+    case promoClicked(source: ExtensionsPromoSource, offer: PasswordManagerPromoOffer)
+    case promoDismissed(source: ExtensionsPromoSource, offer: PasswordManagerPromoOffer)
 
     // MARK: - CPM messaging breakage
 
@@ -188,16 +185,6 @@ enum WebExtensionPixel: PixelKit.Event {
             return "m_mac_web_extension_embedded_upgraded"
         case .embeddedInstallError:
             return "m_mac_web_extension_embedded_install_error"
-        case .darkReaderInstalled:
-            return "m_mac_web_extension_dark_reader_installed"
-        case .darkReaderUpgraded:
-            return "m_mac_web_extension_dark_reader_upgraded"
-        case .darkReaderInstallError:
-            return "m_mac_web_extension_dark_reader_install_error"
-        case .darkReaderEnabled:
-            return "m_mac_web_extension_dark_reader_enabled"
-        case .darkReaderDisabled:
-            return "m_mac_web_extension_dark_reader_disabled"
         case .adBlockingExtensionInstalled:
             return "m_mac_web_extension_ad_blocking_installed"
         case .adBlockingExtensionUpgraded:
@@ -243,8 +230,6 @@ enum WebExtensionPixel: PixelKit.Event {
             return "web_extension_state_checked_macos"
         case .embeddedNotLoaded:
             return "web_extension_embedded_not_loaded_macos"
-        case .darkReaderNotLoaded:
-            return "web_extension_dark_reader_not_loaded_macos"
         case .adBlockingExtensionNotLoaded:
             return "web_extension_ad_blocking_not_loaded_macos"
         case .adBlockingScriptletsNotFetched:
@@ -293,6 +278,12 @@ enum WebExtensionPixel: PixelKit.Event {
             return "web_extension_native_messaging_alert_shown_macos"
         case .nativeMessagingAlertLearnMoreClicked:
             return "web_extension_native_messaging_alert_learn_more_clicked_macos"
+        case .promoShown:
+            return "web_extension_promo_shown_macos"
+        case .promoClicked:
+            return "web_extension_promo_clicked_macos"
+        case .promoDismissed:
+            return "web_extension_promo_dismissed_macos"
         }
     }
 
@@ -322,7 +313,6 @@ enum WebExtensionPixel: PixelKit.Event {
         case .updateVerified(let pixelExtension), .updateApplied(let pixelExtension):
             return [Self.extensionParameterKey: pixelExtension.parameterValue]
         case .embeddedUpgraded(let fromVersion, let toVersion),
-             .darkReaderUpgraded(let fromVersion, let toVersion),
              .adBlockingExtensionUpgraded(let fromVersion, let toVersion):
             var params: [String: String] = [:]
             if let fromVersion {
@@ -372,6 +362,15 @@ enum WebExtensionPixel: PixelKit.Event {
             return [Self.extensionParameterKey: pixelExtension.parameterValue, "source": source.rawValue]
         case .updatePermissionsPromptShown(let pixelExtension, let source):
             return [Self.extensionParameterKey: pixelExtension.parameterValue, "source": source.rawValue]
+        case .promoShown(let source, let offer),
+             .promoClicked(let source, let offer),
+             .promoDismissed(let source, let offer):
+            switch offer {
+            case .install(let listing, _):
+                return ["source": source.rawValue, "offer": "install", Self.extensionParameterKey: listing.entry.rawValue]
+            case .discover:
+                return ["source": source.rawValue, "offer": "discover"]
+            }
         case .installedCount(let installed, let enabled):
             return ["count": Self.countBucket(installed), "enabled_count": Self.countBucket(enabled)]
         case .killSwitchDisabled(let count):
@@ -401,7 +400,8 @@ enum WebExtensionPixel: PixelKit.Event {
              .enabled, .disabled, .remotelyDisabled, .killSwitchDisabled, .retained14Days, .churned14Days, .installedCount,
              .getClicked, .detailsOpened, .publisherLinkClicked, .learnMoreClicked, .learnMoreRemoteDisableClicked, .toolbarClicked,
              .updatePermissionsPromptShown, .updatePermissionsAccepted, .updatePermissionsRemoveClicked, .updatePermissionsAcceptFailed,
-             .nativeMessagingBlocked, .nativeMessagingAlertShown, .nativeMessagingAlertLearnMoreClicked:
+             .nativeMessagingBlocked, .nativeMessagingAlertShown, .nativeMessagingAlertLearnMoreClicked,
+             .promoShown, .promoClicked, .promoDismissed:
             return .none
         default:
             return .platformDefault
@@ -421,6 +421,16 @@ enum NativeMessagingAlertSource: String {
     case toolbarClick = "toolbar_click"
 }
 
+/// The surface showing a password manager extensions promo.
+enum ExtensionsPromoSource: String {
+    case settings
+    case importSummary = "import_summary"
+    case passwordsEmptyState = "passwords_empty_state"
+    case addressBarSuggestions = "address_bar_suggestions"
+    case autofillDropdown = "autofill_dropdown"
+    case newTabPage = "new_tab_page"
+}
+
 /// What showed the prompt asking to accept the permissions an update added.
 enum WebExtensionUpdatePermissionsPromptSource: String {
     /// Opened unasked, once, for an extension an update turned off during launch.
@@ -437,36 +447,32 @@ private extension DuckDuckGoWebExtensionType {
     var installedPixel: WebExtensionPixel? {
         switch self {
         case .embedded: return .embeddedInstalled
-        case .darkReader: return .darkReaderInstalled
         case .adBlockingExtension: return .adBlockingExtensionInstalled
-        case .searchToken: return nil
+        case .darkReader, .searchToken: return nil
         }
     }
 
     func upgradedPixel(fromVersion: String?, toVersion: String?) -> WebExtensionPixel? {
         switch self {
         case .embedded: return .embeddedUpgraded(fromVersion: fromVersion, toVersion: toVersion)
-        case .darkReader: return .darkReaderUpgraded(fromVersion: fromVersion, toVersion: toVersion)
         case .adBlockingExtension: return .adBlockingExtensionUpgraded(fromVersion: fromVersion, toVersion: toVersion)
-        case .searchToken: return nil
+        case .darkReader, .searchToken: return nil
         }
     }
 
     func installErrorPixel(error: Error) -> WebExtensionPixel? {
         switch self {
         case .embedded: return .embeddedInstallError(error: error)
-        case .darkReader: return .darkReaderInstallError(error: error)
         case .adBlockingExtension: return .adBlockingExtensionInstallError(error: error)
-        case .searchToken: return nil
+        case .darkReader, .searchToken: return nil
         }
     }
 
     var notLoadedPixel: WebExtensionPixel? {
         switch self {
         case .embedded: return .embeddedNotLoaded
-        case .darkReader: return .darkReaderNotLoaded
         case .adBlockingExtension: return .adBlockingExtensionNotLoaded
-        case .searchToken: return nil
+        case .darkReader, .searchToken: return nil
         }
     }
 }

@@ -68,21 +68,35 @@ final class UTIMultiTabPromotionTests: XCTestCase {
     private func makeFeature() -> AIChatContextualAttachMoreTabsFeature {
         AIChatContextualAttachMoreTabsFeature(
             featureFlagger: flagger, aiChatSettings: settings, devicePlatform: PromotionPhone.self,
+            unifiedToggleInputFeature: MockUnifiedToggleInputFeatureProvider(),
             promotionStore: displayStore)
     }
 
     func testCompactAttachmentLayoutFollowsFlagEvenWhenTabAttachmentsAreUnavailableOnIPad() {
+        let inputFeature = MockUnifiedToggleInputFeatureProvider(isAvailable: false)
         let padFeature = AIChatContextualAttachMoreTabsFeature(
             featureFlagger: flagger, aiChatSettings: settings, devicePlatform: PromotionPad.self,
-            promotionStore: displayStore)
+            unifiedToggleInputFeature: inputFeature, promotionStore: displayStore)
 
         XCTAssertEqual(padFeature.state, .unavailable)
         XCTAssertTrue(padFeature.usesCompactAttachmentLayout)
         XCTAssertTrue(feature.usesCompactAttachmentLayout)
 
-        flagger.enabledFeatureFlags = []
+        inputFeature.isFullTabChatInputAvailable = true
+        XCTAssertEqual(padFeature.state, .unavailable)
+
+        inputFeature.isAvailable = true
+        XCTAssertEqual(padFeature.state, .unavailable)
+        XCTAssertTrue(padFeature.usesCompactAttachmentLayout)
+        XCTAssertEqual(feature.state, .available(maximumTabAttachmentCount: settings.aiChatAttachMoreTabsLimit))
+
+        flagger.enabledFeatureFlags = [.aiChatContextualAttachMoreTabs, .aiChatTabSwitcherMenus]
+        XCTAssertEqual(padFeature.state, .available(maximumTabAttachmentCount: settings.aiChatAttachMoreTabsLimit))
+
+        flagger.enabledFeatureFlags = [.aiChatTabSwitcherMenus]
 
         XCTAssertEqual(padFeature.state, .unavailable)
+        XCTAssertEqual(feature.state, .unavailable)
         XCTAssertFalse(padFeature.usesCompactAttachmentLayout)
         XCTAssertFalse(feature.usesCompactAttachmentLayout)
     }

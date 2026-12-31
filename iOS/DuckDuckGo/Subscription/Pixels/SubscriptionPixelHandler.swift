@@ -19,7 +19,6 @@
 
 import Foundation
 import Subscription
-import Core
 import PixelKit
 
 public struct SubscriptionPixelHandler: SubscriptionPixelHandling {

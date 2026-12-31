@@ -20,7 +20,8 @@
 import WidgetKit
 import SwiftUI
 import AppIntents
-import Core
+import AppEnvironment
+import Common
 
 @available(iOS 18, *)
 protocol ControlWidgetConfigurable: ControlWidget {

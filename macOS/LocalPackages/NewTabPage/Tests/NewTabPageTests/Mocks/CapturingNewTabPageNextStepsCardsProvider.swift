@@ -32,6 +32,16 @@ final class CapturingNewTabPageNextStepsCardsProvider: NewTabPageNextStepsCardsP
         $cards.dropFirst().removeDuplicates().eraseToAnyPublisher()
     }
 
+    var replacements: [NewTabPageDataModel.CardID: [String: String]] = [:]
+    func replacements(for card: NewTabPageDataModel.CardID) -> [String: String]? {
+        replacements[card]
+    }
+
+    var iconUris: [NewTabPageDataModel.CardID: String] = [:]
+    func iconUri(for card: NewTabPageDataModel.CardID) -> String? {
+        iconUris[card]
+    }
+
     func handleAction(for card: NewTabPageDataModel.CardID) {
         handleActionCalls.append(card)
     }

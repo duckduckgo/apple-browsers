@@ -19,7 +19,6 @@
 
 import AIChat
 import Combine
-import Core
 import DesignResourcesKit
 import UIKit
 import FeatureFlags_iOS
@@ -389,7 +388,7 @@ extension MainViewController {
             } else {
                 self.runLegacyOnboardingTransition(snapshot: snapshot)
             }
-            self.newTabPageViewController?.onboardingCompleted()
+            self.completeNewTabPageOnboarding()
         }
     }
 

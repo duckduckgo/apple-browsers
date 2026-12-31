@@ -16,7 +16,6 @@
 //  limitations under the License.
 //
 
-import BrowserServicesKit
 import DesignResourcesKit
 import DesignResourcesKitIcons
 import RemoteMessaging
@@ -28,7 +27,6 @@ import WebExtensions
 struct ExtensionsImportFlowPromoView: View {
 
     let listing: ChromeWebStoreListing
-    let browser: DataImport.Source
     let onAdd: () -> Void
 
     @Environment(\.designSystemPalette) private var palette
@@ -42,11 +40,11 @@ struct ExtensionsImportFlowPromoView: View {
                 icon
 
                 VStack(alignment: .leading, spacing: Metrics.textSpacing) {
-                    Text(UserText.extensionsPromoInstallTitle(extensionName: listing.shortName, browserName: browser.importSourceName))
+                    Text(UserText.extensionsPromoImportSummaryTitle(extensionName: listing.shortName))
                         .font(.system(size: Metrics.fontSize, weight: .semibold))
                         .foregroundColor(Color(designSystemColor: .textPrimary, palette: palette))
                         .multilineText()
-                    Text(UserText.extensionsPromoInstallMessage)
+                    Text(UserText.extensionsPromoImportSummaryMessage)
                         .font(.system(size: Metrics.fontSize))
                         .foregroundColor(Color(designSystemColor: .textSecondary, palette: palette))
                         .multilineText()

@@ -727,8 +727,8 @@ final class BrowserTabViewController: NSViewController {
     }
 
     private func abandonContextualOnboardingDialog() {
-        if presentedContextualOnboardingDialogType == .subscriptionUpsell,
-           onboardingDialogTypeProvider.lastDialog == .subscriptionUpsell {
+        if case .subscriptionUpsell = presentedContextualOnboardingDialogType,
+           case .subscriptionUpsell = onboardingDialogTypeProvider.lastDialog {
             contextualOnboardingScheduler.gotItPressed(displayed: presentedContextualOnboardingDialogType, in: tabViewModel?.tab)
         }
         removeExistingDialog()
@@ -911,7 +911,7 @@ final class BrowserTabViewController: NSViewController {
     private func handleContextualOnboardingOnManualDismiss(dialogType: ContextualDialogType) {
         let displayedDialogType = displayedDialogType(forRoot: dialogType)
         onboardingPixelReporter.measureDialogManuallyDismissed(dialogType: displayedDialogType)
-        if displayedDialogType == .subscriptionUpsell,
+        if case .subscriptionUpsell = displayedDialogType,
            onboardingDialogTypeProvider.lastDialog == displayedDialogType {
             contextualOnboardingScheduler.gotItPressed(displayed: presentedContextualOnboardingDialogType, in: tabViewModel?.tab)
         }
@@ -937,9 +937,11 @@ final class BrowserTabViewController: NSViewController {
     }
 
     private func displayedDialogType(forRoot rootDialogType: ContextualDialogType) -> ContextualDialogType {
-        if let presentedContextualOnboardingDialogType,
-           [.highFive, .tryDuckAI, .subscriptionUpsell].contains(presentedContextualOnboardingDialogType) {
-            return presentedContextualOnboardingDialogType
+        if let presented = presentedContextualOnboardingDialogType {
+            switch presented {
+            case .highFive, .tryDuckAI, .subscriptionUpsell: return presented
+            default: break
+            }
         }
         switch rootDialogType {
         case .highFive, .tryDuckAI, .subscriptionUpsell:
@@ -1675,11 +1677,24 @@ final class BrowserTabViewController: NSViewController {
 
     private func showAlert(with query: JSAlertQuery) -> AnyCancellable {
         let jsAlertController = JSAlertController.create(query)
+        // The dialog covers the whole tab, the Duck.ai sidebar included, and the page that raised it can be in either
+        setPagesHiddenFromAccessibility(true)
         present(jsAlertController, animator: jsAlertController)
 
         return AnyCancellable { [weak self] in
+            self?.setPagesHiddenFromAccessibility(false)
             self?.dismiss(jsAlertController)
         }
+    }
+
+    private func setPagesHiddenFromAccessibility(_ isHidden: Bool) {
+        func webViewContainers(in view: NSView) -> [WebViewContainerView] {
+            if let container = view as? WebViewContainerView {
+                return [container]
+            }
+            return view.subviews.flatMap(webViewContainers(in:))
+        }
+        webViewContainers(in: view).forEach { $0.isPageHiddenFromAccessibility = isHidden }
     }
 
 }

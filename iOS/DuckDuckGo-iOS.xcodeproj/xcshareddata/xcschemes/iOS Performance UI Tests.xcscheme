@@ -18,9 +18,9 @@
             parallelizable = "NO">
             <BuildableReference
                BuildableIdentifier = "primary"
-               BlueprintIdentifier = "85F21DAC210F5E32002631A6"
-               BuildableName = "AtbUITests.xctest"
-               BlueprintName = "AtbUITests"
+               BlueprintIdentifier = "6069D5652A6D5D24616B8EC1"
+               BuildableName = "PerformanceUITests.xctest"
+               BlueprintName = "PerformanceUITests"
                ReferencedContainer = "container:DuckDuckGo-iOS.xcodeproj">
             </BuildableReference>
             <SelectedTests>

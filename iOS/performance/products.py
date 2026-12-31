@@ -14,7 +14,8 @@ import results
 
 
 SCHEME = "iOS Performance UI Tests"
-RUNNER = "AtbUITests-Runner.app"
+TARGET = "PerformanceUITests"
+RUNNER = f"{TARGET}-Runner.app"
 APP = "DuckDuckGo-Alpha.app"
 
 
@@ -44,7 +45,9 @@ class Product:
         if len(tests) != 1 or tests[0]["Scheme"] != SCHEME:
             raise ValueError(f"Expected one {SCHEME} test configuration in {root}")
         config = root / tests[0]["xctestrun"]
-        target = plistlib.loads(config.read_bytes())["AtbUITests"]
+        target = plistlib.loads(config.read_bytes()).get(TARGET)
+        if not target:
+            raise ValueError(f"Missing {TARGET} in {config}. Rebuild with the {SCHEME} scheme.")
         prefix = f"__TESTROOT__/Alpha-{self.platform}/"
         if (target["UITargetAppPath"] != prefix + APP or target["TestHostPath"] != prefix + RUNNER
                 or target["OnlyTestIdentifiers"] != ["BrowserPerformanceTests"]):
@@ -55,7 +58,7 @@ class Product:
         if (info["CFBundleIdentifier"] != "com.duckduckgo.mobile.ios.alpha"
                 or info["DTPlatformName"] != self.platform
                 or not (app / info["CFBundleExecutable"]).is_file()
-                or not (runner / "PlugIns/AtbUITests.xctest/AtbUITests").is_file()):
+                or not (runner / "PlugIns" / f"{TARGET}.xctest" / TARGET).is_file()):
             raise ValueError(f"Missing Alpha app or performance test runner in {root}")
         return {
             "app": digest(app), "runner": digest(runner), "config": digest(config),
@@ -125,7 +128,7 @@ def run_batch(product, plan, directory, name):
     if not simulator:
         env["DDG_PERFORMANCE_ALLOW_TAB_RESET"] = "1"
     args = ["-parallel-testing-enabled", "NO", "-resultBundlePath", str(bundle)]
-    args.extend(f"-only-testing:AtbUITests/BrowserPerformanceTests/{test}" for test in plan["tests"])
+    args.extend(f"-only-testing:{TARGET}/BrowserPerformanceTests/{test}" for test in plan["tests"])
     command = [
         "mobilebuildmcp", workflow, "test", f"--{workflow}-id", plan["udid"],
         "--test-products-path", str(product.path), "--json",

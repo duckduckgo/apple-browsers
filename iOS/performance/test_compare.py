@@ -274,7 +274,7 @@ class ComparisonTests(unittest.TestCase):
             command = run.call_args.args[0]
             self.assertEqual(command[:5], ["mobilebuildmcp", "device", "test", "--device-id", "phone"])
             args = json.loads(command[-1])
-            self.assertIn("-only-testing:AtbUITests/BrowserPerformanceTests/testSearchResults", args["extraArgs"])
+            self.assertIn("-only-testing:PerformanceUITests/BrowserPerformanceTests/testSearchResults", args["extraArgs"])
             self.assertEqual(args["testRunnerEnv"]["DDG_PERFORMANCE_ALLOW_TAB_RESET"], "1")
             self.assertEqual(args["testRunnerEnv"]["DDG_PERFORMANCE_DELAY_PAGE"], "0")
 

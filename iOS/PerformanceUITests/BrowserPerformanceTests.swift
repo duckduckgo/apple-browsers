@@ -662,12 +662,19 @@ final class BrowserPerformanceTests: XCTestCase {
         }
     }
 
-    private func profile(tabs: [Int], keyboardOnNewTab: Bool = true, slideToDelete: Bool? = nil, afterIdle: Bool = false) throws -> [String] {
+    private func profile(tabs: [Int],
+                         keyboardOnNewTab: Bool = true,
+                         slideToDelete: Bool? = nil,
+                         afterIdle: Bool = false,
+                         daysSinceInstall: Int? = nil) throws -> [String] {
         var profile: [String: Any] = [
             "onboardingCompleted": true,
             "settings.keyboard.onNewTab": keyboardOnNewTab,
             "tabs": tabs.map { "\(baseURL)/page/\($0)" }
         ]
+        if let daysSinceInstall {
+            profile["debug.daysSinceInstall"] = daysSinceInstall
+        }
         if let slideToDelete {
             profile["featureFlags.slideToDelete"] = slideToDelete
         }
@@ -681,7 +688,8 @@ final class BrowserPerformanceTests: XCTestCase {
     }
 
     private func prepare(tabs: [Int]) throws {
-        app.launchArguments = try profile(tabs: tabs)
+        // Keep the day-one address bar picker and day-seven subscription prompt out of measured launches.
+        app.launchArguments = try profile(tabs: tabs, daysSinceInstall: 0)
         app.launch()
         app.launchArguments = []
         if let selected = tabs.last {
@@ -820,5 +828,12 @@ final class BrowserPerformanceTests: XCTestCase {
             "Content-Type": "text/html; charset=utf-8",
             "Content-Length": String(bytes.count)
         ]) { try $0.write(bytes) }
+    }
+}
+
+private extension XCUIElement {
+
+    func waitForHittable(timeout: TimeInterval) -> Bool {
+        wait(for: NSPredicate(format: "exists == true AND isHittable == true"), timeout: timeout)
     }
 }

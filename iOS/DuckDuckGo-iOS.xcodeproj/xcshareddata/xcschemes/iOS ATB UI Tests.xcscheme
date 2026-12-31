@@ -26,9 +26,6 @@
                   Identifier = "AtbServerTests">
                </Test>
                <Test
-                  Identifier = "BrowserPerformanceTests">
-               </Test>
-               <Test
                   Identifier = "ContentBlockingRulesTests">
                </Test>
                <Test

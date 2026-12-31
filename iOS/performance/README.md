@@ -1,10 +1,10 @@
 # Local browser performance tests
 
-Use a dedicated test installation. **Setup replaces all normal and Fire tabs in the Alpha app.** It also marks onboarding complete and enables the keyboard on new tabs.
+Use a dedicated test installation. **Setup replaces all normal and Fire tabs in the Alpha app.** It also marks onboarding complete, enables the keyboard on new tabs and sets Alpha’s stored install date to today. This prevents the day-one address bar picker and day-seven subscription prompt from covering the keyboard.
 
 1. Open `iOS/DuckDuckGo-iOS.xcodeproj` in Xcode.
 2. Select the **iOS Performance UI Tests** scheme and an iPhone or iPad simulator running iOS 16.4 or later. Opening the app with a URL needs iOS 16.4 or later on both simulator and device.
-3. Run Product → Test. The scheme runs only `BrowserPerformanceTests` in the existing `AtbUITests` target. It uses optimized Alpha with the debugger and coverage off.
+3. Run Product → Test. The scheme runs `BrowserPerformanceTests` in the dedicated `PerformanceUITests` target. It uses optimized Alpha with the debugger and coverage off.
 4. Check the measurements in the test report. XCTest runs one warm-up and records three samples by default. Use the simulator to check the measurements. Compare app performance on a dedicated iPhone or iPad.
 
 For a physical iPhone or iPad, use development signing for Alpha and its extensions. Set `DDG_PERFORMANCE_ALLOW_TAB_RESET=1` in the test runner environment only on a disposable installation. Use a local copy of the scheme for environment variables. Keep auto-clear and App Lock off and use the software keyboard.
@@ -91,7 +91,7 @@ python3 iOS/performance/results.py "$RESULT_BUNDLE" --test testSearchResults --i
 
 To check timing, run the search or URL test once normally, then repeat with `DDG_PERFORMANCE_DELAY_PAGE=1`. The fixture delays the response by 250 ms. Look for a similar increase. Remove the variable before comparing builds.
 
-With XcodeBuildMCP, select the project, scheme, Alpha configuration and dedicated simulator by UDID. Use `test_sim` with `-parallel-testing-enabled NO` and a unique `-resultBundlePath` in `extraArgs`. For one journey, add an argument such as `-only-testing:AtbUITests/BrowserPerformanceTests/testSearchResults`. Pass iteration and calibration settings through `testRunnerEnv`. A full run can outlast the tool timeout. Check the test log and result bundle before starting another run.
+With XcodeBuildMCP, select the project, scheme, Alpha configuration and dedicated simulator by UDID. Use `test_sim` with `-parallel-testing-enabled NO` and a unique `-resultBundlePath` in `extraArgs`. For one journey, add an argument such as `-only-testing:PerformanceUITests/BrowserPerformanceTests/testSearchResults`. Pass iteration and calibration settings through `testRunnerEnv`. A full run can outlast the tool timeout. Check the test log and result bundle before starting another run.
 
 ## Run a paired experiment
 

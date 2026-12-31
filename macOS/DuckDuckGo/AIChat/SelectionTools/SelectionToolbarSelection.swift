@@ -37,12 +37,14 @@ struct SelectionToolbarSelection: Equatable, Sendable {
     /// The page that reported it. The tab's URL moves on as soon as a navigation starts, while the selection stays
     /// until the new page commits.
     let pageURL: URL?
+    /// The page's id for the selection, the same while it reports the same selection again. `nil` when the page sent none.
+    let selectionID: Int?
 
     /// The same selection where the page moved it.
     func moved(to rect: SelectionRect, devicePixelRatio: Double) -> SelectionToolbarSelection {
         SelectionToolbarSelection(text: text, editable: editable, sourceLanguage: sourceLanguage, actions: actions, rect: rect,
                                   devicePixelRatio: devicePixelRatio, maxVisibleActions: maxVisibleActions, selectionType: selectionType,
-                                  pageURL: pageURL)
+                                  pageURL: pageURL, selectionID: selectionID)
     }
 
     /// Whether `other` would show the same toolbar, wherever it is.

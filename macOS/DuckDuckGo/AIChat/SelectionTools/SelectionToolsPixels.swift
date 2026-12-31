@@ -70,7 +70,10 @@ enum SelectionToolsPixel: PixelKit.Event {
     /// Event Trigger: The user picked one of the toolbar's own items in its "More" menu.
     case overflowItem(SelectionToolsOverflowItem)
 
-    /// Event Trigger: The user turned a toggle on or off in Settings, or turned Show off with "Hide selection tools".
+    /// Event Trigger: The user closed the toolbar with its close button, which hides it until the next selection.
+    case dismissed(reachedFromChip: Bool, selectionType: SelectionType?, editable: Bool)
+
+    /// Event Trigger: The user turned a toggle on or off in Settings, or turned Show off with "Always hide selection tools".
     case settingChanged(SelectionToolsSetting, enabled: Bool)
 
     var name: String {
@@ -79,6 +82,7 @@ enum SelectionToolsPixel: PixelKit.Event {
         case .action: "aichat_selection-tools_action_macos"
         case .contextMenuOpened: "aichat_selection-tools_context-menu_opened_macos"
         case .overflowItem: "aichat_selection-tools_overflow_item_macos"
+        case .dismissed: "aichat_selection-tools_dismissed_macos"
         case .settingChanged: "aichat_selection-tools_setting_changed_macos"
         }
     }
@@ -87,7 +91,8 @@ enum SelectionToolsPixel: PixelKit.Event {
 
     var parameters: [String: String]? {
         switch self {
-        case .shown(let collapsed, let selectionType, let editable):
+        case .shown(let collapsed, let selectionType, let editable),
+             .dismissed(let collapsed, let selectionType, let editable):
             var parameters = ["state": Self.state(collapsed: collapsed), "editable": String(editable)]
             parameters["selection_type"] = selectionType?.rawValue
             return parameters
@@ -138,6 +143,9 @@ protocol SelectionToolsInstrumentation {
     func contextMenuOpened()
 
     func overflowItemPicked(_ item: SelectionToolsOverflowItem)
+
+    /// The user closed the toolbar for the selection it showed for.
+    func toolbarDismissed(reachedFromChip: Bool, selectionType: SelectionType?, editable: Bool)
 
     /// The user turned a toggle on or off in Settings, or turned Show off from the toolbar.
     func settingChanged(_ setting: SelectionToolsSetting, enabled: Bool)
@@ -192,6 +200,11 @@ final class SelectionToolsPixels: SelectionToolsInstrumentation {
 
     func overflowItemPicked(_ item: SelectionToolsOverflowItem) {
         pixelFiring?.fire(SelectionToolsPixel.overflowItem(item), frequency: .dailyAndCount)
+    }
+
+    func toolbarDismissed(reachedFromChip: Bool, selectionType: SelectionType?, editable: Bool) {
+        pixelFiring?.fire(SelectionToolsPixel.dismissed(reachedFromChip: reachedFromChip, selectionType: selectionType, editable: editable),
+                          frequency: .dailyAndCount)
     }
 
     func settingChanged(_ setting: SelectionToolsSetting, enabled: Bool) {

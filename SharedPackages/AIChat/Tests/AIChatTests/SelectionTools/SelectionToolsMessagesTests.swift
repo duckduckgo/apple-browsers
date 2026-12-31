@@ -83,6 +83,25 @@ struct SelectionToolsMessagesTests {
     }
 
     @available(iOS 16, macOS 13, *)
+    @Test(.timeLimit(.minutes(1)), arguments: [
+        (#"{ "text": "a", "selectionId": 0 }"#, 0),
+        (#"{ "text": "a", "selectionId": 7 }"#, 7),
+        (#"{ "text": "a", "selectionId": 1.5 }"#, nil),
+        (#"{ "text": "a", "selectionId": -1 }"#, nil),
+        (#"{ "text": "a", "selectionId": 1e300 }"#, nil),
+        (#"{ "text": "a" }"#, nil),
+    ] as [(String, Int?)])
+    func readsTheSelectionsID_WhenItsAWholeNumber(_ json: String, expected: Int?) throws {
+        #expect(try #require(Self.decode(SelectionReport.self, json)).selectionID == expected)
+    }
+
+    @available(iOS 16, macOS 13, *)
+    @Test(.timeLimit(.minutes(1)))
+    func rejectsASelectionIDOfTheWrongType() {
+        #expect(Self.decode(SelectionReport.self, #"{ "text": "a", "selectionId": "7" }"#) == nil)
+    }
+
+    @available(iOS 16, macOS 13, *)
     @Test(.timeLimit(.minutes(1)))
     func cutsALanguageToItsPrimarySubtag() {
         #expect(Self.decode(SelectionReport.self, #"{ "text": "a", "language": "es-MX" }"#)?.language == "es")

@@ -31,6 +31,7 @@ final class SelectionToolsTabExtension {
     private(set) var selection: SelectionToolbarSelection?
     var toolbarHiddenForTab: Bool?
     var countedSelection: SelectionToolbarSelection?
+    var dismissedSelectionID: Int?
     /// The counted selection the page last cleared. Only the page's next report tells whether the user cleared it.
     private var countedBeforeClear: SelectionToolbarSelection?
     private let eventSubject = PassthroughSubject<SelectionToolsEvent, Never>()
@@ -112,6 +113,7 @@ final class SelectionToolsTabExtension {
         toolbarHiddenForTab = nil
         countedSelection = nil
         countedBeforeClear = nil
+        dismissedSelectionID = nil
         guard selection != nil else { return }
         selection = nil
         eventSubject.send(.cleared)
@@ -136,6 +138,10 @@ protocol SelectionToolsTabExtensionProtocol: AnyObject, NavigationResponder {
     /// The selection the toolbar was last counted as shown for, so coming back to it isn't counted again. `nil` once
     /// it's gone.
     var countedSelection: SelectionToolbarSelection? { get set }
+    /// The page's id for the selection the user closed the toolbar on, which keeps it hidden for that selection. Outlives
+    /// the page clearing the selection: the page does so on any click, even one that keeps the selection. `nil` once a
+    /// new document commits, since each counts its ids afresh, or the toolbar is turned off.
+    var dismissedSelectionID: Int? { get set }
     var eventPublisher: AnyPublisher<SelectionToolsEvent, Never> { get }
 }
 

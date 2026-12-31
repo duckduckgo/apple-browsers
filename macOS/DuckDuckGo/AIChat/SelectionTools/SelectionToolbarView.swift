@@ -68,8 +68,8 @@ private struct SelectionToolbarGlass<SurfaceShape: Shape>: ViewModifier {
     }
 }
 
-/// The selection toolbar: the Duck.ai logo leads, as Ask's button when Ask is available; then the actions that fit and
-/// the "More" button. Collapsed, it's the logo alone, and pointing at it expands it.
+/// The selection toolbar: the Duck.ai logo leads, as Ask's button when Ask is available; then the actions that fit,
+/// the "More" button and the close button. Collapsed, it's the logo alone, and pointing at it expands it.
 struct SelectionToolbarView: View {
 
     private static let moreButton = "more"
@@ -87,7 +87,7 @@ struct SelectionToolbarView: View {
                     actionButton(item)
                 }
                 divider
-                // Always last, since its menu also holds the toolbar's own options.
+                // Always after the actions, since its menu also holds the toolbar's own options.
                 SelectionToolbarButton(isActive: menus.activeButton == Self.moreButton, horizontalPadding: 6,
                                        onHover: { isInside, anchor in
                                            if isInside {
@@ -103,6 +103,18 @@ struct SelectionToolbarView: View {
                 }
                 .help(UserText.selectionToolbarMore)
                 .accessibilityLabel(UserText.selectionToolbarMore)
+                divider
+                SelectionToolbarButton(isActive: false, horizontalPadding: 6,
+                                       onHover: { isInside, _ in
+                                           if isInside {
+                                               menus.closeAll()
+                                           }
+                                       },
+                                       action: { _ in model.dismiss() }) {
+                    glyph(DesignSystemImages.Glyphs.Size16.close)
+                }
+                .help(UserText.close)
+                .accessibilityLabel(UserText.close)
             }
             if model.isSentShown {
                 sent

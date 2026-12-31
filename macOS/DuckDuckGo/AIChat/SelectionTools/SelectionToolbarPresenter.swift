@@ -154,6 +154,13 @@ final class SelectionToolbarPresenter {
             return
         }
 
+        // Ahead of the context menu's handling, so the menu closing doesn't bring the toolbar back either.
+        if let selectionID = reported.selectionID, selectionID == selectionTools?.dismissedSelectionID {
+            hide()
+            return
+        }
+        selectionTools?.dismissedSelectionID = nil
+
         // The context menu offers the same actions, so the toolbar waits for it to close.
         if forContextMenu || isContextMenuOpen {
             hideForMenu(reported)
@@ -235,6 +242,7 @@ final class SelectionToolbarPresenter {
                                               perform: { [weak self] actionID, parameter in
                                                   self?.run(actionID, parameter: parameter, on: reported)
                                               },
+                                              dismiss: { [weak self] in self?.dismiss() },
                                               hideTools: { [weak self] in self?.hideTools() },
                                               openSettings: { [weak self] in self?.openAISettings() })
         guard model.hasContent else {
@@ -297,13 +305,17 @@ final class SelectionToolbarPresenter {
 
     // MARK: - Hiding
 
-    private func clear() {
+    private func hide() {
         phase = .idle
         selection = nil
         resetPlacement()
+        createdHost?.hide()
+    }
+
+    private func clear() {
+        hide()
         selectionTools?.toolbarHiddenForTab = nil
         selectionTools?.countedSelection = nil
-        createdHost?.hide()
     }
 
     /// Another tab took over, or the web view went away. The page keeps its selection, so the toolbar comes back as it
@@ -314,10 +326,7 @@ final class SelectionToolbarPresenter {
         case .waitingForMenu: selectionTools?.toolbarHiddenForTab = true
         case .idle: break
         }
-        phase = .idle
-        selection = nil
-        resetPlacement()
-        createdHost?.hide()
+        hide()
     }
 
     // MARK: - Actions
@@ -337,6 +346,14 @@ final class SelectionToolbarPresenter {
     private func toolbarSurface(of actionID: String) -> SelectionToolsActionSurface? {
         guard case .shown(let model) = phase else { return nil }
         return .toolbar(reachedFromChip: model.reachedFromChip, inOverflow: model.isInOverflow(actionID))
+    }
+
+    /// For this selection only. It stays counted, so the page reporting it again isn't another showing.
+    private func dismiss() {
+        guard case .shown(let model) = phase, let selection else { return }
+        selectionTools?.dismissedSelectionID = selection.selectionID
+        hide()
+        pixels.toolbarDismissed(reachedFromChip: model.reachedFromChip, selectionType: selection.selectionType, editable: selection.editable)
     }
 
     /// The AI Settings toggle itself, so the tools stay off everywhere until turned back on there.

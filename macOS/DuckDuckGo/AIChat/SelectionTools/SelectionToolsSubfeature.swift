@@ -128,7 +128,8 @@ final class SelectionToolsSubfeature: NSObject, Subfeature {
                                          devicePixelRatio: devicePixelRatio,
                                          maxVisibleActions: configs.config(for: pageURL).maxVisibleActions,
                                          selectionType: report.selectionType,
-                                         pageURL: pageURL)
+                                         pageURL: pageURL,
+                                         selectionID: report.selectionID)
     }
 
     private func facts(of report: SelectionReport) -> SelectionFacts {

@@ -34,16 +34,24 @@ struct SelectionToolbarSelectionTests {
                                       rect: SelectionRect = .init(left: 0, top: 0, right: 10, bottom: 10),
                                       devicePixelRatio: Double = 1,
                                       maxVisibleActions: Int = 5,
-                                      selectionType: SelectionType? = .text) -> SelectionToolbarSelection {
+                                      selectionType: SelectionType? = .text,
+                                      selectionID: Int? = 1) -> SelectionToolbarSelection {
         SelectionToolbarSelection(text: text, editable: editable, sourceLanguage: sourceLanguage, actions: actions, rect: rect,
                                   devicePixelRatio: devicePixelRatio, maxVisibleActions: maxVisibleActions, selectionType: selectionType,
-                                  pageURL: URL(string: "https://example.com/"))
+                                  pageURL: URL(string: "https://example.com/"), selectionID: selectionID)
     }
 
     @available(macOS 13, *)
     @Test(.timeLimit(.minutes(1)))
     func offersTheSameToolbarWhereverTheSelectionIs() {
         #expect(Self.reported.offersSame(as: Self.selection(rect: .init(left: 50, top: 60, right: 70, bottom: 80), devicePixelRatio: 2)))
+    }
+
+    // The same text selected again gets a new id from the page.
+    @available(macOS 13, *)
+    @Test(.timeLimit(.minutes(1)))
+    func offersTheSameToolbarWhateverThePagesID() {
+        #expect(Self.reported.offersSame(as: Self.selection(selectionID: 2)))
     }
 
     @available(macOS 13, *)

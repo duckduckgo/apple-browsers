@@ -141,7 +141,7 @@ final class DuckAIUITests: UITestCase {
     }
 
     func testIPhoneKeepsItsOwnDuckAIControlsWithTheIPadMenuEnabled() throws {
-        mergeLaunchProfile(["featureFlags.aiChatChromeMenuButtonIPad": true])
+        mergeLaunchProfile(["featureFlags.aiChatChromeMenuButtonIPad": true, "featureFlags.aiChatOmnibarDefaultPosition": true])
         app.launch()
         app.dismissAddressBarEditing()
         let buttons = app.browserWindow.buttons
@@ -199,7 +199,11 @@ final class DuckAIUITests: UITestCase {
 final class IPadDuckAIReleaseUITests: UITestCase {
 
     override var additionalLaunchProfile: [String: Any] {
-        ["settings.keyboard.onNewTab": false, "debug.duckAI.useDefaultBrowserPreferences": true]
+        [
+            "settings.keyboard.onNewTab": false,
+            "debug.duckAI.useDefaultBrowserPreferences": true,
+            "featureFlags.aiChatOmnibarDefaultPosition": true,
+        ]
     }
 
     func testIPadModeControlsFollowAISettings() throws {

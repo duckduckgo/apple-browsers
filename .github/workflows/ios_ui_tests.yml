@@ -1,3 +1,4 @@
+# TEMPORARY. Do not merge. Compares first attempts of the original and fixed UI tests on fresh runners.
 name: iOS - UI Tests
 
 permissions:
@@ -9,235 +10,78 @@ defaults:
 
 env:
   IOS_VERSION: "27.0"
-  IPHONE_DEVICE_NAME: "iPhone 17"
-  IPAD_DEVICE_NAME: "iPad (A16)"
 
 on:
   workflow_dispatch:
     inputs:
-      collect_xcode_diagnostics:
-        description: "Collect Xcode's additional test diagnostics"
-        type: boolean
-        default: false
-      single_test_class:
-        description: "Run one or more UITestCases (optional, space-separated, e.g. 'AppLaunchUITests')"
-        type: string
-        required: false
-      devices:
-        description: "Device family to run"
+      scale:
+        description: "pilot = 1 attempt per cell. full = the whole comparison."
         type: choice
-        default: both
+        default: pilot
         options:
-        - iphone
-        - ipad
-        - both
-      user_modes:
-        description: "User mode(s) to run. 'production' = production behaviour (release-gating). 'internal' = isInternalUser=true, runs internally-gated features (advance warning). 'both' = run both legs."
-        type: choice
-        default: production
-        options:
-        - production
-        - internal
-        - both
-  workflow_call:
-    inputs:
-      nightly-only:
-        description: "Run compiled tests outside the standard suite"
-        type: boolean
-        default: false
-      branch:
-        description: "Branch name"
-        required: false
-        type: string
-      user_modes:
-        description: "User mode(s) to run: 'production', 'internal', or 'both'"
-        type: string
-        required: false
-        default: production
-  schedule:
-    - cron: '0 2 * * 1-5' # 2AM UTC to not clash with macOS tests run at 3AM
-  pull_request:
-    # opened, synchronize, reopened are the default triggering events for a pull request
-    # We're also adding ready_for_review to run checks when a draft PR becomes ready for review.
-    types: [opened, synchronize, reopened, ready_for_review]
-    paths:
-      - '.github/**'
-      - '.xcode-version'
-      - 'SharedPackages/**'
-      - '!SharedPackages/BrowserServicesKit/Package.swift'
-      - 'iOS/**'
+        - pilot
+        - full
 
 concurrency:
-  # When this workflow is called by another workflow (e.g. code freeze), `github.workflow` contains the name of the calling workflow,
-  # and the value of `${{ github.workflow }}-${{ github.ref }}` would be the same for PR Checks and UI Tests, which would prevent them
-  # from being run concurrently. We're adding a suffix here to tell PR Checks and UI Tests apart and allow for running the two
-  # side by side in the code freeze workflow.
   group: ${{ github.workflow }}-${{ github.ref }}-ios-ui-tests
   cancel-in-progress: true
 
 jobs:
-  should-run-checks:
-    name: Determine if checks should run
-    uses: ./.github/workflows/should_run_pr_checks.yml
-
-  # This job sets up the matrix strategy arguments for the ui-tests jobs
-  setup-tests:
-    name: Set up tests list
+  setup:
+    name: Set up attempts
     runs-on: ubuntu-latest
-
-    needs: should-run-checks
-    if: needs.should-run-checks.outputs.should_run == 'true'
-
+    defaults:
+      run:
+        working-directory: .
     outputs:
       include: ${{ steps.matrix.outputs.include }}
-      checkout-ref: ${{ steps.checkout.outputs.commit }}
-      run-production: ${{ steps.modes.outputs.run-production }}
-      run-internal: ${{ steps.modes.outputs.run-internal }}
-      diagnostics-mode: ${{ steps.modes.outputs.diagnostics-mode }}
     steps:
-      - name: Check out repository
-        id: checkout
-        uses: actions/checkout@v6
-        with:
-          ref: ${{ inputs.branch || github.sha }}
-
-      - name: Define user-modes
-        id: modes
-        working-directory: ${{ github.workspace }}
-        env:
-          EVENT_NAME: ${{ github.event_name }}
-          INPUT_MODES: ${{ inputs.user_modes }}
-          INPUT_COLLECT_XCODE_DIAGNOSTICS: ${{ inputs.collect_xcode_diagnostics }}
-        run: |
-          if [[ -n "$INPUT_MODES" ]]; then
-            case "$INPUT_MODES" in
-              internal) modes='["internal"]' ;;
-              both) modes='["production", "internal"]' ;;
-              *) modes='["production"]' ;;
-            esac
-          elif [[ "$EVENT_NAME" == schedule ]]; then
-            modes='["production", "internal"]'
-          else
-            modes='["production"]'
-          fi
-          echo "run-production=$(jq -r 'index("production") != null' <<< "$modes")" >> "$GITHUB_OUTPUT"
-          echo "run-internal=$(jq -r 'index("internal") != null' <<< "$modes")" >> "$GITHUB_OUTPUT"
-          diagnostics_mode=never
-          if [[ "$EVENT_NAME" == workflow_dispatch && "$INPUT_COLLECT_XCODE_DIAGNOSTICS" == true ]]; then
-            diagnostics_mode=default
-          fi
-          echo "diagnostics-mode=$diagnostics_mode" >> "$GITHUB_OUTPUT"
-
-      - name: Define test matrix
+      - name: Define attempts
         id: matrix
-        working-directory: ${{ github.workspace }}
         env:
-          DEVICES: ${{ inputs.devices || 'both' }}
-          TEST_CLASSES: ${{ inputs.single_test_class }}
-          NIGHTLY_ONLY: ${{ inputs.nightly-only == true }}
+          SCALE: ${{ inputs.scale }}
         run: |
-          selection='.github/ios-ui-test-selection.json'
+          python3 - <<'PY' >> "$GITHUB_OUTPUT"
+          import json, os
+          lock = "ApplicationLockUITests/testWhenApplicationLockIsEnabledThenRelaunchRequiresAuthenticationUntilLockIsDisabled"
+          autofill = "PasswordAutofillUITests/testGeneratedPasswordCanBeSavedAndAutofilledIntoStandardAndMultistepForms"
+          ipad = "IPadDuckAIReleaseUITests/testIPadModeControlsFollowAISettings"
+          iphone = "DuckAIUITests/testIPhoneKeepsItsOwnDuckAIControlsWithTheIPadMenuEnabled"
+          # name, selector, device, mode, original attempts, fixed attempts
+          cells = [
+              ("lock", lock, "iphone", "production", 10, 20),
+              ("lock", lock, "iphone", "internal", 10, 20),
+              ("autofill", autofill, "iphone", "production", 10, 20),
+              ("autofill", autofill, "iphone", "internal", 10, 20),
+              ("ipad-duckai", ipad, "ipad", "internal", 20, 20),
+              ("ipad-duckai", ipad, "ipad", "production", 0, 10),
+              ("iphone-duckai", iphone, "iphone", "production", 0, 10),
+              ("iphone-duckai", iphone, "iphone", "internal", 0, 10),
+          ]
+          attempts = []
+          for name, selector, device, mode, original, fixed in cells:
+              for arm, count in (("original", original), ("fixed", fixed)):
+                  if os.environ["SCALE"] == "pilot":
+                      count = min(count, 1)
+                  for i in range(count):
+                      # Spread each arm evenly over the run, so both see the same CI load.
+                      attempts.append(((i + 0.5) / count, {"name": name, "selector": selector, "device": device,
+                                                           "mode": mode, "arm": arm, "n": i + 1}))
+          attempts.sort(key=lambda a: a[0])
+          print("include=" + json.dumps([a[1] for a in attempts]))
+          PY
 
-          if ! jq -e '
-              all((.testTargets[0].selectedTests // [])[]; type == "string" and (split("/") | length) == 1)
-              ' 'iOS/UITests/UI Tests.xctestplan' > /dev/null \
-            || ! jq -e '
-              (.testTargets[0].selectedTests | type) == "array"
-              and all(.testTargets[0].selectedTests[]; type == "string" and (split("/") | length) == 1)
-              ' 'iOS/UITests/iPad UI Tests.xctestplan' > /dev/null; then
-            echo "::error::Test plans must select whole classes, and the iPad plan must select classes explicitly."
-            exit 1
-          fi
-
-          # Enforce shared launch setup independently of compiled method selection.
-          # KeyboardSettingsUITests and GlobalPrivacyControlUITests from main own launch setup outside UITestCase.
-          invalid_classes=$(grep -r 'class.*:.*XCTestCase' iOS/UITests --include='*.swift' \
-            | grep -v 'class UITestCase:' \
-            | grep -v 'class KeyboardSettingsUITests: XCTestCase' \
-            | grep -v 'class GlobalPrivacyControlUITests: XCTestCase' || true)
-          if [[ -n "$invalid_classes" ]]; then
-            echo "::error::Unsupported UI test base class (KeyboardSettingsUITests and GlobalPrivacyControlUITests are allowlisted): $invalid_classes"
-            exit 1
-          fi
-          if [[ "$NIGHTLY_ONLY" == true ]]; then
-            if ! jq -e --slurpfile selection "$selection" --slurpfile ipad 'iOS/UITests/iPad UI Tests.xctestplan' '
-                [$selection[0].standard | to_entries[] | .key as $class | .value[] | $class + "/" + .] as $standard
-                | ($ipad[0].testTargets[0].selectedTests // [] | map(rtrimstr("()"))) as $ipad_selected
-                | .testTargets[0]
-                | .selectedTests == null
-                  and all((.skippedTests // [])[] | rtrimstr("()"); . as $skip
-                    | (any($standard[]; . == $skip or startswith($skip + "/")))
-                      or any($ipad_selected[]; . as $selected
-                        | $skip == $selected or ($skip | startswith($selected + "/"))))
-                ' 'iOS/UITests/UI Tests.xctestplan' > /dev/null; then
-              echo "::error::The nightly phone plan may skip standard selectors or classes explicitly selected by the iPad plan."
-              exit 1
-            fi
-            exit 0
-          fi
-          # New compiled methods default to nightly. Add a method under standard to opt it into existing runs.
-          tests=$(jq -ec '.standard | keys' "$selection")
-          requested=$(printf '%s' "$TEST_CLASSES" | jq -Rsc '[splits("\\s+") | select(length > 0)]')
-
-          # Resolve standard class eligibility from the test plans. iPad is explicitly opt-in.
-          phone_tests=$(jq -c --argjson tests "$tests" '
-            .testTargets[0]
-            | ((.selectedTests // $tests) | map(rtrimstr("()"))) as $selected
-            | ((.skippedTests // []) | map(rtrimstr("()") | select(index("/") == null))) as $skipped
-            | $selected - $skipped
-            ' 'iOS/UITests/UI Tests.xctestplan')
-          pad_tests=$(jq -c '
-            .testTargets[0] |
-            if (.selectedTests | type) != "array" then
-              error("iPad requires an explicit selectedTests list")
-            else
-              (.selectedTests | map(rtrimstr("()"))) as $selected
-              | ((.skippedTests // []) | map(rtrimstr("()") | select(index("/") == null))) as $skipped
-              | $selected - $skipped
-            end
-            ' 'iOS/UITests/iPad UI Tests.xctestplan')
-
-          # Validate the plans before applying optional device/class filters.
-          jq -en --argjson tests "$tests" --argjson phone "$phone_tests" --argjson ipad "$pad_tests" '
-            ($phone + $ipad) as $eligible |
-            if ($tests - $eligible | length) > 0 then
-              error("A standard UI test class is excluded from both device plans")
-            else true end' > /dev/null
-
-          # Create one matrix entry per eligible class/device pair.
-          matrix=$(jq -cn --argjson tests "$tests" --argjson requested "$requested" \
-            --argjson phone "$phone_tests" --argjson ipad "$pad_tests" \
-            --arg devices "$DEVICES" --arg iphone_name "$IPHONE_DEVICE_NAME" --arg ipad_name "$IPAD_DEVICE_NAME" '
-            {include: [
-              $tests[] as $test |
-              select(($requested | length) == 0 or ($requested | index($test)) != null) |
-              {device: "iphone", "device-name": $iphone_name, tests: $phone},
-              {device: "ipad", "device-name": $ipad_name, tests: $ipad} |
-              select($devices == "both" or $devices == .device) |
-              select(.tests | index($test)) |
-              {test: $test, device, "device-name"}
-            ]}')
-
-          jq -e --argjson requested "$requested" '
-            if (.include | length) == 0 then error("No tests selected")
-            elif ($requested - [.include[].test] | length) > 0 then
-              error("Requested class is unknown or not eligible for selected devices")
-            else true end' <<< "$matrix" > /dev/null
-          echo "include=$(jq -c '.include' <<< "$matrix")" >> "$GITHUB_OUTPUT"
-          echo "Resolved matrix: $matrix"
-
-  build-for-testing:
-    name: Build UI Tests
+  build:
+    name: Build (${{ matrix.arm }})
     runs-on: ['image:osx-27-edge', ui-tests]
-
-    needs: setup-tests
-
     timeout-minutes: 45
-
-    outputs:
-      include: ${{ steps.resolve-selection.outputs.include }}
-      artifact-name: ${{ steps.package.outputs.artifact-name }}
-      ios-version: ${{ steps.select-simulator.outputs.ios-version }}
+    strategy:
+      matrix:
+        include:
+          - arm: original
+            ref: 3c225e431700e17e3251ec0575f529b446599cc9
+          - arm: fixed
+            ref: 4e7afa27b78bcd12dc7b36b1e813ff112bf9e479
     steps:
     - name: Register SSH keys for private repos
       uses: webfactory/ssh-agent@v0.10.0
@@ -248,29 +92,7 @@ jobs:
       uses: actions/checkout@v6
       with:
         submodules: recursive
-        ref: ${{ needs.setup-tests.outputs.checkout-ref }}
-
-    - name: Print macOS version
-      run: sw_vers
-
-    - name: Set cache key hash
-      run: |
-        has_only_tags=$(jq '[ .pins[].state | has("version") ] | all' DuckDuckGo-iOS.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved)
-        if [[ "$has_only_tags" == "true" ]]; then
-          # hashFiles does not respect the working directory, so the full path must be specified
-          echo "cache_key_hash=${{ hashFiles('iOS/DuckDuckGo-iOS.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}" >> "$GITHUB_ENV"
-        else
-          echo "Package.resolved contains dependencies specified by branch or commit, skipping cache."
-        fi
-
-    - name: Cache SPM
-      if: env.cache_key_hash
-      uses: actions/cache@v5
-      with:
-        path: iOS/DerivedData/SourcePackages
-        key: ${{ runner.os }}-ios-${{ env.cache_key_hash }}
-        restore-keys: |
-          ${{ runner.os }}-ios-
+        ref: ${{ matrix.ref }}
 
     - name: Select Xcode
       uses: ./.github/actions/select-xcode-version
@@ -280,27 +102,10 @@ jobs:
       uses: ./.github/actions/select-ios-simulator
       with:
         preferred-versions: ${{ env.IOS_VERSION }}
-        device-name: ${{ env.IPHONE_DEVICE_NAME }}
-
-    - name: Record simulator runtime diagnostics
-      continue-on-error: true
-      run: |
-        xcode-select -p
-        for xcode_app in /Applications/Xcode*.app; do
-          [ -d "$xcode_app" ] || continue
-          echo "Installed Xcode: $xcode_app"
-          /usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$xcode_app/Contents/version.plist" || true
-          /usr/libexec/PlistBuddy -c 'Print :ProductBuildVersion' "$xcode_app/Contents/version.plist" || true
-        done
-        xcodebuild -version
-        xcrun --sdk iphonesimulator --show-sdk-build-version
-        xcrun simctl runtime list
-        xcrun simctl runtime match list
+        device-name: "iPhone 17"
 
     - name: Build for testing
       run: |
-        # Omitting -testPlan makes Xcode build one run configuration for every plan registered in
-        # the scheme. Workers select the device-specific .xctestrun without recompiling the app.
         set -o pipefail && xcodebuild build-for-testing \
           -scheme "iOS UI Tests" \
           -destination "${{ steps.select-simulator.outputs.destination }}" \
@@ -309,241 +114,128 @@ jobs:
           -skipMacroValidation \
           COMPILATION_CACHE_ENABLE_CACHING=YES \
           OTHER_CODE_SIGN_FLAGS=--timestamp=none \
-        2>&1 | tee xcodebuild.log \
-        | xcbeautify
-
-    - name: Resolve compiled UI test selection
-      id: resolve-selection
-      env:
-        DESTINATION: ${{ steps.select-simulator.outputs.destination }}
-        NIGHTLY_ONLY: ${{ inputs.nightly-only == true }}
-        STANDARD_MATRIX: ${{ needs.setup-tests.outputs.include }}
-      run: |
-        pattern='iOS UI Tests_UI Tests_*.xctestrun'
-        count=$(find DerivedData/Build/Products -type f -name "$pattern" | wc -l | tr -d ' ')
-        if [[ "$count" != 1 ]]; then
-          echo "::error::Expected one unrestricted UI Tests xctestrun, found $count."
-          exit 1
-        fi
-        xctestrun=$(find DerivedData/Build/Products -type f -name "$pattern" -print -quit)
-        xcodebuild test-without-building -xctestrun "$xctestrun" -destination "$DESTINATION" \
-          -enumerate-tests -test-enumeration-format json -test-enumeration-style flat \
-          -test-enumeration-output-path discovered-tests.json
-        selection='DerivedData/Build/Products/ios-ui-test-selection.json'
-        python3 scripts/validate-ui-test-selection.py ../.github/ios-ui-test-selection.json discovered-tests.json \
-          'UITests/UI Tests.xctestplan' 'UITests/iPad UI Tests.xctestplan' \
-          > "$selection"
-        include=$STANDARD_MATRIX
-        if [[ "$NIGHTLY_ONLY" == true ]]; then
-          include=$(jq -c --arg iphone_name "$IPHONE_DEVICE_NAME" --arg ipad_name "$IPAD_DEVICE_NAME" '
-            [.nightlyByDevice as $nightly
-             | ([$nightly.iphone | keys[]? | {test: ., device: "iphone", "device-name": $iphone_name}]
-                + [$nightly.ipad | keys[]? | {test: ., device: "ipad", "device-name": $ipad_name}])[]]
-            ' "$selection")
-          echo "Resolved nightly matrix: $include"
-        fi
-        echo "include=$include" >> "$GITHUB_OUTPUT"
-
-    - name: Package build products
-      id: package
-      if: steps.resolve-selection.outputs.include != '[]'
-      env:
-        RUN_ID: ${{ github.run_id }}
-        RUN_ATTEMPT: ${{ github.run_attempt }}
-      run: |
-        artifact_name="ios-ui-tests-build-${RUN_ID}-${RUN_ATTEMPT}"
+        2>&1 | xcbeautify
         tar -czf build-products.tar.gz -C DerivedData Build/Products
-        echo "artifact-name=$artifact_name" >> "$GITHUB_OUTPUT"
 
-    - name: Upload immutable build products
-      if: steps.resolve-selection.outputs.include != '[]'
+    - name: Upload build products
       uses: ./.github/actions/upload-artifact-with-retry
       with:
-        name: ${{ steps.package.outputs.artifact-name }}
+        name: stress-build-${{ matrix.arm }}
         path: iOS/build-products.tar.gz
         if-no-files-found: error
         retention-days: 1
 
-    - name: Upload build logs when the build fails
-      if: failure() || cancelled()
-      uses: ./.github/actions/upload-artifact-with-retry
-      with:
-        name: "ios-ui-build-logs-${{ github.run_id }}-${{ github.run_attempt }}"
-        path: |
-          iOS/xcodebuild.log
-          iOS/discovered-tests.json
-        if-no-files-found: warn
-        retention-days: 7
-
-  preview:
-    name: Package iOS preview
-    needs: build-for-testing
-    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    continue-on-error: true
-    steps:
-      - name: Check out distribution notice
-        uses: actions/checkout@v6
-        with:
-          sparse-checkout: README.md
-          sparse-checkout-cone-mode: false
-          persist-credentials: false
-
-      - name: Download UI test build
-        uses: actions/download-artifact@v7
-        with:
-          name: ${{ needs.build-for-testing.outputs.artifact-name }}
-
-      - name: Compress the simulator app without changing its contents
-        working-directory: ${{ github.workspace }}
-        shell: bash
-        run: |
-          products=Build/Products/Debug-iphonesimulator
-          tar -xzf build-products.tar.gz "$products/DuckDuckGo.app"
-          tar -cf - README.md -C "$products" DuckDuckGo.app | xz -3 > DuckDuckGo.tar.xz
-
-      - name: Upload preview
-        uses: actions/upload-artifact@v6
-        with:
-          name: ios-preview-pr-${{ github.event.pull_request.number }}
-          path: DuckDuckGo.tar.xz
-          retention-days: 14
-          compression-level: 0
-          if-no-files-found: error
-          overwrite: true
-
-      - name: Show preview command
-        working-directory: ${{ github.workspace }}
-        env:
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-        run: |
-          echo "### Preview this build on your Mac" >> "$GITHUB_STEP_SUMMARY"
-          echo "From the repository root, run \`./scripts/preview-ios-pr $PR_NUMBER\`." >> "$GITHUB_STEP_SUMMARY"
-
-  # UI Tests run as two jobs, one per user mode, each calling the reusable ios_run_ui_test.yml
-  # helper once per (device x test) combination.
-  # Each job runs only when its mode was requested (production by default; internal for
-  # user_modes=internal/both and the scheduled run). Internal-mode failures stay non-gating via
-  # continue-on-error inside the helper's job.
-  ui-tests-production:
-    name: UI Tests
-    needs: [setup-tests, build-for-testing]
-    if: needs.build-for-testing.outputs.include != '[]' && needs.setup-tests.outputs.run-production == 'true'
+  attempt:
+    name: ${{ matrix.arm }} ${{ matrix.name }} ${{ matrix.mode }} ${{ matrix.n }}
+    needs: [setup, build]
+    runs-on: ['image:osx-27-edge', ui-tests]
+    timeout-minutes: 30
     strategy:
-      # PRs run only production; allow up to eight class/device jobs at once.
       fail-fast: false
-      max-parallel: 8
+      max-parallel: 10
       matrix:
-        include: ${{ fromJSON(needs.build-for-testing.outputs.include) }}
-    uses: ./.github/workflows/ios_run_ui_test.yml
-    with:
-      test: ${{ matrix.test }}
-      device: ${{ matrix.device }}
-      device-name: ${{ matrix.device-name }}
-      ios-version: ${{ needs.build-for-testing.outputs.ios-version }}
-      user-mode: production
-      build-artifact-name: ${{ needs.build-for-testing.outputs.artifact-name }}
-      branch: ${{ needs.setup-tests.outputs.checkout-ref }}
-      diagnostics-mode: ${{ needs.setup-tests.outputs.diagnostics-mode }}
-      nightly-only: ${{ inputs.nightly-only == true }}
-
-  ui-tests-internal:
-    name: UI Tests
-    needs: [setup-tests, build-for-testing]
-    if: needs.build-for-testing.outputs.include != '[]' && needs.setup-tests.outputs.run-internal == 'true'
-    strategy:
-      # Keep internal at four, so scheduled/manual both-mode runs peak at twelve workers in total.
-      fail-fast: false
-      max-parallel: 4
-      matrix:
-        include: ${{ fromJSON(needs.build-for-testing.outputs.include) }}
-    uses: ./.github/workflows/ios_run_ui_test.yml
-    with:
-      test: ${{ matrix.test }}
-      device: ${{ matrix.device }}
-      device-name: ${{ matrix.device-name }}
-      ios-version: ${{ needs.build-for-testing.outputs.ios-version }}
-      user-mode: internal
-      build-artifact-name: ${{ needs.build-for-testing.outputs.artifact-name }}
-      branch: ${{ needs.setup-tests.outputs.checkout-ref }}
-      diagnostics-mode: ${{ needs.setup-tests.outputs.diagnostics-mode }}
-      nightly-only: ${{ inputs.nightly-only == true }}
-
-  test-report:
-    name: Report test results
-    if: |
-      always() && needs.should-run-checks.outputs.should_run == 'true' &&
-      (inputs.nightly-only != true || (needs.build-for-testing.outputs.include != '' && needs.build-for-testing.outputs.include != '[]'))
-    needs: [should-run-checks, setup-tests, build-for-testing, ui-tests-production, ui-tests-internal]
-    runs-on: ubuntu-latest
-
-    permissions:
-      contents: read
-      checks: write
-
+        include: ${{ fromJSON(needs.setup.outputs.include) }}
+    env:
+      ARM: ${{ matrix.arm }}
+      DEVICE: ${{ matrix.device }}
+      DEVICE_NAME: ${{ matrix.device == 'ipad' && 'iPad (A16)' || 'iPhone 17' }}
+      LABEL: ${{ matrix.arm }}-${{ matrix.name }}-${{ matrix.mode }}-${{ matrix.n }}
     steps:
-    - name: Check out repository
+    - name: Check out the code
       uses: actions/checkout@v6
-      with:
-        ref: ${{ needs.setup-tests.outputs.checkout-ref || inputs.branch || github.sha }}
 
-    - name: Download test reports
-      uses: actions/download-artifact@v7
-      with:
-        pattern: "ios-testreport-*"
-        path: reports
-        merge-multiple: true
+    - name: Select Xcode
+      uses: ./.github/actions/select-xcode-version
 
-    - name: Check report completeness
-      if: always()
-      working-directory: ${{ github.workspace }}
+    - name: Select iOS Simulator
+      id: select-simulator
+      uses: ./.github/actions/select-ios-simulator
+      with:
+        preferred-versions: ${{ env.IOS_VERSION }}
+        device-name: ${{ env.DEVICE_NAME }}
+
+    - name: Boot the selected simulator
+      id: simulator
       env:
-        MATRIX: ${{ needs.build-for-testing.outputs.include || needs.setup-tests.outputs.include }}
-        RUN_PRODUCTION: ${{ needs.setup-tests.outputs.run-production }}
-        RUN_INTERNAL: ${{ needs.setup-tests.outputs.run-internal }}
+        DESTINATION: ${{ steps.select-simulator.outputs.destination }}
       run: |
-        # Stable per-class/device/mode artifacts replace rerun reports, as in macOS.
-        for mode in production internal; do
-          if [[ "$mode" == production && "$RUN_PRODUCTION" != true ]] || \
-             [[ "$mode" == internal && "$RUN_INTERNAL" != true ]]; then
-            continue
-          fi
-          while IFS= read -r cell; do
-            if [[ ! -s "reports/${cell}-${mode}.xml" ]]; then
-              echo "::error::Missing report for ${cell}-${mode}."
-              exit 1
-            fi
-          done < <(jq -r '.[] | .test + "-" + .device' <<< "$MATRIX")
-        done
-        if compgen -G 'reports/*.invalid' > /dev/null; then
-          echo "::error::A UI-test job did not produce valid execution results. Check its logs and xcresult."
-          exit 1
+        set -euo pipefail
+        selected_os="${DESTINATION##*,OS=}"
+        runtime_key="com.apple.CoreSimulator.SimRuntime.iOS-${selected_os//./-}"
+        udid=$(xcrun simctl list devices available --json | jq -er --arg runtime "$runtime_key" --arg name "$DEVICE_NAME" \
+          '[.devices[$runtime][]? | select(.name == $name) | .udid] | if length == 1 then .[0] else empty end')
+        # Erase in both arms, so no attempt can inherit a warm simulator.
+        echo "state before: $(xcrun simctl list devices | grep "$udid")"
+        xcrun simctl shutdown "$udid" || true
+        xcrun simctl erase "$udid"
+        xcrun simctl boot "$udid"
+        xcrun simctl bootstatus "$udid" -b
+        echo "udid=$udid" >> "$GITHUB_OUTPUT"
+        xcrun simctl spawn "$udid" log config --subsystem General --mode level:debug,persist:debug
+
+    # The same commands as the fix in ios_run_ui_test.yml.
+    - name: Start the system passcode screen
+      if: matrix.arm == 'fixed'
+      env:
+        SIMULATOR_UDID: ${{ steps.simulator.outputs.udid }}
+      run: |
+        xcrun simctl launch "$SIMULATOR_UDID" com.apple.LocalAuthenticationUIService || true
+        if ! xcrun simctl spawn "$SIMULATOR_UDID" launchctl list | grep -E '^[0-9]+[[:space:]].*LocalAuthenticationUIService'; then
+          echo "::warning::The system passcode screen is not running. The first authentication prompt may time out."
         fi
 
-    - name: Report every failed test attempt
-      if: always()
-      working-directory: ${{ github.workspace }}
-      env:
-        MATRIX: ${{ needs.build-for-testing.outputs.include || needs.setup-tests.outputs.include }}
-        RUN_PRODUCTION: ${{ needs.setup-tests.outputs.run-production }}
-        RUN_INTERNAL: ${{ needs.setup-tests.outputs.run-internal }}
-        RUN_ID: ${{ github.run_id }}
-      run: |
-        python3 scripts/render-ios-ui-test-attempts.py
-
-    - name: Publish tests report
-      uses: mikepenz/action-junit-report@v6
-      if: always()
+    - name: Download build products
+      uses: actions/download-artifact@v7
       with:
-        check_name: ${{ inputs.nightly-only && 'Nightly iOS UI Tests Report' || 'Tests Report' }}
-        report_paths: "reports/*.xml"
-        require_tests: true
-        check_retries: true
-        group_reports: false
-        flaky_summary: true
-        verbose_summary: false
-        include_passed: true
-        include_time_in_summary: true
-        skip_annotations: true
-        fail_on_failure: false
+        name: stress-build-${{ matrix.arm }}
+        path: iOS/build-artifact
+
+    - name: Run one attempt
+      env:
+        SIMULATOR_UDID: ${{ steps.simulator.outputs.udid }}
+        SELECTOR: ${{ matrix.selector }}
+        TEST_RUNNER_INTERNAL_USER_MODE: ${{ matrix.mode == 'internal' && 'true' || 'false' }}
+      run: |
+        mkdir -p DerivedData "out/$LABEL"
+        tar -xzf build-artifact/build-products.tar.gz -C DerivedData
+        plan='UI Tests'
+        if [[ "$DEVICE" == ipad ]]; then plan='iPad UI Tests'; fi
+        xctestrun=$(find DerivedData/Build/Products -type f -name "iOS UI Tests_${plan}_*.xctestrun" -print -quit)
+        warm=false
+        if xcrun simctl spawn "$SIMULATOR_UDID" launchctl list | grep -E '^[0-9]+[[:space:]].*LocalAuthenticationUIService'; then warm=true; fi
+        code=0
+        xcodebuild test-without-building -xctestrun "$xctestrun" \
+          -destination "platform=iOS Simulator,id=$SIMULATOR_UDID" -parallel-testing-enabled NO \
+          -resultBundlePath "out/$LABEL/TestResults.xcresult" -only-testing:"UI Tests/$SELECTOR" \
+          -collect-test-diagnostics never > "out/$LABEL/ui-tests.log" 2>&1 || code=$?
+        xcrun simctl spawn "$SIMULATOR_UDID" log show --last 15m --style compact \
+          --predicate 'subsystem == "General" OR subsystem == "com.apple.LocalAuthentication"' > "out/$LABEL/sim.log" 2>&1 || true
+        mkdir -p results
+        error=$(grep -m1 -E ' error: |encountered an error|exceeded execution time' "out/$LABEL/ui-tests.log" | cut -c1-400 || true)
+        passed=$(grep -cE "Test Case .* passed \(" "out/$LABEL/ui-tests.log" || true)
+        auth=$(grep -c 'UI activation timed out' "out/$LABEL/sim.log" || true)
+        failed=$(grep -cE "Test Case .* failed \(|exceeded execution time allowance" "out/$LABEL/ui-tests.log" || true)
+        # Only a test that ran and finished counts. Anything else is an invalid attempt, not a test failure.
+        outcome=invalid
+        if [[ "$code" == 0 && "$passed" == 1 && "$failed" == 0 ]]; then outcome=pass; elif [[ "$code" == 65 && "$passed" == 0 && "$failed" -ge 1 ]]; then outcome=fail; fi
+        jq -n --arg label "$LABEL" --arg outcome "$outcome" --argjson code "$code" --argjson warm "$warm" --argjson auth "$auth" \
+          --arg runner "$RUNNER_NAME" --arg error "$error" \
+          '{label: $label, outcome: $outcome, exit: $code, warmBeforeTest: $warm, authTimeouts: $auth, runner: $runner, error: $error}' | tee "results/$LABEL.json"
+
+    - name: Upload result
+      if: always()
+      uses: ./.github/actions/upload-artifact-with-retry
+      with:
+        name: stress-result-${{ env.LABEL }}
+        path: iOS/results
+        if-no-files-found: error
+        retention-days: 7
+
+    - name: Upload logs
+      if: always()
+      uses: ./.github/actions/upload-artifact-with-retry
+      with:
+        name: stress-logs-${{ env.LABEL }}
+        path: iOS/out
+        if-no-files-found: warn
+        retention-days: 7

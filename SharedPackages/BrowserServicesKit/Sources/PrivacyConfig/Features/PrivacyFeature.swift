@@ -616,9 +616,6 @@ public enum AIChatSubfeature: String, Equatable, PrivacySubfeature {
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1220115595487712
     case swipeChromeRefinements
 
-    /// Native Chats screen redesign: search toggle, overflow menu, and multi-select actions.
-    case historyMultiselect
-
     /// Replaces Duck.ai's web-based chat sidebar with native UI.
     case nativeSidebar
 

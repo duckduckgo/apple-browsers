@@ -79,11 +79,6 @@ final class AIChatHistoryViewModel: ObservableObject {
     private let isOnDuckAITab: () -> Bool
     private var cancellables: Set<AnyCancellable> = []
 
-    /// Gates the redesigned Chats UI (overflow menu + multi-select); off keeps the original layout.
-    var isRedesignEnabled: Bool {
-        featureFlagger.isFeatureOn(.aiChatHistoryMultiselect)
-    }
-
     weak var delegate: AIChatHistoryViewModelDelegate?
 
     init(
@@ -221,12 +216,6 @@ final class AIChatHistoryViewModel: ObservableObject {
 
     func newChatTapped() {
         instrumentation.newChatTapped()
-        delegate?.viewModelDidRequestOpenNewChat()
-    }
-
-    /// The original layout's Open Duck.ai button; the redesign shows New Chat in the toolbar instead.
-    func emptyStateCTATapped() {
-        instrumentation.emptyCTATapped()
         delegate?.viewModelDidRequestOpenNewChat()
     }
 

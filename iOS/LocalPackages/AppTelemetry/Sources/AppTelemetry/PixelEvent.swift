@@ -1776,7 +1776,6 @@ extension Pixel {
         case aiChatHistoryScreenShown
         case aiChatHistoryChatOpened
         case aiChatHistoryChatDeleted
-        case aiChatHistoryEmptyCTATapped
         case aiChatHistorySearchActivated
         case aiChatHistoryFireAllTapped
         case aiChatHistoryFireAllConfirmed
@@ -3652,7 +3651,6 @@ extension Pixel.Event {
         case .aiChatHistoryScreenShown: return "aichat_history_screen_shown"
         case .aiChatHistoryChatOpened: return "aichat_history_chat_opened"
         case .aiChatHistoryChatDeleted: return "aichat_history_chat_deleted"
-        case .aiChatHistoryEmptyCTATapped: return "aichat_history_empty_cta_tapped"
         case .aiChatHistorySearchActivated: return "aichat_history_search_activated"
         case .aiChatHistoryFireAllTapped: return "aichat_history_fire_all_tapped"
         case .aiChatHistoryFireAllConfirmed: return "aichat_history_fire_all_confirmed"

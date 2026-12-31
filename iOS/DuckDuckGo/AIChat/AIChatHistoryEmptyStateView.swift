@@ -17,19 +17,12 @@
 //  limitations under the License.
 //
 
-import Combine
 import SwiftUI
-import AIChat
-import DuckUI
 import DesignResourcesKitIcons
 
-/// Empty state for the native Duck.ai chat-history sheet — illustration and headline,
-/// plus an "Open Duck.ai" button in the original layout.
+/// Empty state for the native Duck.ai chat-history sheet — illustration and headline.
+/// New Chat stays in the toolbar.
 struct AIChatHistoryEmptyStateView: View {
-
-    @ObservedObject var viewModel: AIChatHistoryViewModel
-    /// The redesign leaves it out: New Chat stays in its toolbar, so two buttons would do the same thing.
-    var showsOpenButton = true
 
     var body: some View {
         VStack(spacing: 24) {
@@ -41,13 +34,6 @@ struct AIChatHistoryEmptyStateView: View {
                     .multilineTextAlignment(.center)
                     .accessibilityIdentifier("AIChat.History.Empty")
             }
-
-            if showsOpenButton {
-                Button(action: viewModel.emptyStateCTATapped) {
-                    Text(UserText.aiChatHistoryEmptyStateOpenDuckAi)
-                }
-                .buttonStyle(PrimaryButtonStyle(fullWidth: false))
-            }
         }
         .padding(.horizontal, 24)
         .padding(.bottom, 56)
@@ -56,13 +42,7 @@ struct AIChatHistoryEmptyStateView: View {
 }
 
 #if DEBUG
-private struct PreviewChatHistoryReader: ChatHistoryReading {
-    func chatsPublisher() -> AnyPublisher<[DuckAiChat], Error> {
-        Just([]).setFailureType(to: Error.self).eraseToAnyPublisher()
-    }
-}
-
 #Preview {
-    AIChatHistoryEmptyStateView(viewModel: AIChatHistoryViewModel(reader: PreviewChatHistoryReader()))
+    AIChatHistoryEmptyStateView()
 }
 #endif

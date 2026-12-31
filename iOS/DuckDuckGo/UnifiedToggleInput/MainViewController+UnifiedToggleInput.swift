@@ -1283,7 +1283,7 @@ private extension MainViewController {
 
     func setUpAIChatTabChatHeader() {
         let headerView = AIChatTabChatHeaderView(isFireModeEnabled: fireModeCapability.isFireModeEnabled,
-                                                 shouldShowImageGeneration: featureFlagger.isFeatureOn(.aiChatNativeSidebar),
+                                                 shouldShowImageGeneration: true,
                                                  usesFloatingAIChrome: isDuckAIAndInputLiquidGlassEnabled,
                                                  layout: AIChatTabChatHeaderView.Layout(featureFlagger: featureFlagger,
                                                                                         homeButton: AIChatTabHomeButtonFeature(featureFlagger: featureFlagger)))
@@ -2122,12 +2122,7 @@ extension MainViewController: AIChatTabChatHeaderViewDelegate {
 
     func aiChatTabChatHeaderDidTapChatList() {
         PixelKit.fire(Pixel.Event.aiChatOmnibarSidebarButtonTapped, frequency: .dailyAndCount)
-        if featureFlagger.isFeatureOn(.aiChatNativeSidebar) {
-            openAIChatHistory(source: .addressBar)
-        } else {
-            unifiedToggleInputCoordinator?.showCollapsed()
-            currentTab?.submitToggleSidebarAction()
-        }
+        openAIChatHistory(source: .addressBar)
     }
 
     func aiChatTabChatHeaderUpgradePlateDidBecomeVisible() {

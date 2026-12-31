@@ -619,9 +619,6 @@ public enum AIChatSubfeature: String, Equatable, PrivacySubfeature {
     /// Native Chats screen redesign: search toggle, overflow menu, and multi-select actions.
     case historyMultiselect
 
-    /// Replaces Duck.ai's web-based chat sidebar with native UI.
-    case nativeSidebar
-
     /// Supports Duck.ai edit prompt from the native input field.
     case nativePromptEditing
 

@@ -499,6 +499,9 @@ class TabSwitcherViewController: UIViewController {
         super.viewDidAppear(animated)
         productSurfaceTelemetry.tabManagerUsed()
         showFireButtonPulseIfNeeded()
+#if DEBUG || ALPHA
+        BrowserPerformanceInterval.openSwitcher?.end()
+#endif
     }
 
     private func showFireButtonPulseIfNeeded() {
@@ -609,6 +612,7 @@ class TabSwitcherViewController: UIViewController {
         guard !isProcessingUpdates else { return }
 #if DEBUG || ALPHA
         BrowserPerformanceInterval.newTab?.begin()
+        BrowserPerformanceInterval.newTabNavigation?.begin()
 #endif
         // Will be dismissed, so no need to process incoming updates
         canUpdateCollection = false
@@ -750,6 +754,7 @@ class TabSwitcherViewController: UIViewController {
         super.dismiss(animated: animated) {
 #if DEBUG || ALPHA
             BrowserPerformanceInterval.switchTab?.end()
+            BrowserPerformanceInterval.endTabSelectionIfReady()
 #endif
             completion?()
             self.delegate?.tabSwitcherDidDismiss(self)

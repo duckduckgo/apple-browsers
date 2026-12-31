@@ -113,6 +113,15 @@ extension MainViewController {
     /// putting a query in.
     func recordNewTabPageSessionTextEntry(_ text: String) {
         guard !text.isEmpty else { return }
+#if DEBUG || ALPHA
+        // Selecting a suggestion also changes the text. Time only the initial edit.
+        BrowserPerformanceInterval.firstEdit?.begin(oncePerLaunch: true)
+        // Focusing a loaded page puts its address in the field before the user types.
+        if let suggestion = BrowserPerformanceInterval.suggestion,
+           text == ProcessInfo.processInfo.environment["DDG_PERFORMANCE_SUGGESTION_QUERY"] {
+            suggestion.begin(oncePerLaunch: true)
+        }
+#endif
         recordNewTabPageSessionAction(.typeInInput)
     }
 

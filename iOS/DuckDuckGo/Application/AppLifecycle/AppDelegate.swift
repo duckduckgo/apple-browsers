@@ -40,7 +40,10 @@ import Common
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
 #if DEBUG || ALPHA
         BrowserPerformanceInterval.launch?.begin()
+        BrowserPerformanceInterval.launchKeyboard?.begin()
+        BrowserPerformanceInterval.launchNavigation?.begin()
         BrowserPerformanceInterval.restore?.begin()
+        BrowserPerformanceInterval.external?.begin()
 #endif
         // SwiftUI Previews run without the app group container, so skip app initialization to avoid crashing.
         guard AppVersion.runType != .xcPreviews else { return true }

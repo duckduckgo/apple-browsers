@@ -96,6 +96,13 @@ struct SuggestionRowView: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+#if DEBUG || ALPHA
+        .onAppear {
+            if let interval = BrowserPerformanceInterval.suggestion, row.id.hasPrefix("ddg-phrase-") {
+                interval.end()
+            }
+        }
+#endif
     }
 
     @ViewBuilder

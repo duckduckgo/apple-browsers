@@ -128,7 +128,9 @@ class TabsBarViewController: UIViewController {
     }()
 
     lazy var addTabButton: UIButton = {
-        createButton(image: DesignSystemImages.Glyphs.Size24.add)
+        let button = createButton(image: DesignSystemImages.Glyphs.Size24.add)
+        button.accessibilityIdentifier = "Browser.TabsBar.Button.NewTab"
+        return button
     }()
 
     lazy var aiChatChip: DuckAIChromeChipView = {
@@ -384,6 +386,9 @@ class TabsBarViewController: UIViewController {
     }
 
     @objc private func onFireButtonPressed() {
+#if DEBUG || ALPHA
+        BrowserPerformanceInterval.fireConfirmation?.begin()
+#endif
         if delegate?.tabsBarDidPressFireButton(self) == true { return }
 
         func showClearDataAlert() {
@@ -420,6 +425,10 @@ class TabsBarViewController: UIViewController {
     }
 
     @objc private func onNewTabPressed() {
+#if DEBUG || ALPHA
+        BrowserPerformanceInterval.newTab?.begin()
+        BrowserPerformanceInterval.newTabNavigation?.begin()
+#endif
         PixelKit.fire(Pixel.Event.tabBarNewTab, frequency: .dailyAndCount)
         requestNewTab(type: .currentMode)
     }
@@ -823,6 +832,10 @@ extension TabsBarViewController: UICollectionViewDelegate {
     }
 
     func collectionView(_ collectionView: UICollectionView, didSelectItemAt indexPath: IndexPath) {
+#if DEBUG || ALPHA
+        BrowserPerformanceInterval.beginDirectTabSwitch()
+        defer { BrowserPerformanceInterval.endDirectTabSelection() }
+#endif
         tabAwaitingSelection = nil
         if indexPath.item != currentIndex, let cell = collectionView.cellForItem(at: indexPath) as? TabsBarCell {
             let exposedWidth = cell.visiblePointerRect(in: cell).width
@@ -1257,6 +1270,9 @@ extension MainViewController: TabsBarDelegate {
     }
     
     func tabsBarDidRequestTabSwitcher(_ controller: TabsBarViewController) {
+#if DEBUG || ALPHA
+        BrowserPerformanceInterval.openSwitcher?.begin()
+#endif
         dismissContextualSheetIfNeeded {
             self.showTabSwitcher()
         }

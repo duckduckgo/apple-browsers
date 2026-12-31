@@ -1827,6 +1827,11 @@ class MainViewController: UIViewController {
 #if DEBUG || ALPHA
         if newTabPageViewController != nil && isInputFocused {
             BrowserPerformanceInterval.newTab?.end()
+            BrowserPerformanceInterval.resumeKeyboard?.end()
+            BrowserPerformanceInterval.searchTap?.end()
+            BrowserPerformanceInterval.launchKeyboard?.end()
+        } else if isInputFocused, currentTab?.url != nil {
+            BrowserPerformanceInterval.addressBar?.end()
         }
 #endif
         keyboardShowing = true
@@ -3232,6 +3237,9 @@ class MainViewController: UIViewController {
     }
 
     func performFirePressed(prefersSheet: Bool) {
+#if DEBUG || ALPHA
+        BrowserPerformanceInterval.fireConfirmation?.begin()
+#endif
         toolbarRevealTipPresenter.dismissMenuButtonTip { [weak self] in
             self?.presentFireConfirmation(prefersSheet: prefersSheet)
         }
@@ -7370,6 +7378,9 @@ extension MainViewController: OmniBarDelegate {
     }
 
     @objc func onMenuPressed() {
+#if DEBUG || ALPHA
+        BrowserPerformanceInterval.menu?.begin()
+#endif
         viewCoordinator.menuToolbarButton.isEnabled = false
         omniBar.cancel()
 
@@ -7477,6 +7488,9 @@ extension MainViewController: OmniBarDelegate {
 
         let controller = browsingMenu
         let presentationCompletion = {
+#if DEBUG || ALPHA
+            BrowserPerformanceInterval.menu?.end()
+#endif
             guard let highlightTag else { return }
             switch highlightTag {
             case .favorite:
@@ -7630,6 +7644,9 @@ extension MainViewController: OmniBarDelegate {
         }
 
         present(controller, animated: true) {
+#if DEBUG || ALPHA
+            BrowserPerformanceInterval.menu?.end()
+#endif
             presentationCompleted.send()
         }
     }
@@ -8362,6 +8379,9 @@ extension MainViewController: OmniBarDelegate {
 
     // MARK: - Experimental Address Bar (pixels only)
     func onExperimentalAddressBarTapped() {
+#if DEBUG || ALPHA
+        BrowserPerformanceInterval.beginSearchTap()
+#endif
         revealFloatingChromeImmediately()
         ViewHighlighter.hideAll()
         fireAddressBarClickPixel()
@@ -10342,6 +10362,9 @@ extension MainViewController: TabSwitcherButtonDelegate {
     /// Not `private` because the UTI extension in `MainViewController+UnifiedToggleInput`
     /// calls it from another file.
     func requestTabSwitcher() {
+#if DEBUG || ALPHA
+        BrowserPerformanceInterval.openSwitcher?.begin()
+#endif
         PixelKit.fire(Pixel.Event.tabBarTabSwitcherOpened,
                       options: .parameters([PixelParameters.browsingMode: tabManager.currentBrowsingMode.pixelParamValue]))
         var openedDailyParams = TabSwitcherOpenDailyPixel().parameters(with: tabManager.allTabsModel.tabs)

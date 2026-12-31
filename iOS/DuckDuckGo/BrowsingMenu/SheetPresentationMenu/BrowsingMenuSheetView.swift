@@ -197,6 +197,11 @@ struct BrowsingMenuSheetView: View {
     /// The action runs once the menu has disappeared, or straight away when the menu hides instantly.
     /// An instant action runs before the menu hides, so a transition it starts keeps the menu's backdrop.
     private func select(_ entry: BrowsingMenuModel.Entry) {
+#if DEBUG || ALPHA
+        if entry.accessibilityIdentifier == "Browser.Menu.Settings" {
+            BrowserPerformanceInterval.settings?.begin()
+        }
+#endif
         wasActionSelected = true
         if entry.dismissesMenuInstantly, let dismissInstantly {
             entry.action()

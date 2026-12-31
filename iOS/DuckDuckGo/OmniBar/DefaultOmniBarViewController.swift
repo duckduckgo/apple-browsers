@@ -292,6 +292,10 @@ final class DefaultOmniBarViewController: OmniBarViewController {
             return false
         }
 
+#if DEBUG || ALPHA
+        BrowserPerformanceInterval.addressBar?.begin()
+        BrowserPerformanceInterval.beginSearchTap()
+#endif
         let activationDecision = unifiedToggleInputOmnibarActivating?.activateFromOmnibarIfNeeded(
             currentText: extractCurrentTextForEditing(textField),
             tapped: textFieldTapped,

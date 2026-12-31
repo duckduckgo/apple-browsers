@@ -351,7 +351,7 @@ final class FirstPaintCover {
         view.alpha = 1
         Self.signposter.emitEvent("Cover removed")
 #if DEBUG || ALPHA
-        BrowserPerformanceInterval.navigation?.end()
+        BrowserPerformanceInterval.endSubmission()
 #endif
     }
 

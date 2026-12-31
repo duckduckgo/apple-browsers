@@ -111,6 +111,9 @@ extension Background {
     func willLeave(actionToHandle: AppAction?) -> any BackgroundHandling {
 #if DEBUG || ALPHA
         BrowserPerformanceInterval.resume?.begin()
+        BrowserPerformanceInterval.resumeExternal?.begin()
+        BrowserPerformanceInterval.resumeKeyboard?.begin()
+        BrowserPerformanceInterval.resumeNavigation?.begin()
 #endif
         Logger.lifecycle.info("\(type(of: self)): \(#function)")
         

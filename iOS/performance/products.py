@@ -87,12 +87,13 @@ def prepare(baseline, candidate):
         yield {"A": baseline, "B": candidate}, {"A": a, "B": b}
 
 
-def check_launches(bundle, product):
+def check_action_log(bundle, product):
     # Simulator action logs include the full source paths. A phone may only log installed paths.
     action = json.loads(subprocess.check_output([
         "xcrun", "xcresulttool", "get", "log", "--type", "action", "--compact", "--path", str(bundle)
     ]))
     paths = set()
+    animation_warning = False
     pending = [action]
     while pending:
         node = pending.pop()
@@ -103,10 +104,12 @@ def check_launches(bundle, product):
             pending.extend(node.values())
         elif isinstance(node, list):
             pending.extend(node)
+        elif isinstance(node, str) and "App animations complete notification not received" in node:
+            animation_warning = True
     expected = {(product.binaries / name).resolve() for name in (RUNNER, APP)}
     if (paths or product.platform == "iphonesimulator") and paths != expected:
         raise ValueError(f"Launch paths did not match {product.path}. Inspect the Xcode action log.")
-    return bool(paths)
+    return {"launch_paths_verified": bool(paths), "animation_wait_warning": animation_warning}
 
 
 def run_batch(product, plan, directory, name):
@@ -138,6 +141,6 @@ def run_batch(product, plan, directory, name):
     if (device["deviceId"] != plan["udid"] or ("Simulator" in device["platform"]) != simulator
             or not device["platform"].startswith("iOS") or not batch["environment"].startswith(SCHEME)):
         raise ValueError(f"Unexpected device or test environment in {bundle}")
-    batch["launch_paths_verified"] = check_launches(bundle, product)
+    batch.update(check_action_log(bundle, product))
     batch["bundle"] = str(bundle)
     return batch

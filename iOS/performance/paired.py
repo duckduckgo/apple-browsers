@@ -1,5 +1,6 @@
 """Analyze one fixed sequence of paired performance batches."""
 
+import itertools
 import math
 import statistics
 
@@ -34,6 +35,35 @@ def plan_pairs(sd, gap):
             return count
     estimate = width * width
     return 2 * math.ceil(estimate / 2) if math.isfinite(estimate) else None
+
+
+def randomization_p(savings, orders):
+    """Two-sided test of no build effect, over exactly the balanced run orders."""
+    # Hold the first and second measurements in each pair fixed. Shuffle which
+    # build ran first, preserving the plan's equal counts of AB and BA.
+    differences = [d if order == "AB" else -d for d, order in zip(savings, orders)]
+    total = math.fsum(differences)
+    observed = abs(math.fsum(savings))
+    extreme = 0
+    for first in itertools.combinations(differences, len(orders) // 2):
+        simulated = abs(2 * math.fsum(first) - total)
+        if simulated >= observed or math.isclose(simulated, observed, abs_tol=1e-9):
+            extreme += 1
+    return extreme / math.comb(len(orders), len(orders) // 2)
+
+
+def add_randomization_checks(metrics, orders):
+    # Enumerating all balanced schedules becomes expensive above 20 pairs.
+    for row in metrics.values():
+        row["randomization_p"] = randomization_p(row["pair_savings_ms"], orders) if len(orders) <= 20 else None
+        row["holm_p"] = None
+    if len(orders) > 20:
+        return
+    # Holm's correction covers all measured intervals in this comparison.
+    adjusted = 0
+    for rank, row in enumerate(sorted(metrics.values(), key=lambda item: item["randomization_p"])):
+        adjusted = max(adjusted, (len(metrics) - rank) * row["randomization_p"])
+        row["holm_p"] = min(adjusted, 1.0)
 
 
 def estimate(pairs, orders):
@@ -85,6 +115,27 @@ def pair_means(plan, batches):
     return pairs
 
 
+def quick_search_input(metrics):
+    """Estimate how much time XCTest gave the app to prepare before submission."""
+    timing = {}
+    for name, total in metrics.items():
+        test, interval = name.split("/")
+        start = interval.removesuffix("ToPageReady")
+        if start not in results.QUICK_SEARCH_STARTS:
+            continue
+        keyboard = metrics[f"{test}/{start}ToKeyboard"]
+        edit = metrics[f"{test}/FirstEditToPageReady"]
+        submit = metrics[f"{test}/SubmitToPageReady"]
+        timing[test] = {}
+        for arm in ("baseline", "candidate"):
+            key = f"{arm}_ms"
+            timing[test][arm] = {
+                "keyboard_to_edit_ms": total[key] - keyboard[key] - edit[key],
+                "edit_to_submit_ms": edit[key] - submit[key],
+            }
+    return timing
+
+
 def analyze(plan, batches):
     metrics = {}
     for name, pairs in pair_means(plan, batches).items():
@@ -112,6 +163,7 @@ def analyze(plan, batches):
             row["status"] = "inconclusive"
         metrics[name] = row
 
+    add_randomization_checks(metrics, plan["orders"])
     statuses = {row["status"] for row in metrics.values()}
     verified = all(batch["launch_paths_verified"] for batch in batches)
     if plan["mode"] == "calibrate":
@@ -131,5 +183,7 @@ def analyze(plan, batches):
     return {
         "decision": decision, "pairs": len(plan["orders"]), "primary": plan["primary"],
         "launch_paths_verified": verified,
+        "quick_search_input": quick_search_input(metrics),
+        "animation_wait_warnings": [{"pair": b["pair"], "arm": b["arm"]} for b in batches if b.get("animation_wait_warning")],
         "device": batches[0]["device"], "metrics": metrics,
     }

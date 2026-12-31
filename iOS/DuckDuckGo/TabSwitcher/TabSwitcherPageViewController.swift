@@ -513,7 +513,9 @@ extension TabSwitcherPageViewController: UICollectionViewDelegate {
             pageDelegate?.page(self, didSelectTabAt: indexPath.row)
         } else {
 #if DEBUG || ALPHA
+            BrowserPerformanceInterval.selectedTabReady?.begin()
             BrowserPerformanceInterval.switchTab?.begin()
+            BrowserPerformanceInterval.selectedPage?.begin()
 #endif
             currentSelection = indexPath.row
             PixelKit.fire(Pixel.Event.tabSwitcherSwitchTabs, options: .parameters([

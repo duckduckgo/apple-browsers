@@ -294,6 +294,21 @@ final class AIChatSelectionActionPageContextTests: XCTestCase {
         XCTAssertEqual(pageContext.suppressCallCount, 3)
     }
 
+    /// A page marked with the target language is marked wrong, or the user wouldn't be translating, so Duck.ai detects the language.
+    func testTranslateLeavesOutASourceLanguageThatMatchesTheTarget() throws {
+        let cases: [(source: String?, target: String, sent: String?)] = [
+            ("en", "en-PL", nil), ("en-US", "en-PL", nil), ("zh", "en-PL", "zh"), ("en", "fr", "en"), (nil, "en-PL", nil)
+        ]
+        for (source, target, sent) in cases {
+            makeTranslator().translate(.init(text: "selected", websiteURL: nil, websiteTitle: nil, websiteTLD: nil,
+                                             sourceLanguage: source, source: .contextMenu), into: target)
+
+            guard case .translation(let translation) = coordinator.revealedPrompts.last?.tool else { return XCTFail("Expected a translation") }
+            XCTAssertEqual(translation.sourceLanguage, sent, "\(source ?? "nil") to \(target)")
+            XCTAssertEqual(translation.targetLanguage, target)
+        }
+    }
+
     /// With the sidebar skills flag on, Summarize and Translate send their skill's prompt with the selection attached,
     /// as Windows does, and keep their own pixels and sidebar source.
     func testSummarizeAndTranslateSendTheirPromptsWithTheSidebarSkillsFlagOn() throws {

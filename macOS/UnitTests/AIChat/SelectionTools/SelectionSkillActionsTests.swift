@@ -61,7 +61,7 @@ struct SelectionSkillActionsTests {
         #expect(makeActions().skills.map(\.name).sorted() == ["change-tone-selection", "explain-selection", "summarize-selection", "translate-selection"])
     }
 
-    // Skills of one order go by name; Tone only fits text being edited, and the user's own language is no target.
+    // Skills of one order go by name; Tone only fits text being edited, and the user's own language leads the targets.
     @available(macOS 13, *)
     @Test(.timeLimit(.minutes(1)))
     func picksTheAvailableSkillsThatFit_InOrder() {
@@ -70,8 +70,7 @@ struct SelectionSkillActionsTests {
         let picked = makeActions().actions(for: SelectionFacts(text: Self.text, editable: false, selectionType: .text, language: "de"))
 
         #expect(picked.map(\.id) == ["explain-selection", "translate-selection"])
-        #expect(picked.last?.options?.isEmpty == false)
-        #expect(picked.last?.options?.contains("de-DE") == false)
+        #expect(picked.last?.options == ["de-DE", "en", "es", "fr", "it", "pt", "ja", "zh", "ko"])
     }
 
     // The bundled skills on Spanish page text, for a German user.
@@ -92,7 +91,7 @@ struct SelectionSkillActionsTests {
     func offersTheUsersLanguageFirst_NamedInIt() throws {
         let options = try #require(makeActions().parameter(of: Self.translate)).options
 
-        #expect(options.first?.value == "de-DE")
+        #expect(options.first == .init(value: "de-DE", label: "Deutsch"))
         #expect(!options.map(\.value).contains("de"))
         #expect(options.first { $0.value == "fr" }?.label == "Französisch")
     }

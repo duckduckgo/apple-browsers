@@ -124,14 +124,14 @@ struct SelectionActionRankingTests {
                 == [SelectionAction(id: "translate", options: nil, parameter: "en-US")])
     }
 
-    // The selection's own language is no use as a target, whether the page knew it or took it to be the user's.
+    // The page's language can be wrong or missing, so the user can always translate into their own.
     @available(iOS 16, macOS 13, *)
     @Test(.timeLimit(.minutes(1)), arguments: [
-        ("en", SelectionType.text, ["es", "fr"]),
-        (nil, .text, ["es", "fr"]),
+        ("en", SelectionType.text, ["en-US", "es", "fr"]),
+        (nil, .text, ["en-US", "es", "fr"]),
         ("fr", .code, ["en-US", "es"]),
     ] as [(String?, SelectionType, [String])])
-    func offersOtherLanguages_LessTheSelections(_ language: String?, _ type: SelectionType, _ expected: [String]) {
+    func offersTheUsersLanguageFirst_AndOthersLessTheSelections(_ language: String?, _ type: SelectionType, _ expected: [String]) {
         let actions = Self.rank([Self.translate], .init(text: Self.someText, editable: false, selectionType: type, language: language))
 
         #expect(actions == [SelectionAction(id: "translate", options: expected)])
@@ -161,6 +161,15 @@ struct SelectionActionRankingTests {
 
         #expect(options.map(\.value) == ["de-DE", "en", "es", "fr", "it", "pt", "ja", "zh", "ko"])
         #expect(try #require(options.first { $0.value == "fr" }).label == "Französisch")
+    }
+
+    // The value stays the full tag, which the target_language pixel compares with the user's.
+    @available(iOS 16, macOS 13, *)
+    @Test(.timeLimit(.minutes(1)), arguments: [
+        ("en-PL", "English"), ("pt-BR", "português"), ("zh-Hant-TW", "繁體中文"), ("zh-Hans-CN", "简体中文"), ("fr", "français"),
+    ])
+    func namesTheUsersLanguage_WithItsScriptButNotItsRegion(_ userLanguage: String, _ expected: String) {
+        #expect(SelectionSkillParameter.languages(userLanguage: userLanguage).options.first == .init(value: userLanguage, label: expected))
     }
 
     @available(iOS 16, macOS 13, *)

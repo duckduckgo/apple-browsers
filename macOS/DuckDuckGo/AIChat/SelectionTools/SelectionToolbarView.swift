@@ -336,6 +336,8 @@ final class SelectionToolbarPanelHost: SelectionToolbarHosting {
     }
 
     func hide() {
+        // Before the menus close: a button the pointer leaves starts the timer that closes them.
+        hostingView?.pointerDidLeave()
         menus.closeAll()
         panel.hide()
     }

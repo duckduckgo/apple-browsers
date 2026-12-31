@@ -25,6 +25,7 @@ import Foundation
 @_spi(Testing) import PixelKit
 import PrivacyConfig
 import PrivacyConfigTestsUtils
+import SwiftUI
 import Testing
 import WebKit
 @testable import DuckDuckGo_Privacy_Browser
@@ -909,6 +910,28 @@ final class SelectionToolbarHoverAreaTests {
         #expect(reports == [true])
 
         view.mouseExited(with: Self.event(.mouseExited, at: NSPoint(x: 200, y: 18)))
+        view.mouseEntered(with: Self.event(.mouseEntered, at: NSPoint(x: 60, y: 18)))
+
+        #expect(reports == [true, false, true])
+    }
+
+    // Closing the toolbar hides its panel under the pointer, which AppKit doesn't report as the pointer leaving.
+    @available(macOS 13, *)
+    @Test(.timeLimit(.minutes(1)))
+    func reportsThePointerLeavingOnce_WhenThePanelHidesUnderIt_AndItsNextEntry() {
+        let hostingView = SelectionToolbarHostingView(rootView: EmptyView())
+        hostingView.frame = NSRect(x: 0, y: 0, width: 400, height: 36)
+        let container = NSView(frame: hostingView.bounds)
+        hostingView.addSubview(container)
+        container.addSubview(view)
+        window.contentView?.addSubview(hostingView)
+        view.mouseEntered(with: Self.event(.mouseEntered, at: NSPoint(x: 60, y: 18)))
+
+        hostingView.pointerDidLeave()
+        hostingView.pointerDidLeave()
+
+        #expect(reports == [true, false])
+
         view.mouseEntered(with: Self.event(.mouseEntered, at: NSPoint(x: 60, y: 18)))
 
         #expect(reports == [true, false, true])

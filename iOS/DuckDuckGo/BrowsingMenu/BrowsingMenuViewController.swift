@@ -443,7 +443,11 @@ extension BrowsingMenuViewController: UITableViewDelegate {
     }
 
     func tableView(_ tableView: UITableView, didSelectRowAt indexPath: IndexPath) {
-        
+#if DEBUG || ALPHA
+        if case .regular(_, _, _, _, _, _, _, _, _, "Browser.Menu.Settings", _, _) = menuEntries[indexPath.row] {
+            BrowserPerformanceInterval.settings?.begin()
+        }
+#endif
         switch menuEntries[indexPath.row] {
         case .regular(_, _, _, _, _, _, _, _, _, _, _, let action):
             wasActionSelected = true

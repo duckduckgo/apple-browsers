@@ -68,6 +68,9 @@ class SettingsHostingController: UIHostingController<AnyView> {
         // We only want to call this once per instanciation
         productSurfaceTelemetry?.settingsUsed()
         productSurfaceTelemetry = nil
+#if DEBUG || ALPHA
+        BrowserPerformanceInterval.settings?.end()
+#endif
     }
 
     override func viewDidLoad() {

@@ -38,6 +38,15 @@ final class AutocompleteSuggestionsDataSource: SuggestionLoadingDataSource {
 
     private var performSuggestionsRequest: SuggestionsRequest
 
+#if DEBUG || ALPHA
+    private static let localSuggestionsURL: URL? = {
+        let environment = ProcessInfo.processInfo.environment
+        guard environment["UITESTING"] == "true",
+              let value = environment["DDG_PERFORMANCE_SUGGESTIONS_PORT"], let port = UInt16(value) else { return nil }
+        return URL(string: "http://127.0.0.1:\(port)/ac/")
+    }()
+#endif
+
     /// Specifically open tabs that do not have the same URL as the current tab so that we avoid shown them in the results.
     /// Computed per load (not snapshotted) so a long-lived data source reflects tab changes — e.g. tabs cleared by fire.
     private var candidateOpenTabs: [BrowserTab] {
@@ -90,7 +99,11 @@ final class AutocompleteSuggestionsDataSource: SuggestionLoadingDataSource {
     }
 
     func suggestionLoading(_ suggestionLoading: Suggestions.SuggestionLoading, suggestionDataFromUrl url: URL, withParameters parameters: [String: String], completion: @escaping (Data?, Error?) -> Void) {
+#if DEBUG || ALPHA
+        var queryURL = Self.localSuggestionsURL ?? url
+#else
         var queryURL = url
+#endif
         parameters.forEach {
             queryURL = queryURL.appendingParameter(name: $0.key, value: $0.value)
         }

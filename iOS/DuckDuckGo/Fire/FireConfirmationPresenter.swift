@@ -278,6 +278,13 @@ private final class FireConfirmationHostingController<Content: View>: UIHostingC
         updatePresentingSize()
     }
 
+#if DEBUG || ALPHA
+    override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        BrowserPerformanceInterval.fireConfirmation?.end()
+    }
+#endif
+
     override func viewWillTransition(to size: CGSize, with coordinator: UIViewControllerTransitionCoordinator) {
         super.viewWillTransition(to: size, with: coordinator)
         coordinator.animate(alongsideTransition: nil) { [weak self] _ in

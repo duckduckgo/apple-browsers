@@ -93,6 +93,10 @@ extension TabViewController {
     }
 
     func onNewTabAction(url: URL) {
+#if DEBUG || ALPHA
+        BrowserPerformanceInterval.openLinkReady?.begin()
+        BrowserPerformanceInterval.openLinkPage?.begin()
+#endif
         delegate?.tab(self, didRequestNewTabForFollowedLink: url, inheritingAttribution: adClickAttributionLogic.state)
     }
 
@@ -127,6 +131,9 @@ extension TabViewController {
             completionHandler(nil)
             return
         }
+#if DEBUG || ALPHA
+        BrowserPerformanceInterval.linkPreview?.begin()
+#endif
 
         guard webView === self.webView, isLongPressAskDuckAIAvailable, let source = makeMultiTabAttachmentPage(),
               let state = source.state(), let pageURL = state.url else {

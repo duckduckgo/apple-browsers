@@ -52,6 +52,9 @@ final class AfterInactivityEffectiveOptionResolver: AfterInactivityEffectiveOpti
     /// iPad and all other cases default to Last Used Tab without persisting.
     /// Users who manually selected an option in Settings always keep that choice.
     func resolveEffectiveOption() -> AfterInactivityOption {
+#if DEBUG || ALPHA
+        if IdleReturnEvaluator.simulatesIdleReturn { return .newTab }
+#endif
         if let raw = try? storage.afterInactivityOption,
            let option = AfterInactivityOption(rawValue: raw) {
             return option

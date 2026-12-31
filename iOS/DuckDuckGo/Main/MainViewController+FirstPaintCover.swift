@@ -119,6 +119,11 @@ extension MainViewController {
 
     private func prepareFirstPaintCover(forSubmitting url: URL) {
         FirstPaintCover.signposter.emitEvent("Submit")
+#if DEBUG || ALPHA
+        BrowserPerformanceInterval.navigation?.beginSubmission(to: url,
+                                                               usesCover: Self.coversSearchSubmit(isLargeWidth: AppWidthObserver.shared.isLargeWidth),
+                                                               isAIChatEnabled: isAIChatEnabled)
+#endif
         pendingFirstPaintCover = nil
         // Other schemes, such as mailto:, never load in the tab.
         guard Self.coversSearchSubmit(isLargeWidth: AppWidthObserver.shared.isLargeWidth),

@@ -115,6 +115,12 @@ struct IdleReturnThresholdResolver {
 }
 
 final class IdleReturnEvaluator: IdleReturnEvaluating {
+#if DEBUG || ALPHA
+    static let simulatesIdleReturn: Bool = {
+        let environment = ProcessInfo.processInfo.environment
+        return environment["UITESTING"] == "true" && environment["DDG_PERFORMANCE_SIMULATE_IDLE"] == "1"
+    }()
+#endif
 
     private let eligibilityManager: IdleReturnEligibilityManaging
     private let lastBackgroundDateStorage: any ThrowingKeyedStoring<IdleReturnLastBackgroundDateKeys>
@@ -144,6 +150,11 @@ final class IdleReturnEvaluator: IdleReturnEvaluating {
         guard let lastBackgroundDate = (try? lastBackgroundDateStorage.lastBackgroundDate) ?? nil else {
             return nil
         }
+#if DEBUG || ALPHA
+        if Self.simulatesIdleReturn {
+            return 86_400
+        }
+#endif
         return now().timeIntervalSince(lastBackgroundDate)
     }
 

@@ -1314,6 +1314,9 @@ extension SwipeTabsCoordinator: UICollectionViewDelegate {
     }
     
     func scrollViewWillBeginDragging(_ scrollView: UIScrollView) {
+#if DEBUG || ALPHA
+        BrowserPerformanceInterval.beginDirectTabSwitch()
+#endif
         lastEdgeTickOverscroll = 0
         if bouncesAtEdges {
             edgeFeedbackGenerator.prepare()
@@ -1370,6 +1373,9 @@ extension SwipeTabsCoordinator: UICollectionViewDelegate {
         let cleanup = DispatchWorkItem { [weak self] in
             self?.cleanUpViews()
             self?.state = .idle
+#if DEBUG || ALPHA
+            BrowserPerformanceInterval.endDirectTabSelection()
+#endif
         }
         pendingSettleCleanup = cleanup
         defer { DispatchQueue.main.async(execute: cleanup) }

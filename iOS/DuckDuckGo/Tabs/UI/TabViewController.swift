@@ -4000,6 +4000,28 @@ extension TabViewController: WKNavigationDelegate {
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         if webView === self.webView {
+#if DEBUG || ALPHA
+            if let url = webView.url, let interval = BrowserPerformanceInterval.pageLoad(to: url),
+               isPerformanceDestinationVisible(interval, in: webView) {
+                Self.waitForNextFrame(in: webView) { [weak self] didDraw in
+                    guard didDraw, let self, self.webView === webView, webView.url == url,
+                          self.isPerformanceDestinationVisible(interval, in: webView) else { return }
+                    if interval === BrowserPerformanceInterval.navigation {
+                        BrowserPerformanceInterval.endSubmission()
+                        return
+                    }
+                    interval.end()
+                    BrowserPerformanceInterval.endTabSelectionIfReady()
+                    BrowserPerformanceInterval.endDirectSwitchIfReady()
+                    if interval === BrowserPerformanceInterval.openLinkPage, let main = self.parent as? MainViewController {
+                        main.newTabTransitions.afterNewTabOpens { [weak self] in
+                            guard self?.isTabCurrentlyPresented() == true else { return }
+                            BrowserPerformanceInterval.openLinkReady?.end()
+                        }
+                    }
+                }
+            }
+#endif
             firstPaintCover.didFinish(navigation)
             showReducedProtectionsToastIfNeeded()
         }
@@ -4194,6 +4216,17 @@ extension TabViewController: WKNavigationDelegate {
             }
         }
     }
+
+#if DEBUG || ALPHA
+    private func isPerformanceDestinationVisible(_ interval: BrowserPerformanceInterval, in view: WKWebView) -> Bool {
+        if interval === BrowserPerformanceInterval.linkPreview {
+            return isLinkPreview && view.window != nil
+        }
+        // A swipe can display a live page before selecting its tab.
+        return isTabCurrentlyPresented() ||
+            (interval === BrowserPerformanceInterval.directTabPage && !AppWidthObserver.shared.isLargeWidth && view.window != nil)
+    }
+#endif
 
     /// `next` gets false if the frame wait fails or times out.
     private static func waitForNextFrame(in webView: WKWebView, timeout: TimeInterval = 1, then next: @escaping (Bool) -> Void) {

@@ -26,7 +26,7 @@ public enum SelectionActionRanking {
 
     /// The candidates that fit, in the order given, except that those taking a language lead when the selection is
     /// in another language. Such a skill then runs straight into the user's language, the first of its options;
-    /// otherwise it offers its options less the selection's own language.
+    /// otherwise it offers its options less the selection's own language, but always the user's.
     public static func rank(_ candidates: [Candidate], facts: SelectionFacts, userLanguage: String) -> [SelectionAction] {
         let userTag = primaryLanguage(userLanguage) ?? "en"
         // Text the page couldn't place is taken to be in the user's language.
@@ -92,7 +92,9 @@ public enum SelectionActionRanking {
             if differentLanguage, let first = values.first {
                 return SelectionAction(id: name, options: nil, parameter: first)
             }
-            return SelectionAction(id: name, options: values.filter { primaryLanguage($0) != languageTag })
+            // `languageTag` is how the page is marked, not what the text is in: the user may be reading Chinese on a
+            // page marked as English, so their own language always stays.
+            return SelectionAction(id: name, options: values.prefix(1) + values.dropFirst().filter { primaryLanguage($0) != languageTag })
         case .choice:
             return SelectionAction(id: name, options: values)
         }

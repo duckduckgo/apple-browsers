@@ -27,7 +27,8 @@ import WebKit
 @MainActor
 protocol LocalModelAccessAsking: AnyObject {
     /// `.allowed` means Turn On for a model on the device, or Install for one that needs a download.
-    func ask(from webView: WKWebView?, request: AIChatLocalModelAccessRequest) async -> AIChatLocalModelAccessReply.Result
+    /// Nil means the pop-up couldn't show, so the user didn't answer.
+    func ask(from webView: WKWebView?, request: AIChatLocalModelAccessRequest) async -> AIChatLocalModelAccessReply.Result?
 }
 
 /// Asks whether Duck.ai may use the local model, in a pop-up at the window's Duck.ai button.
@@ -41,7 +42,7 @@ final class LocalModelAccessPrompt: NSObject, LocalModelAccessAsking {
     private var answer: AIChatLocalModelAccessReply.Result?
     /// The engine the pop-up on screen offers, for its pixels.
     private var shownEngine: AIChatLocalModelEngineKind?
-    private var waiting: [CheckedContinuation<AIChatLocalModelAccessReply.Result, Never>] = []
+    private var waiting: [CheckedContinuation<AIChatLocalModelAccessReply.Result?, Never>] = []
 
     init(themeManager: ThemeManager,
          instrumentation: AIChatLocalModelInstrumentation = LocalModelPixelInstrumentation(),
@@ -51,23 +52,26 @@ final class LocalModelAccessPrompt: NSObject, LocalModelAccessAsking {
         self.translateOffers = translateOffers
     }
 
-    func ask(from webView: WKWebView?, request: AIChatLocalModelAccessRequest) async -> AIChatLocalModelAccessReply.Result {
+    func ask(from webView: WKWebView?, request: AIChatLocalModelAccessRequest) async -> AIChatLocalModelAccessReply.Result? {
         await withCheckedContinuation { continuation in
             waiting.append(continuation)
             // A second request while the pop-up is up, from a double click or another window, gets the same answer.
             guard popover == nil else { return }
-            if show(from: webView, request: request) {
+            if let reason = show(from: webView, request: request) {
+                instrumentation.fire(.promoNotShown(engine: request.engineKind, reason: reason))
+                finish(nil)
+            } else {
                 shownEngine = request.engineKind
                 instrumentation.fire(.promoShown(engine: request.engineKind))
-            } else {
-                finish(.declined)
             }
         }
     }
 
-    private func show(from webView: WKWebView?, request: AIChatLocalModelAccessRequest) -> Bool {
+    /// - Returns: Why the pop-up isn't showing, or nil when it is.
+    private func show(from webView: WKWebView?, request: AIChatLocalModelAccessRequest) -> AIChatLocalModelPixel.PromoNotShownReason? {
+        guard let webView, let window = webView.window else { return .noWindow }
         // AppKit skips the pop-up for a hidden window.
-        guard let webView, let window = webView.window, window.isVisible else { return false }
+        guard window.isVisible else { return .hiddenWindow }
         // The prompt holds the Duck.ai button, so the translate dot hides until it closes.
         translateOffers?.localModelPromptWillShow(in: window)
 
@@ -92,7 +96,7 @@ final class LocalModelAccessPrompt: NSObject, LocalModelAccessAsking {
             popover.show(positionedBelow: NSRect(x: webView.bounds.midX, y: top, width: 1, height: 1), in: webView)
         }
         // AppKit skips the pop-up for a hidden window, and a pop-up that never shows never closes to answer the page.
-        return popover.isShown
+        return popover.isShown ? nil : .refused
     }
 
     private func duckAIButton(in window: NSWindow?) -> NSView? {
@@ -108,7 +112,7 @@ final class LocalModelAccessPrompt: NSObject, LocalModelAccessAsking {
         popover?.close()
     }
 
-    private func finish(_ result: AIChatLocalModelAccessReply.Result) {
+    private func finish(_ result: AIChatLocalModelAccessReply.Result?) {
         let waiting = self.waiting
         self.waiting = []
         translateOffers?.localModelPromptDidClose()

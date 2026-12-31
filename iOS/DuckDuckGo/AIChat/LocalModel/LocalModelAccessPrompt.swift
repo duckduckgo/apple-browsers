@@ -33,28 +33,30 @@ final class LocalModelAccessPrompt: LocalModelAccessAsking {
     private var answer: AIChatLocalModelAccessReply.Result?
     /// The engine the card on screen offers, for its pixels.
     private var shownEngine: AIChatLocalModelEngineKind?
-    private var waiting: [CheckedContinuation<AIChatLocalModelAccessReply.Result, Never>] = []
+    private var waiting: [CheckedContinuation<AIChatLocalModelAccessReply.Result?, Never>] = []
 
     init(instrumentation: AIChatLocalModelInstrumentation = LocalModelPixelInstrumentation()) {
         self.instrumentation = instrumentation
     }
 
-    func ask(in window: UIWindow?, request: AIChatLocalModelAccessRequest) async -> AIChatLocalModelAccessReply.Result {
+    func ask(in window: UIWindow?, request: AIChatLocalModelAccessRequest) async -> AIChatLocalModelAccessReply.Result? {
         await withCheckedContinuation { continuation in
             waiting.append(continuation)
             // A second request while the card is up, from a double tap or another tab, gets the same answer.
             guard waiting.count == 1 else { return }
-            if show(in: window, request: request) {
+            if let reason = show(in: window, request: request) {
+                instrumentation.fire(.promoNotShown(engine: request.engineKind, reason: reason))
+                finish(nil)
+            } else {
                 shownEngine = request.engineKind
                 instrumentation.fire(.promoShown(engine: request.engineKind))
-            } else {
-                finish(.declined)
             }
         }
     }
 
-    private func show(in window: UIWindow?, request: AIChatLocalModelAccessRequest) -> Bool {
-        guard let root = window?.rootViewController else { return false }
+    /// - Returns: Why the card isn't showing, or nil when it is.
+    private func show(in window: UIWindow?, request: AIChatLocalModelAccessRequest) -> AIChatLocalModelPixel.PromoNotShownReason? {
+        guard let root = window?.rootViewController else { return .noWindow }
         var presenter = root
         while let presented = presenter.presentedViewController, !presented.isBeingDismissed {
             presenter = presented
@@ -73,7 +75,7 @@ final class LocalModelAccessPrompt: LocalModelAccessAsking {
         self.controller = controller
         presenter.present(controller, animated: true)
         // UIKit refuses to present over a screen that is already presenting, and the page would wait forever.
-        return presenter.presentedViewController === controller
+        return presenter.presentedViewController === controller ? nil : .refused
     }
 
     private func close(with answer: AIChatLocalModelAccessReply.Result) {
@@ -82,7 +84,7 @@ final class LocalModelAccessPrompt: LocalModelAccessAsking {
         controller?.dismiss(animated: true)
     }
 
-    private func finish(_ result: AIChatLocalModelAccessReply.Result) {
+    private func finish(_ result: AIChatLocalModelAccessReply.Result?) {
         let waiting = self.waiting
         self.waiting = []
         answer = nil

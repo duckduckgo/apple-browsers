@@ -169,8 +169,14 @@ private final class PageModelStore: AIChatPageSummariesModelStoring {
 
     var pageSummariesModel: AIChatPageSummariesModel {
         get { subject.value }
-        set { subject.send(newValue) }
+        set {
+            hasSavedPageSummariesModel = true
+            subject.send(newValue)
+        }
     }
+
+    var hasSavedPageSummariesModel = false
+    func removeSavedPageSummariesModel() { hasSavedPageSummariesModel = false }
 
     var pageSummariesModelPublisher: AnyPublisher<AIChatPageSummariesModel, Never> {
         subject.eraseToAnyPublisher()

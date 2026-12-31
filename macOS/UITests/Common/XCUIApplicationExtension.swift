@@ -81,6 +81,7 @@ extension XCUIApplication {
 
         static let debugMenuResetData = "MainMenu.resetData"
         static let debugMenuResetFireproofSites = "resetFireproofSites:"
+        static let debugMenuResetSecureVaultData = "MainMenu.resetSecureVaultData"
         static let debugMenuResetPinnedTabs = "resetPinnedTabs:"
         static let debugMenuHistory = "History"
         static let debugMenuMemoryUsageReporting = "Memory Usage Reporting"
@@ -92,8 +93,10 @@ extension XCUIApplication {
 
         static let settingsScrollView = "Settings.ScrollView"
         static let preferencesSidebarScrollView = "PreferencesSidebar.scrollView"
+        static let preferencesPrivacyProButton = "PreferencesSidebar.privacyProButton"
         static let preferencesGeneralButton = "PreferencesSidebar.generalButton"
         static let preferencesDataClearingButton = "PreferencesSidebar.dataClearingButton"
+        static let preferencesAppearanceButton = "PreferencesSidebar.appearanceButton"
         static let switchToNewTabWhenOpenedCheckbox = "PreferencesGeneralView.switchToNewTabWhenOpened"
         static let alwaysAskWhereToSaveFilesCheckbox = "PreferencesGeneralView.alwaysAskWhereToSaveFiles"
         static let openPopupOnDownloadCompletionCheckbox = "PreferencesGeneralView.openPopupOnDownloadCompletion"
@@ -677,6 +680,11 @@ extension XCUIApplication {
         windows.containing(\.title, equalTo: "Settings").firstMatch
     }
 
+    /// Selects the Privacy Pro (subscription) pane in Preferences
+    func preferencesGoToPrivacyProPane() {
+        preferencesClickSidebarButton(AccessibilityIdentifiers.preferencesPrivacyProButton)
+    }
+
     /// Selects the General pane in Preferences
     func preferencesGoToGeneralPane() {
         preferencesClickSidebarButton(AccessibilityIdentifiers.preferencesGeneralButton)
@@ -685,6 +693,11 @@ extension XCUIApplication {
     /// Selects the Data Clearing pane in Preferences
     func preferencesGoToDataClearingPane() {
         preferencesClickSidebarButton(AccessibilityIdentifiers.preferencesDataClearingButton)
+    }
+
+    /// Selects the Appearance pane in Preferences
+    func preferencesGoToAppearancePane() {
+        preferencesClickSidebarButton(AccessibilityIdentifiers.preferencesAppearanceButton)
     }
 
     /// Clicks a Settings sidebar item, scrolling the sidebar first if the window is too short to show it

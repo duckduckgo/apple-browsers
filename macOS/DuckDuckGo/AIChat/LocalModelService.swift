@@ -18,20 +18,28 @@
 
 import AIChat
 import AppKitExtensions
+import Combine
 import FeatureFlags_macOS
 import Foundation
 import PrivacyConfig
 
 extension AIChatLocalModelService {
 
-    /// - Parameter downloadableModel: Nil offers only Apple Intelligence.
+    /// - Parameters:
+    ///   - downloadableModel: Nil offers only Apple Intelligence.
+    ///   - autoOptInDefaults: Where the one-time automatic opt-in remembers it ran. Nil turns it off.
+    ///   - isAIFeaturesOn: The Duck.ai switch in Settings, and `aiFeaturesUpdates` its changes. The
+    ///     automatic opt-in waits while it's off.
     convenience init(featureFlagger: FeatureFlagger,
                      storage: AIChatPreferencesStorage = DefaultAIChatPreferencesStorage(),
                      engine: AIChatLocalModelEngine = AppleFoundationModelEngine(),
                      downloadableModel: AIChatDownloadableLocalModel? = nil,
                      engineOverride: LocalModelEngineOverridePersistor = LocalModelEngineOverridePersistor(),
                      notificationCenter: NotificationCenter = .default,
-                     instrumentation: AIChatLocalModelInstrumentation = LocalModelPixelInstrumentation()) {
+                     instrumentation: AIChatLocalModelInstrumentation = LocalModelPixelInstrumentation(),
+                     autoOptInDefaults: UserDefaults? = nil,
+                     isAIFeaturesOn: @escaping () -> Bool = { true },
+                     aiFeaturesUpdates: AnyPublisher<Void, Never> = Empty().eraseToAnyPublisher()) {
         self.init(isFeatureFlagOn: { featureFlagger.isFeatureOn(.aiChatLocalModels) },
                   featureFlagUpdates: featureFlagger.updatesPublisher,
                   storage: storage,
@@ -40,7 +48,11 @@ extension AIChatLocalModelService {
                   engineOverride: { engineOverride.current.engineKind },
                   engineOverrideUpdates: engineOverride.updates,
                   notificationCenter: notificationCenter,
-                  instrumentation: instrumentation)
+                  instrumentation: instrumentation,
+                  isAutoOptInFlagOn: { featureFlagger.isFeatureOn(.aiChatLocalModelsAutoOptIn) },
+                  autoOptInDefaults: autoOptInDefaults,
+                  isAIFeaturesOn: isAIFeaturesOn,
+                  aiFeaturesUpdates: aiFeaturesUpdates)
     }
 }
 

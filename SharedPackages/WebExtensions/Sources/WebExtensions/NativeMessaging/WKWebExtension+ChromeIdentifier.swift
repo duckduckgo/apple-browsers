@@ -65,7 +65,7 @@ extension WKWebExtension {
     /// Unpacked extensions and our own bundled ones have no `key`, and neither has a Chrome
     /// identity to claim.
     var chromeExtensionIdentifier: String? {
-        guard let key = manifest[ChromeExtensionIdentity.manifestKey] as? String,
+        guard let key = cachedManifest[ChromeExtensionIdentity.manifestKey] as? String,
               let publicKey = Data(base64Encoded: key),
               !publicKey.isEmpty else {
             return nil

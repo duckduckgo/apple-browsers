@@ -82,6 +82,7 @@ struct SubscriptionRestoreView: View {
             }
             .frame(maxWidth: Constants.maxWidth, alignment: .center)
             .padding(Constants.viewPadding)
+            .frame(maxWidth: .infinity)
             .background(Color(designSystemColor: .background))
             .tint(Color(designSystemColor: .icons))
             

@@ -18,10 +18,24 @@
 //
 
 import Foundation
+import Subscription
 
 final class SubscriptionNavigationCoordinator: ObservableObject {
     @Published var shouldPopToSubscriptionSettings: Bool = false
     @Published var shouldPopToAppSettings: Bool = false
     @Published var shouldPushSubscriptionWebView: Bool = false
     @Published var redirectURLComponents: URLComponents?
+
+    func showSubscriptionPlans() {
+        redirectURLComponents = nil
+        shouldPushSubscriptionWebView = true
+    }
+
+    func showWinBackOffer() {
+        redirectURLComponents = SubscriptionURL.purchaseURLComponentsWithOriginAndFeaturePage(
+            origin: SubscriptionFunnelOrigin.winBackSettings.rawValue,
+            featurePage: SubscriptionURL.FeaturePage.winback
+        )
+        shouldPushSubscriptionWebView = true
+    }
 }

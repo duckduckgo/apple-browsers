@@ -35,6 +35,22 @@ enum SubscriptionSettingsViewConfiguration {
     case expired
     case activating
     case trial
+
+    init(isActive: Bool, hasEntitlements: Bool, isTrial: Bool) {
+        if !isActive {
+            // Signed in, has subscription but not active
+            self = .expired
+        } else if !hasEntitlements {
+            // Signed in, active subscription but no entitlements
+            self = .activating
+        } else if isTrial {
+            // Signed in, active subscription with entitlements
+            // Check if it's a trial or regular subscription
+            self = .trial
+        } else {
+            self = .subscribed
+        }
+    }
 }
 
 struct SubscriptionSettingsViewV2: View {
@@ -45,8 +61,6 @@ struct SubscriptionSettingsViewV2: View {
     @StateObject var viewModel: SubscriptionSettingsViewModel
     @StateObject var settingsViewModel: SettingsViewModel
     @EnvironmentObject var subscriptionNavigationCoordinator: SubscriptionNavigationCoordinator
-    var viewPlans: (() -> Void)?
-    var takeWinBackOffer: (() -> Void)?
 
     @State var isShowingStripeView = false
     @State var isShowingGoogleView = false
@@ -81,8 +95,11 @@ struct SubscriptionSettingsViewV2: View {
         optionsView
             .onFirstAppear {
                 PixelKit.fire(Pixel.Event.ddgSubscriptionSettings, frequency: .debounce(seconds: 1))
+                if configuration == .expired && settingsViewModel.state.subscription.isWinBackEligible {
+                    PixelKit.fire(Pixel.Event.subscriptionWinBackOfferSubscriptionSettingsShown)
+                }
             }
-            .task {
+            .task(id: hasActiveSubscription) {
                 await viewModel.refreshOnboardingState(hasActiveSubscription: hasActiveSubscription, isPIRAvailable: isPIRAvailable)
             }
             .onDisappear {
@@ -120,10 +137,15 @@ struct SubscriptionSettingsViewV2: View {
         .padding(.vertical, -10)
     }
 
+    private var currentConfiguration: SubscriptionSettingsViewConfiguration {
+        guard settingsViewModel.state.subscription.simulatedState == nil else { return configuration }
+        return viewModel.state.configuration ?? configuration
+    }
+
     private var configurationHeader: SubscriptionSettingsHeaderView {
-        switch configuration {
+        switch currentConfiguration {
         case .subscribed, .trial:
-            return SubscriptionSettingsHeaderView(state: .active(isTrial: configuration == .trial, status: viewModel.state.subscriptionInfo?.status, expiringDetails: viewModel.state.expiringHeaderDetails),
+            return SubscriptionSettingsHeaderView(state: .active(isTrial: currentConfiguration == .trial, status: viewModel.state.subscriptionInfo?.status, expiringDetails: viewModel.state.expiringHeaderDetails),
                                                   tierBadge: viewModel.tierBadgeToDisplay,
                                                   keepSubscription: keepSubscriptionAction,
                                                   isKeepingSubscription: viewModel.state.isKeepingSubscription)
@@ -141,17 +163,17 @@ struct SubscriptionSettingsViewV2: View {
 
     @ViewBuilder
     private var subscribedSections: some View {
-        if viewModel.state.cancelPendingDowngradeDetails != nil {
+        if hasActiveSubscription && viewModel.state.cancelPendingDowngradeDetails != nil {
             downgradeBanner
                 .listRowBackground(Color(designSystemColor: .surfaceTertiary))
         }
-        if case .setup(let onboardingProgress) = viewModel.onboardingSetupState {
+        if hasActiveSubscription, case .setup(let onboardingProgress) = viewModel.onboardingSetupState {
             onboardingSetupSection(progress: onboardingProgress)
         }
-        if viewModel.shouldShowUpgrade {
+        if hasActiveSubscription && viewModel.shouldShowUpgrade {
             upgradeSection
         }
-        if configuration == .subscribed || configuration == .expired || configuration == .trial {
+        if currentConfiguration != .activating {
             devicesSection
         }
         manageSection
@@ -223,15 +245,14 @@ struct SubscriptionSettingsViewV2: View {
         Section(header: Text(UserText.subscriptionManageTitle),
                 footer: manageSectionFooter) {
 
-            switch configuration {
+            switch currentConfiguration {
             case .subscribed, .expired, .trial:
                 viewAllPlansView
 
-                let active = viewModel.state.subscriptionInfo?.isActive ?? false
                 let isEligibleForWinBackCampaign = settingsViewModel.state.subscription.isWinBackEligible
                 SettingsCustomCell(content: {
                     if !viewModel.state.isLoadingSubscriptionInfo {
-                        if active {
+                        if hasActiveSubscription {
                             Text(viewModel.subscriptionManageButtonText)
                                 .daxBodyRegular()
                                 .foregroundColor(Color.init(designSystemColor: .accentPrimary))
@@ -253,18 +274,20 @@ struct SubscriptionSettingsViewV2: View {
                                    action: {
                     if !viewModel.state.isLoadingSubscriptionInfo {
                         Task {
-                            if active {
+                            if hasActiveSubscription {
                                 viewModel.manageSubscription()
                                 PixelKit.fire(Pixel.Event.ddgSubscriptionManagementPlanBilling, frequency: .debounce(seconds: 1))
                             } else if isEligibleForWinBackCampaign {
-                                takeWinBackOffer?()
+                                PixelKit.fire(Pixel.Event.subscriptionWinBackOfferSubscriptionSettingsCTAClicked)
+                                subscriptionNavigationCoordinator.showWinBackOffer()
                             } else {
-                                viewPlans?()
+                                subscriptionNavigationCoordinator.showSubscriptionPlans()
                             }
                         }
                     }
                 },
                                    isButton: true)
+                .disabled(hasActiveSubscription && viewModel.state.subscriptionInfo == nil)
                 .sheet(isPresented: $isShowingStripeView) {
                     if let stripeViewModel = viewModel.state.stripeViewModel {
                         SubscriptionExternalLinkView(viewModel: stripeViewModel, title: UserText.subscriptionManagePlan)
@@ -278,7 +301,7 @@ struct SubscriptionSettingsViewV2: View {
                     )
                 }
 
-                if viewModel.isEligibleToCancel {
+                if hasActiveSubscription && viewModel.isEligibleToCancel {
                     cancelSubscriptionView
                 }
 
@@ -296,7 +319,7 @@ struct SubscriptionSettingsViewV2: View {
 
     @ViewBuilder
     var viewAllPlansView: some View {
-        if viewModel.shouldShowViewAllPlans {
+        if hasActiveSubscription && viewModel.shouldShowViewAllPlans {
             SettingsCustomCell(content: {
                 Text(UserText.subscriptionViewAllPlans)
                     .daxBodyRegular()
@@ -362,12 +385,11 @@ struct SubscriptionSettingsViewV2: View {
     }
 
     private var manageSectionFooter: some View {
-        let isExpired = !(viewModel.state.subscriptionInfo?.isActive ?? false)
-        return  Group {
-            if isExpired {
-                EmptyView()
-            } else {
+        Group {
+            if hasActiveSubscription {
                 Text(viewModel.state.subscriptionDetails)
+            } else {
+                EmptyView()
             }
         }
     }
@@ -766,7 +788,7 @@ extension SubscriptionSettingsViewV2 {
 
     /// An expired or still-activating subscription has nothing left to set up.
     private var hasActiveSubscription: Bool {
-        configuration == .subscribed || configuration == .trial
+        currentConfiguration == .subscribed || currentConfiguration == .trial
     }
 
     /// Unavailable customers get a four-item checklist instead of a row they could never tick.

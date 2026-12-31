@@ -47,6 +47,7 @@ final class SubscriptionSettingsViewModel: ObservableObject {
     private let userScriptsDependencies: DefaultScriptSourceProvider.Dependencies
     private var signOutObserver: Any?
     private var subscriptionChangeObserver: Any?
+    private var entitlementsChangeObserver: Any?
     private let featureFlagger: FeatureFlagger
     let internalUserDecider: InternalUserDecider
     let wideEvent: WideEventManaging
@@ -77,6 +78,7 @@ final class SubscriptionSettingsViewModel: ObservableObject {
         var isShowingUpgradeView: Bool = false
         var pendingUpgradeTier: String?
         var subscriptionInfo: DuckDuckGoSubscription?
+        var configuration: SubscriptionSettingsViewConfiguration?
         var isLoadingSubscriptionInfo: Bool = false
         var isKeepingSubscription: Bool = false
         var cancelPendingDowngradeDetails: String?
@@ -387,12 +389,17 @@ final class SubscriptionSettingsViewModel: ObservableObject {
                 Logger.subscription.log("No subscription available — resetting subscription state")
                 state.isLoadingSubscriptionInfo = false
                 state.subscriptionInfo = nil
+                state.configuration = .activating
                 state.subscriptionDetails = ""
                 state.expiringHeaderDetails = nil
                 state.cancelPendingDowngradeDetails = nil
                 return false
             }
+            let entitlements = await subscriptionManager.getAllEntitlementStatus()
             state.isLoadingSubscriptionInfo = false
+            state.configuration = SubscriptionSettingsViewConfiguration(isActive: subscription.isActive,
+                                                                        hasEntitlements: entitlements != .empty,
+                                                                        isTrial: subscription.hasActiveTrialOffer)
             updateSubscriptionsStatusMessage(subscription: subscription,
                                              date: subscription.expiresOrRenewsAt,
                                              product: subscription.productId,
@@ -555,6 +562,12 @@ final class SubscriptionSettingsViewModel: ObservableObject {
         }
 
         subscriptionChangeObserver = NotificationCenter.default.addObserver(forName: .subscriptionDidChange, object: nil, queue: .main) { [weak self] _ in
+            Task { [weak self] in
+                _ = await self?.fetchAndUpdateSubscriptionDetails(forceRefresh: false, loadingIndicator: false)
+            }
+        }
+
+        entitlementsChangeObserver = NotificationCenter.default.addObserver(forName: .entitlementsDidChange, object: nil, queue: .main) { [weak self] _ in
             Task { [weak self] in
                 _ = await self?.fetchAndUpdateSubscriptionDetails(forceRefresh: false, loadingIndicator: false)
             }
@@ -762,8 +775,9 @@ final class SubscriptionSettingsViewModel: ObservableObject {
     }
 
     deinit {
-        signOutObserver = nil
-        subscriptionChangeObserver = nil
+        [signOutObserver, subscriptionChangeObserver, entitlementsChangeObserver]
+            .compactMap { $0 }
+            .forEach { NotificationCenter.default.removeObserver($0) }
     }
 }
 

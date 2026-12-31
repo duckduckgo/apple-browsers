@@ -175,7 +175,7 @@ jobs:
 
     # The same commands as the fix in ios_run_ui_test.yml.
     - name: Start the system passcode screen
-      if: matrix.arm == 'fixed'
+      if: matrix.arm == 'fixed' && matrix.device == 'iphone'
       env:
         SIMULATOR_UDID: ${{ steps.simulator.outputs.udid }}
       run: |

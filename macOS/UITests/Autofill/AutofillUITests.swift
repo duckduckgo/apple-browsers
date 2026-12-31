@@ -83,117 +83,16 @@ final class AutofillUITests: UITestCase {
     }
 }
 
-// MARK: - Local autofill test pages and helpers
-
-private enum AutofillTestPage {
-    case login
-    case signUp
-
-    var url: URL {
-        UITests.simpleServedPage(titled: title, body: body)
-    }
-
-    var title: String {
-        switch self {
-        case .login: "Autofill login"
-        case .signUp: "Autofill sign up"
-        }
-    }
-
-    // Submitting keeps the page loaded, so the save and update popovers have a form to come from
-    private var body: String {
-        switch self {
-        case .login:
-            """
-            <form id="login" onsubmit="event.preventDefault(); document.title = 'Signed in';">
-              <label for="email">Email</label>
-              <input id="email" type="email" autocomplete="username">
-              <label for="password">Password</label>
-              <input id="password" type="password" autocomplete="current-password">
-              <button type="submit">Sign in</button>
-            </form>
-            """
-        case .signUp:
-            """
-            <form id="signup" onsubmit="event.preventDefault(); document.title = 'Signed up';">
-              <label for="email">Email</label>
-              <input id="email" type="email" autocomplete="email">
-              <label for="password">Password</label>
-              <input id="password" type="password" autocomplete="new-password" passwordrules="minlength: 5; maxlength: 10">
-              <label for="password-2">Password Confirmation</label>
-              <input id="password-2" type="password" autocomplete="new-password" passwordrules="minlength: 5; maxlength: 10">
-              <button type="submit">Sign up</button>
-            </form>
-            """
-        }
-    }
-}
+// MARK: - Helpers only these tests use; the shared ones are in AutofillTestHelpers.swift
 
 private extension XCUIApplication {
-
-    var savePasswordPopoverTitle: XCUIElement {
-        popovers.staticTexts["Save password in DuckDuckGo?"]
-    }
 
     var updatePasswordPopoverTitle: XCUIElement {
         popovers.staticTexts["Update password?"]
     }
 
-    var autofillEmailTextField: XCUIElement {
-        windows.firstMatch.webViews.firstMatch.textFields["Email"].firstMatch
-    }
-
-    var autofillPasswordTextField: XCUIElement {
-        windows.firstMatch.webViews.firstMatch.secureTextFields["Password"].firstMatch
-    }
-
-    func resetAutofillData() {
-        revealDebugMenuItem(AccessibilityIdentifiers.debugMenuResetSecureVaultData, in: AccessibilityIdentifiers.debugMenuResetData)
-            .clickAfterExistenceTestSucceeds()
-    }
-
-    func openAutofillTestPage(_ page: AutofillTestPage) {
-        activateAddressBar()
-        openURL(page.url, waitForWebViewAccessibilityLabel: page.title)
-    }
-
-    func submitSignUpForm() {
-        windows.firstMatch.webViews.firstMatch.buttons["Sign up"].firstMatch.click()
-    }
-
     func submitLoginForm() {
         windows.firstMatch.webViews.firstMatch.buttons["Sign in"].firstMatch.click()
-    }
-
-    func signIn(email: String, password: String) {
-        windows.firstMatch.webViews.firstMatch.tap()
-        autofillEmailTextField.click()
-        autofillEmailTextField.typeText(email)
-        typeKey("\t", modifierFlags: [])
-        typeText(password)
-        submitLoginForm()
-    }
-
-    func saveCredentialsFromPopover() {
-        XCTAssertTrue(
-            savePasswordPopoverTitle.waitForExistence(timeout: UITests.Timeouts.elementExistence),
-            "The Save password popover didn't appear after signing in."
-        )
-        popovers.buttons["Save"].click()
-        XCTAssertTrue(
-            savePasswordPopoverTitle.waitForNonExistence(timeout: UITests.Timeouts.elementExistence),
-            "The Save password popover didn't close after saving."
-        )
-    }
-
-    func fillLoginUsingAutofill(email: String) {
-        windows.firstMatch.webViews.firstMatch.tap()
-        autofillEmailTextField.click()
-        clickAutofillDropdownButton(titleBeginningWith: email)
-        XCTAssertTrue(
-            autofillEmailTextField.wait(for: \.value, equals: email, timeout: UITests.Timeouts.elementExistence),
-            "Autofill didn't fill the email field."
-        )
     }
 
     // The dropdown is a child window with its own web view, so its buttons aren't inside the page's web view,

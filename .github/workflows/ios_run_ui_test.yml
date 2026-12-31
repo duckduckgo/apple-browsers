@@ -131,7 +131,9 @@ jobs:
 
     # iOS gives its passcode screen 5 seconds to start, then fails the app's request without showing a prompt.
     # The first start on a new simulator can take longer than that, so start it before the tests.
+    # No iPad test authenticates, and the service does not stay running there.
     - name: Start the system passcode screen
+      if: inputs.device == 'iphone'
       env:
         SIMULATOR_UDID: ${{ steps.simulator-logging.outputs.simulator-udid }}
       run: |

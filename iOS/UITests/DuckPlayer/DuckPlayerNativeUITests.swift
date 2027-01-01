@@ -407,20 +407,27 @@ final class DuckPlayerNativeUITests: UITestCase {
         let resultURL = app.webViews.links.matching(NSPredicate(format: "label ENDSWITH %@", "watch?v=\(videoID)")).firstMatch
         let retryLink = app.webViews.otherElements["Retry search without quotes:"].links["\(videoTitle) site:youtube.com"].firstMatch
 
-        // Search sometimes finishes with no results for this query. Follow that page's own retry link once, within the same time limit.
-        let listsVideoOrRetry = NSPredicate { _, _ in resultURL.exists || retryLink.isHittableInAppWindow(in: self.app) }
-        while remaining > 0, app.wait(for: listsVideoOrRetry, timeout: remaining), !resultURL.exists {
-            let noResultsPage = app.screenshot()
-            // The page can change during the screenshot, so check again right before tapping.
-            guard retryLink.isHittableInAppWindow(in: app), !resultURL.exists, remaining > 0 else { continue }
-            retryLink.tap()
-            recordObservation("OBSERVED: Retrying the No results found search once without quotes", screenshot: noResultsPage)
-            break
+        // A result counts only if its lookup finishes in time. Keep that answer, because looking it up again could finish too late.
+        func findsVideoInTime() -> Bool { resultURL.exists && remaining > 0 }
+        var listsVideo = findsVideoInTime()
+        var hasRetried = false
+        while !listsVideo, remaining > 0 {
+            // Search sometimes finishes with no results for this query. Follow that page's own retry link once, within the same time limit.
+            if !hasRetried, retryLink.isHittableInAppWindow(in: app) {
+                let noResultsPage = app.screenshot()
+                // The page can change during the screenshot, so check again right before tapping.
+                let canStillRetry = retryLink.isHittableInAppWindow(in: app)
+                listsVideo = findsVideoInTime()
+                guard canStillRetry, !listsVideo, remaining > 0 else { continue }
+                retryLink.tap()
+                hasRetried = true
+                recordObservation("OBSERVED: Retrying the No results found search once without quotes", screenshot: noResultsPage)
+            } else {
+                RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.1))
+            }
+            listsVideo = findsVideoInTime()
         }
-        XCTAssertTrue(
-            resultURL.waitForExistence(timeout: remaining) && remaining > 0,
-            "Search did not list watch?v=\(videoID) within \(timeout)s."
-        )
+        XCTAssertTrue(listsVideo, "Search did not list watch?v=\(videoID) within \(timeout)s.")
         let titleLinks = app.webViews.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", videoTitle)).allElementsBoundByIndex
         let titleBelowWatchURL = titleLinks
             .filter { $0.frame.minY >= resultURL.frame.maxY }

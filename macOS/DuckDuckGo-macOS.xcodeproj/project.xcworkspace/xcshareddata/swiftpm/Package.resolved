@@ -1,5 +1,5 @@
 {
-  "originHash" : "2037d6fbabef5962b9a6241c7f7213d63e1a06618897a228ce76bc552e4c554e",
+  "originHash" : "1b5808b1deddd4fbdb0781c8a3770b0f396f1252958316aabe0444944011c987",
   "pins" : [
     {
       "identity" : "apple-toolbox",
@@ -114,8 +114,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/sparkle-project/Sparkle.git",
       "state" : {
-        "revision" : "bef2743ccad93e1c04e70c44cd80252d90d2637f",
-        "version" : "2.11.0"
+        "revision" : "436ee087635f9632a2337e3f8ad0d91a6daeff65",
+        "version" : "2.11.2"
       }
     },
     {

@@ -36,6 +36,12 @@ final class TabBarScrollView: NSScrollView {
         set { super.horizontalScroller = newValue }
     }
 
+    /// Overrides a private AppKit setter. In full screen, AppKit covers the part of a scroll view that is under the
+    /// titlebar, and with Reduce Transparency on that cover is opaque. The tab bar is inside the titlebar, not under
+    /// it, so the cover would hide the tabs.
+    @objc(setFullScreenTitlebarOverlayHeight:)
+    private func ignoreFullScreenTitlebarOverlayHeight(_ height: CGFloat) {}
+
 }
 
 extension TabBarScrollView {

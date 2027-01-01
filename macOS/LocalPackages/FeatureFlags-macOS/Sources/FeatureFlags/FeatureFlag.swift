@@ -430,10 +430,6 @@ public enum FeatureFlag: String, CaseIterable {
     /// https://app.asana.com/1/137249556945/project/1208671677432066/task/1215275657171787
     case aiChatOmnibarSubscriptionUpsell
 
-    /// Enables attaching content from multiple open tabs to the Duck.ai omnibar (address bar) chat.
-    /// https://app.asana.com/1/137249556945/task/1214804748957575?focus=true
-    case aiChatOmnibarAttachMoreTabs
-
     /// https://app.asana.com/1/137249556945/task/1213316822018797
     case aiChatSidebarResizable
 
@@ -1011,8 +1007,6 @@ extension FeatureFlag: FeatureFlagDescribing {
             Config(defaultValue: .enabled, source: .remoteReleasable(AIChatSubfeature.omnibarWebSearch), category: .duckAI)
         case .aiChatOmnibarSubscriptionUpsell:
             Config(defaultValue: .enabled, source: .remoteReleasable(AIChatSubfeature.omnibarSubscriptionUpsell), category: .duckAI)
-        case .aiChatOmnibarAttachMoreTabs:
-            Config(defaultValue: .enabled, source: .remoteReleasable(AIChatSubfeature.omnibarAttachMoreTabs), category: .duckAI)
         case .aiChatSidebarResizable:
             Config(defaultValue: .enabled, source: .remoteReleasable(AIChatSubfeature.sidebarResizable), category: .duckAI)
         case .aiChatNtpRecentChats:

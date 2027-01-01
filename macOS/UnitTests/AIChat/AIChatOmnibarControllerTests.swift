@@ -1005,7 +1005,7 @@ final class AIChatOmnibarControllerTests: XCTestCase {
 
     func testWhenSubmitWithTabAttachmentsAtCap_ThenSubmitProceeds() async {
         // At exactly the cap (3, not over), submit must proceed even with the picker enabled.
-        featureFlagger.enabledFeatureFlags = [.aiChatPageContext, .aiChatOmnibarAttachMoreTabs]
+        featureFlagger.enabledFeatureFlags = [.aiChatPageContext]
         controller.toggleTabAttachment(makeTabAttachment(id: "tab-1"))
         controller.toggleTabAttachment(makeTabAttachment(id: "tab-2"))
         controller.toggleTabAttachment(makeTabAttachment(id: "tab-3"))
@@ -3547,9 +3547,8 @@ final class AIChatOmnibarControllerTests: XCTestCase {
         XCTAssertTrue(controller.isSuggestionsEnabled, "The address bar must be unaffected")
     }
 
-    func testWhenSurfaceIsPromptBarThenTheTabPickerStaysOffEvenWithBothFlagsOn() {
+    func testWhenSurfaceIsPromptBarThenTheTabPickerStaysOffEvenWithThePageContextFlagOn() {
         featureFlagger.featuresStub[FeatureFlag.aiChatPageContext.rawValue] = true
-        featureFlagger.featuresStub[FeatureFlag.aiChatOmnibarAttachMoreTabs.rawValue] = true
         let promptBarController = makePromptBarController(draftStore: EphemeralPromptDraftStore())
 
         XCTAssertFalse(promptBarController.isOmnibarTabPickerEnabled)

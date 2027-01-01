@@ -401,9 +401,9 @@ final class AIChatOmnibarTextContainerViewController: NSViewController, ThemeUpd
     /// and presents (or dismisses) the mention picker panel accordingly. The detector itself
     /// is in `AIChatMentionTokenDetector`; this method only does the panel-lifecycle glue.
     private func updateMentionTokenDetection() {
-        // Gate on the same `isOmnibarTabPickerEnabled` feature flag the "Add Page Content"
+        // Gate on the same `isOmnibarTabPickerEnabled` check the "Add Page Content"
         // submenu uses. Without this, a user typing `@` in the omnibar would see the picker
-        // regardless of the `aiChatOmnibarAttachMoreTabs` rollout state. Dismissing any
+        // even when `aiChatPageContext` is off. Dismissing any
         // already-presented picker too, so a remote flag flip-off while the panel is on
         // screen tears it down on the next text edit / selection change. `?.` so the
         // dismiss-only paths below don't lazy-allocate the coordinator when it was never

@@ -63,8 +63,9 @@ final class OverlayWindowPresenter {
             // Keep the browser window key for Password AutoFill during system prompts.
             revealPassiveWindow(overlayWindow)
         case .interactive:
-            finishPendingHide()
-            overlayWindow.makeKeyAndVisible()
+            revealPassiveWindow(overlayWindow)
+            // In the simulator, `makeKeyAndVisible()` on the already visible cover briefly showed the browser behind it.
+            overlayWindow.makeKey()
             mainWindow.isHidden = true
             didHideMainWindow = true
         }

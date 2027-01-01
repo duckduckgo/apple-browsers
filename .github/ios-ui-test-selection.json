@@ -1,19 +1,64 @@
 {
   "sync": "SyncEndToEndUITests",
   "standard": {
-    "ApplicationLockUITests": [
-      "testWhenApplicationLockIsEnabledThenRelaunchRequiresAuthenticationUntilLockIsDisabled"
+    "AppLaunchUITests": [
+      "testAppLaunchesIntoBrowser",
+      "testRegularToolbarReadyWithoutKeyboard",
+      "testRegularAddressEditingDismissesKeyboard",
+      "testFloatingToolbarReadyWithoutKeyboard",
+      "testFloatingAddressEditingDismissesKeyboard",
+      "testRegularContextMenusKeepBrowserControlsVisible",
+      "testFloatingContextMenusKeepBrowserControlsVisible",
+      "testReadinessRejectsMissingAndDisabledControlsWithoutTapping",
+      "testReadinessInPortraitAndLandscape",
+      "testSlideToDeleteRequiresCompletedDrag",
+      "testSlideToDeleteDisabledKeepsDeleteAllButton",
+      "testSlideToDeleteLandscapeModalWidthAndRotation",
+      "testAutoClearOnRelaunchShowsNewTabInTabSwitcher"
     ],
-    "PasswordAutofillUITests": [
-      "testGeneratedPasswordCanBeSavedAndAutofilledIntoStandardAndMultistepForms"
+    "BookmarksUITests": [
+      "testWhenPageIsBookmarkedThenItCanBeOpenedAndDeleted",
+      "testWhenBookmarkIsMovedThroughNestedFoldersThenItCanBeDeletedWithItsFolders",
+      "testWhenAllTabsAreBookmarkedThenTheirFolderCanBeDeleted",
+      "testWhenFolderIsRemovedFromBookmarksEditThenItCanBeDeleted",
+      "testWhenTwoTabsAreBookmarkedThenBothAppearInBookmarks"
     ],
-    "PasswordAuthenticationUITests": [
-      "testWhenPasswordVaultIsReopenedThenDeviceAuthenticationIsRequired",
-      "testWhenAppReturnsFromBackgroundBeforeOpeningPasswordVaultThenAuthenticationIsRequired",
-      "testWhenPasswordVaultReturnsFromBackgroundThenDeviceAuthenticationIsRequired"
+    "BrowsingUITests": [
+      "testWhenURLIsEnteredThenPageLoads",
+      "testWhenPageLoadsThenRefreshBecomesAvailable"
     ],
-    "PasswordManagementUITests": [
-      "testPasswordCanBeCreatedViewedEditedSearchedAndDeleted"
+    "DownloadsUITests": [
+      "testWhenDownloadIsInProgressThenItShowsProgressAndCanBeCancelled",
+      "testWhenDownloadCompletesThenItCanBeSharedPreviewedAndDeleted",
+      "testWhenARFileIsOpenedThenItIsPreviewedInQuickLook"
+    ],
+    "FavoritesUITests": [
+      "testWhenPageIsFavoritedThenItCanBeOpenedFromNewTabAndRemoved"
+    ],
+    "GlobalPrivacyControlUITests": [
+      "testGPCPreferencePersistsAfterReopeningAndRelaunching"
+    ],
+    "KeyboardSettingsUITests": [
+      "testKeyboardPreferencesPersistAfterReopeningAndRelaunching"
+    ],
+    "TabManagementUITests": [
+      "testWhenTabsAreCreatedSwitchedAndClosedThenRemainingTabIsPreserved",
+      "testWhenBackIsTappedInChildTabThenChildClosesAndParentIsSelected",
+      "testWhenTabSwitcherStyleIsChangedThenGridAndListLayoutsAreApplied",
+      "testWhenTabsAreSelectedThenSelectionStateUpdatesAndSelectedTabCanBeClosed",
+      "testWhenTabIsLongPressedThenSelectionModeStartsWithThatTabSelected"
+    ],
+    "TabSuggestionsUITests": [
+      "testWhenOpenTabSuggestionIsSelectedThenExistingTabIsShown",
+      "testWhenOpenTabSuggestionIsSelectedFromNewTabThenEmptyTabIsRemoved"
+    ],
+    "UnprotectedSitesUITests": [
+      "testWhenProtectionIsDisabledForSiteThenItIsListedAndRemovingItRestoresProtection"
+    ],
+    "WidgetsUITests": [
+      "testWhenWidgetGalleryIsOpenedThenEveryDuckDuckGoWidgetIsListed",
+      "testWhenSearchWidgetIsTappedThenAppOpensReadyToSearch",
+      "testWhenFavoriteIsSavedThenFavoritesWidgetShowsIt"
     ]
   }
 }

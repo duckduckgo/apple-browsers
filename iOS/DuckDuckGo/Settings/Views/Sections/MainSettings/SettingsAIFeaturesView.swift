@@ -209,6 +209,7 @@ private extension AIFeaturesSettingsRowProviding {
                 selectedOption: viewModel.defaultOmnibarModeBinding
             )
             .transition(.opacity.combined(with: .move(edge: .top)))
+            .accessibilityIdentifier("Settings.AIFeatures.TogglePosition")
         }
     }
 

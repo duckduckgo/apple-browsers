@@ -86,6 +86,8 @@ final class DuckPlayerNativeUITests: UITestCase {
             "featureFlags.duckPlayerNativeUI": true,
             // This feature's "Hide the toolbars" tip is a popover. While it's open, the app can't present the player sheet.
             "featureFlags.hideToolbarsMenuItem": false,
+            // On a reused device, the App Store rating dialog can open over search results.
+            "featureFlags.appRatingPrompt": false,
             "privacyConfig.features": ["duckPlayer": "enabled"],
         ]) { _, featureValue in featureValue }
     }
@@ -400,18 +402,23 @@ final class DuckPlayerNativeUITests: UITestCase {
 
     private func openSerpWatchResult() {
         let deadline = ProcessInfo.processInfo.systemUptime + timeout
+        var remaining: TimeInterval { max(0, deadline - ProcessInfo.processInfo.systemUptime) }
         // Like the pinned pattern, the label must end with the video ID. Other page text can mention the same URL.
         let resultURL = app.webViews.links.matching(NSPredicate(format: "label ENDSWITH %@", "watch?v=\(videoID)")).firstMatch
         let retryLink = app.webViews.otherElements["Retry search without quotes:"].links["\(videoTitle) site:youtube.com"].firstMatch
 
         // Search sometimes finishes with no results for this query. Follow that page's own retry link once, within the same time limit.
-        let listsVideoOrRetry = NSPredicate { _, _ in resultURL.exists || retryLink.exists }
-        if app.wait(for: listsVideoOrRetry, timeout: timeout), !resultURL.exists {
-            recordObservation("OBSERVED: Retrying the No results found search once without quotes")
-            retryLink.tapWhenHittable(in: app)
+        let listsVideoOrRetry = NSPredicate { _, _ in resultURL.exists || retryLink.isHittableInAppWindow(in: self.app) }
+        while remaining > 0, app.wait(for: listsVideoOrRetry, timeout: remaining), !resultURL.exists {
+            let noResultsPage = app.screenshot()
+            // The page can change during the screenshot, so check again right before tapping.
+            guard retryLink.isHittableInAppWindow(in: app), !resultURL.exists, remaining > 0 else { continue }
+            retryLink.tap()
+            recordObservation("OBSERVED: Retrying the No results found search once without quotes", screenshot: noResultsPage)
+            break
         }
         XCTAssertTrue(
-            resultURL.waitForExistence(timeout: max(0, deadline - ProcessInfo.processInfo.systemUptime)),
+            resultURL.waitForExistence(timeout: remaining) && remaining > 0,
             "Search did not list watch?v=\(videoID) within \(timeout)s."
         )
         let titleLinks = app.webViews.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", videoTitle)).allElementsBoundByIndex
@@ -450,9 +457,9 @@ final class DuckPlayerNativeUITests: UITestCase {
     }
 
     /// Keeps a named screenshot in the test results, even when the test passes.
-    private func recordObservation(_ name: String) {
+    private func recordObservation(_ name: String, screenshot earlierScreenshot: XCUIScreenshot? = nil) {
         XCTContext.runActivity(named: name) { activity in
-            let screenshot = XCTAttachment(screenshot: app.screenshot())
+            let screenshot = XCTAttachment(screenshot: earlierScreenshot ?? app.screenshot())
             screenshot.name = name
             screenshot.lifetime = .keepAlways
             activity.add(screenshot)

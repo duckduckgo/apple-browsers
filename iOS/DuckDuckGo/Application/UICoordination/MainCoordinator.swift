@@ -772,6 +772,10 @@ final class MainCoordinator {
         controller.segueToDuckDuckGoSubscription(origin: origin)
     }
 
+    func segueToSubscriptionSettings() {
+        controller.segueToSubscriptionSettings()
+    }
+
     func segueToSubscriptionWelcome() {
         controller.segueToSubscriptionWelcome()
     }

@@ -349,6 +349,14 @@ extension MainViewController {
         }, deepLinkTarget: .restoreFlow)
     }
 
+    func segueToSubscriptionSettings() {
+        Logger.lifecycle.debug(#function)
+        hideAllHighlightsIfNeeded()
+        launchSettings(completion: {
+            $0.triggerDeepLinkNavigation(to: .subscriptionSettings)
+        }, deepLinkTarget: .subscriptionSettings)
+    }
+
     func segueToSubscriptionWelcome() {
         Logger.lifecycle.debug(#function)
         hideAllHighlightsIfNeeded()

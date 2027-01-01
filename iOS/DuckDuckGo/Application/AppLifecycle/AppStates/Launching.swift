@@ -514,6 +514,8 @@ struct Launching: LaunchingHandling {
             }
         )
 
+        TakeABreakReminderScheduler.shared.startObservingSubscriptionChanges()
+
         let vpnService = VPNService(mainCoordinator: mainCoordinator,
                                     notificationServiceManager: notificationServiceManager,
                                     onboardingActivationRecorder: SubscriptionOnboardingActivationRecorder(

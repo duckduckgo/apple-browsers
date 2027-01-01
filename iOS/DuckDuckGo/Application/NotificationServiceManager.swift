@@ -92,6 +92,16 @@ final class NotificationServiceManager: NSObject, NotificationServiceManaging {
 
         guard response.actionIdentifier == UNNotificationDefaultActionIdentifier else { return }
 
+        if id == TakeABreakReminderScheduler.notificationIdentifier {
+            Task { [mainCoordinator] in
+                await TakeABreakResubscriber.shared.showPlan(
+                    onAlreadySubscribed: { mainCoordinator.segueToSubscriptionSettings() },
+                    onOpenPlans: { mainCoordinator.segueToDuckDuckGoSubscription(origin: nil) }
+                )
+            }
+            return
+        }
+
         if Self.handleSyncNotification(request: response.notification.request, handleAppAction: handleAppAction) { return }
 
         switch id {

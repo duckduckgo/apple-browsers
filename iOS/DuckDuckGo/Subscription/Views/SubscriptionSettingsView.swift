@@ -310,11 +310,11 @@ struct SubscriptionSettingsViewV2: View {
 
     var cancelSubscriptionView: some View {
         SettingsCustomCell(content: {
-            Text(UserText.subscriptionCancelSubscription)
+            Text(verbatim: "Cancel Subscription (test take a break)")
                 .daxBodyRegular()
                 .foregroundColor(Color(designSystemColor: .accentPrimary))
         },
-                           action: { startCancellationFlow() },
+                           action: { showTakeABreakFlow() },
                            disclosureIndicator: true,
                            isButton: true)
     }
@@ -748,6 +748,14 @@ extension SubscriptionSettingsViewV2 {
                 pirScreen: { pirDestination }) else { return }
             onboardingFlow = flow
         }
+    }
+
+    private func showTakeABreakFlow() {
+        let context = settingsViewModel.subscriptionFlowContext
+        let controller = TakeABreakViewController(subscriptionManager: context.subscriptionManager,
+                                                  scheduler: .shared,
+                                                  containerViewModel: SubscriptionContainerViewFactory.makeCancellationFlowViewModel(context: context))
+        UIApplication.shared.firstKeyWindow?.rootViewController?.topPresentedViewController.present(controller, animated: true)
     }
 
     func startCancellationFlow() {

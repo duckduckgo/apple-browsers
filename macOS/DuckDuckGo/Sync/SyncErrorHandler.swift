@@ -432,6 +432,9 @@ extension SyncErrorHandler: SyncErrorHandling {
             default:
                 break
             }
+        case .unexpectedStatusCode(429) where modelType == .aiChats:
+            // Chat endpoints throttle by cost. The pending delete or update stays queued and is retried on the next sync cycle.
+            PixelKit.fire(modelType.tooManyRequestsPixel, frequency: .legacyDailyNoSuffix)
         case .unexpectedStatusCode(418), .unexpectedStatusCode(429):
             syncIsPaused(errorType: .tooManyRequests)
             PixelKit.fire(modelType.tooManyRequestsPixel, frequency: .legacyDailyNoSuffix)

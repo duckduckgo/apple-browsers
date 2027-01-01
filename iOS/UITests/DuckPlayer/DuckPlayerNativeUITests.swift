@@ -413,7 +413,7 @@ final class DuckPlayerNativeUITests: UITestCase {
         // The link or window can disappear at any moment. Reading a frame directly would then fail the test, but a snapshot only throws.
         func canRetry() -> Bool {
             func isValid(_ frame: CGRect) -> Bool {
-                !frame.isEmpty && [frame.minX, frame.minY, frame.width, frame.height].allSatisfy(\.isFinite)
+                !frame.isEmpty && !frame.isInfinite && [frame.minX, frame.minY, frame.width, frame.height].allSatisfy(\.isFinite)
             }
             guard retryLink.exists,
                   let window = try? app.windows.firstMatch.snapshot(), isValid(window.frame),

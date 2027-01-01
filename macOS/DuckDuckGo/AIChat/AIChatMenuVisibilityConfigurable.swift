@@ -56,7 +56,7 @@ protocol AIChatMenuVisibilityConfigurable {
 
     /// This property determines whether websites should automatically send page context to the AI Chat sidebar.
     ///
-    /// - Returns: `true` if AI Chat should open in the sidebar; otherwise, `false`.
+    /// - Returns: `true` if AI features and the `aiChatPageContext` feature flag are enabled; otherwise, `false`.
     var shouldAutomaticallySendPageContext: Bool { get }
 
     /// This property is used for telemetry.
@@ -149,10 +149,7 @@ final class AIChatMenuConfiguration: AIChatMenuVisibilityConfigurable {
     }
 
     var shouldAutomaticallySendPageContext: Bool {
-        guard shouldDisplayAnyAIChatFeature, featureFlagger.isFeatureOn(.aiChatPageContext) else {
-            return false
-        }
-        return featureFlagger.isFeatureOn(.aiChatPageContextAutoAttach) || storage.shouldAutomaticallySendPageContext
+        shouldDisplayAnyAIChatFeature && featureFlagger.isFeatureOn(.aiChatPageContext)
     }
 
     var shouldAutomaticallySendPageContextTelemetryValue: Bool? {
@@ -178,7 +175,6 @@ final class AIChatMenuConfiguration: AIChatMenuVisibilityConfigurable {
             storage.showShortcutInAddressBarPublisher.removeDuplicates().eraseToAnyPublisher(),
             storage.showShortcutInAddressBarWhenTypingPublisher.removeDuplicates().eraseToAnyPublisher(),
             storage.openAIChatInSidebarPublisher.removeDuplicates().eraseToAnyPublisher(),
-            storage.shouldAutomaticallySendPageContextPublisher.removeDuplicates().eraseToAnyPublisher(),
             storage.showSearchAndDuckAITogglePublisher.removeDuplicates().eraseToAnyPublisher(),
         ]
 

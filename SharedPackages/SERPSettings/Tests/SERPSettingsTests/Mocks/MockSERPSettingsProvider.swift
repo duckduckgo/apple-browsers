@@ -131,7 +131,6 @@ final class MockAIChatPreferencesStorage: AIChatPreferencesStorage {
     private let showShortcutInAddressBarSubject = PassthroughSubject<Bool, Never>()
     private let showShortcutInAddressBarWhenTypingSubject = PassthroughSubject<Bool, Never>()
     private let openAIChatInSidebarSubject = PassthroughSubject<Bool, Never>()
-    private let shouldAutomaticallySendPageContextSubject = PassthroughSubject<Bool, Never>()
     private let showSearchAndDuckAIToggleSubject = PassthroughSubject<Bool, Never>()
 
     var isAIFeaturesEnabled: Bool = false
@@ -162,11 +161,6 @@ final class MockAIChatPreferencesStorage: AIChatPreferencesStorage {
     var openAIChatInSidebar: Bool = false
     var openAIChatInSidebarPublisher: AnyPublisher<Bool, Never> {
         openAIChatInSidebarSubject.eraseToAnyPublisher()
-    }
-
-    var shouldAutomaticallySendPageContext: Bool = false
-    var shouldAutomaticallySendPageContextPublisher: AnyPublisher<Bool, Never> {
-        shouldAutomaticallySendPageContextSubject.eraseToAnyPublisher()
     }
 
     var showSearchAndDuckAIToggle: Bool = true
@@ -202,7 +196,6 @@ final class MockAIChatPreferencesStorage: AIChatPreferencesStorage {
         showShortcutInAddressBar = false
         showShortcutInAddressBarWhenTyping = false
         openAIChatInSidebar = false
-        shouldAutomaticallySendPageContext = false
         showSearchAndDuckAIToggle = true
         showSelectionTools = true
         showSelectionToolsExpanded = true

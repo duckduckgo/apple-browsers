@@ -113,7 +113,6 @@ final class UserScripts: UserScriptsProvider, ReleaseNotesUserScriptProvider {
             homepageAiChatsProvider: homepageAiChatsProvider
         )
         let aiChatHandler = AIChatUserScriptHandler(
-            storage: DefaultAIChatPreferencesStorage(),
             messageHandling: aiChatMessageHandler,
             windowControllersManager: sourceProvider.windowControllersManager,
             pixelFiring: PixelKit.shared,

@@ -30,7 +30,7 @@
             },
             {
                 "key": "automaticPageContext",
-                "description": "Whether page context is attached automatically: the AI Features setting, or always true when the aiChatPageContextAutoAttach feature flag is on",
+                "description": "Whether page context is attached automatically. True when AI Features are on; omitted when the page context feature flag is off",
                 "type": "boolean"
             },
             {

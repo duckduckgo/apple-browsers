@@ -69,13 +69,13 @@ struct ContextCollectionEnabledTests {
     }
 
     @available(iOS 16, macOS 13, *)
-    @Test("Suppression beats the auto-send setting", .timeLimit(.minutes(1)))
+    @Test("Suppression beats automatic page context", .timeLimit(.minutes(1)))
     func suppressionBeatsAutoSend() {
         #expect(isContextCollectionEnabled(isAutoPageContextSuppressed: true, shouldAutomaticallySendPageContext: true) == false)
     }
 
     @available(iOS 16, macOS 13, *)
-    @Test("Auto-send setting is respected when no overrides", .timeLimit(.minutes(1)))
+    @Test("Automatic page context is respected when no overrides", .timeLimit(.minutes(1)))
     func autoSendRespected() {
         #expect(isContextCollectionEnabled(shouldAutomaticallySendPageContext: true) == true)
         #expect(isContextCollectionEnabled(shouldAutomaticallySendPageContext: false) == false)
@@ -108,8 +108,7 @@ struct ContextCollectionEnabledTests {
 
 // MARK: - Auto-attach suppression Tests
 
-/// The sidebar's page-context rules under `aiChatPageContextAutoAttach`, plus the per-page behavior
-/// kept when the flag is off.
+/// When the sidebar's automatic page context is held back, and for how long.
 struct AutoPageContextSuppressionTests {
 
     @available(iOS 16, macOS 13, *)
@@ -151,8 +150,8 @@ struct AutoPageContextSuppressionTests {
     }
 
     @available(iOS 16, macOS 13, *)
-    @Test("With the flag off a remove lasts only until the next navigation", .timeLimit(.minutes(1)))
-    func removeWithoutFlagIsPerPage() {
+    @Test("Removing a linked page lasts only until the next navigation", .timeLimit(.minutes(1)))
+    func removingLinkedPageIsPerPage() {
         var suppression = AutoPageContextSuppression()
         suppression.userRemovedContext(keepAcrossNavigation: false)
         #expect(suppression.suppressesAutoAttach == true)
@@ -191,26 +190,20 @@ struct CollectWhileChatOpenTests {
     @Test("Automatic collects skip tabs without an open chat", .timeLimit(.minutes(1)))
     func automaticCollectSkipsClosedChat() {
         for trigger in [PageContextExtractionTrigger.navigation, .auto, .tabContent] {
-            #expect(Extension.shouldCollect(trigger: trigger, isChatOpen: false, collectsOnlyWhileChatOpen: true) == false)
+            #expect(Extension.shouldCollect(trigger: trigger, isChatOpen: false) == false)
         }
     }
 
     @available(iOS 16, macOS 13, *)
     @Test("A user request collects even before the chat is open", .timeLimit(.minutes(1)))
     func userRequestAlwaysCollects() {
-        #expect(Extension.shouldCollect(trigger: .userRequest, isChatOpen: false, collectsOnlyWhileChatOpen: true) == true)
+        #expect(Extension.shouldCollect(trigger: .userRequest, isChatOpen: false) == true)
     }
 
     @available(iOS 16, macOS 13, *)
     @Test("Automatic collects run while the chat is open", .timeLimit(.minutes(1)))
     func automaticCollectRunsWithOpenChat() {
-        #expect(Extension.shouldCollect(trigger: .navigation, isChatOpen: true, collectsOnlyWhileChatOpen: true) == true)
-    }
-
-    @available(iOS 16, macOS 13, *)
-    @Test("With the flag off a closed chat still collects, as before", .timeLimit(.minutes(1)))
-    func flagOffCollectsWithClosedChat() {
-        #expect(Extension.shouldCollect(trigger: .navigation, isChatOpen: false, collectsOnlyWhileChatOpen: false) == true)
+        #expect(Extension.shouldCollect(trigger: .navigation, isChatOpen: true) == true)
     }
 }
 

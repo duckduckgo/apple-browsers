@@ -119,21 +119,6 @@ class AIChatMenuConfigurationTests: XCTestCase {
         cancellable.cancel()
     }
 
-    func testShouldAutomaticallySendPageContextPublisherValuesChangedPublisher() {
-        let expectation = self.expectation(description: "Values changed publisher should emit a value.")
-
-        let cancellable = configuration.valuesChangedPublisher.sink { value in
-            expectation.fulfill()
-        }
-
-        mockStorage.updateShouldAutomaticallySendPageContextPublisher(to: true)
-
-        waitForExpectations(timeout: 1) { error in
-            XCTAssertNil(error, "Values changed publisher did not emit a value in time.")
-        }
-        cancellable.cancel()
-    }
-
     func testShouldNotDisplayAddressBarShortcutWhenDisabled() {
         mockStorage.showShortcutInAddressBar = false
         let result = configuration.shouldDisplayAddressBarShortcut
@@ -147,7 +132,6 @@ class AIChatMenuConfigurationTests: XCTestCase {
         mockStorage.showShortcutInAddressBar = true
         mockStorage.openAIChatInSidebar = true
         mockStorage.didDisplayAIChatAddressBarOnboarding = true
-        mockStorage.shouldAutomaticallySendPageContext = true
 
         mockStorage.reset()
 
@@ -156,7 +140,6 @@ class AIChatMenuConfigurationTests: XCTestCase {
         XCTAssertFalse(mockStorage.showShortcutInAddressBar, "Address bar shortcut should be reset to false.")
         XCTAssertFalse(mockStorage.openAIChatInSidebar, "Open AI Chat in sidebar should be reset to false.")
         XCTAssertFalse(mockStorage.didDisplayAIChatAddressBarOnboarding, "Address bar onboarding popover should be reset to false.")
-        XCTAssertFalse(mockStorage.shouldAutomaticallySendPageContext, "Page Context should be reset to false.")
     }
 
     func testShouldDisplayAddressBarShortcutWhenRemoteFlagAndStorageAreTrue() {
@@ -184,54 +167,26 @@ class AIChatMenuConfigurationTests: XCTestCase {
         XCTAssertTrue(result, "Open AI Chat in sidebar should be displayed when storage is true.")
     }
 
-    func testIsPageContextPublisherPublisherWhenFeatureFlagAndStorageAreTrue() {
+    func testWhenPageContextFlagAndAIFeaturesAreOnThenPageContextIsSentAutomatically() {
         featureFlagger.featuresStub = [FeatureFlag.aiChatPageContext.rawValue: true]
-        mockStorage.shouldAutomaticallySendPageContext = true
-
-        let result = configuration.shouldAutomaticallySendPageContext
-
-        XCTAssertTrue(result, "Automatic Page Context should be enabled when storage is true.")
-    }
-
-    func testIsPageContextPublisherPublisherWhenFeatureFlagIsFalseAndStorageIsTrue() {
-        featureFlagger.featuresStub = [:]
-        mockStorage.shouldAutomaticallySendPageContext = true
-
-        let result = configuration.shouldAutomaticallySendPageContext
-
-        XCTAssertFalse(result, "Automatic Page Context should be disabled when storage is true and feature flag is disabled.")
-    }
-
-    func testIsPageContextPublisherPublisherWhenFeatureFlagIsTrueAndStorageIsFalse() {
-        featureFlagger.featuresStub = [FeatureFlag.aiChatPageContext.rawValue: true]
-        mockStorage.shouldAutomaticallySendPageContext = false
-
-        let result = configuration.shouldAutomaticallySendPageContext
-
-        XCTAssertFalse(result, "Automatic Page Context should be disabled when storage is false and feature flag is enabled.")
-    }
-
-    func testAutoAttachFlagSendsPageContextAutomaticallyWhateverTheStoredSetting() {
-        featureFlagger.featuresStub = [FeatureFlag.aiChatPageContext.rawValue: true,
-                                       FeatureFlag.aiChatPageContextAutoAttach.rawValue: true]
-        mockStorage.shouldAutomaticallySendPageContext = false
 
         XCTAssertTrue(configuration.shouldAutomaticallySendPageContext)
         XCTAssertEqual(configuration.shouldAutomaticallySendPageContextTelemetryValue, true)
     }
 
-    func testAutoAttachFlagStillRequiresThePageContextFlag() {
-        featureFlagger.featuresStub = [FeatureFlag.aiChatPageContextAutoAttach.rawValue: true]
+    func testWhenPageContextFlagIsOffThenPageContextIsNotSentAutomatically() {
+        featureFlagger.featuresStub = [FeatureFlag.aiChatPageContext.rawValue: false]
 
         XCTAssertFalse(configuration.shouldAutomaticallySendPageContext)
+        XCTAssertNil(configuration.shouldAutomaticallySendPageContextTelemetryValue)
     }
 
-    func testAutoAttachFlagStillRequiresAIFeatures() {
-        featureFlagger.featuresStub = [FeatureFlag.aiChatPageContext.rawValue: true,
-                                       FeatureFlag.aiChatPageContextAutoAttach.rawValue: true]
+    func testWhenAIFeaturesAreOffThenPageContextIsNotSentAutomatically() {
+        featureFlagger.featuresStub = [FeatureFlag.aiChatPageContext.rawValue: true]
         mockStorage.isAIFeaturesEnabled = false
 
         XCTAssertFalse(configuration.shouldAutomaticallySendPageContext)
+        XCTAssertEqual(configuration.shouldAutomaticallySendPageContextTelemetryValue, false)
     }
 
     func testShouldDisplayTranslationMenuItemWhenApplicationMenuShortcutIsEnabled() {
@@ -292,12 +247,6 @@ class MockAIChatPreferencesStorage: AIChatPreferencesStorage {
         }
     }
 
-    var shouldAutomaticallySendPageContext: Bool = false {
-        didSet {
-            shouldAutomaticallySendPageContextSubject.send(shouldAutomaticallySendPageContext)
-        }
-    }
-
     var showSearchAndDuckAIToggle: Bool = true {
         didSet {
             showSearchAndDuckAIToggleSubject.send(showSearchAndDuckAIToggle)
@@ -335,7 +284,6 @@ class MockAIChatPreferencesStorage: AIChatPreferencesStorage {
     private var showShortcutInAddressBarSubject = PassthroughSubject<Bool, Never>()
     private var showShortcutInAddressBarWhenTypingSubject = PassthroughSubject<Bool, Never>()
     private var openAIChatInSidebarSubject = PassthroughSubject<Bool, Never>()
-    private var shouldAutomaticallySendPageContextSubject = PassthroughSubject<Bool, Never>()
     private var showSearchAndDuckAIToggleSubject = PassthroughSubject<Bool, Never>()
     private var showSelectionToolsSubject = PassthroughSubject<Bool, Never>()
     private var showSelectionToolsExpandedSubject = PassthroughSubject<Bool, Never>()
@@ -364,10 +312,6 @@ class MockAIChatPreferencesStorage: AIChatPreferencesStorage {
         openAIChatInSidebarSubject.eraseToAnyPublisher()
     }
 
-    var shouldAutomaticallySendPageContextPublisher: AnyPublisher<Bool, Never> {
-        shouldAutomaticallySendPageContextSubject.eraseToAnyPublisher()
-    }
-
     var showSearchAndDuckAITogglePublisher: AnyPublisher<Bool, Never> {
         showSearchAndDuckAIToggleSubject.eraseToAnyPublisher()
     }
@@ -392,7 +336,6 @@ class MockAIChatPreferencesStorage: AIChatPreferencesStorage {
         showShortcutInAddressBarWhenTyping = false
         didDisplayAIChatAddressBarOnboarding = false
         openAIChatInSidebar = false
-        shouldAutomaticallySendPageContext = false
         showSearchAndDuckAIToggle = true
         showSelectionTools = true
         showSelectionToolsExpanded = true
@@ -416,10 +359,6 @@ class MockAIChatPreferencesStorage: AIChatPreferencesStorage {
 
     func updateOpenAIChatInSidebarPublisher(to value: Bool) {
         openAIChatInSidebar = value
-    }
-
-    func updateShouldAutomaticallySendPageContextPublisher(to value: Bool) {
-        shouldAutomaticallySendPageContext = value
     }
 }
 

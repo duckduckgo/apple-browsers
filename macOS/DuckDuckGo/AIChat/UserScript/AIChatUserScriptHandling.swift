@@ -234,7 +234,6 @@ final class AIChatUserScriptHandler: AIChatUserScriptHandling {
     private let responseReceivedSubject = PassthroughSubject<Void, Never>()
     private let syncStatusSubject = PassthroughSubject<AIChatSyncHandler.SyncStatus, Never>()
     private var syncObserverCancellable: AnyCancellable?
-    private var storage: AIChatPreferencesStorage
     private let windowControllersManager: WindowControllersManagerProtocol
     private let notificationCenter: NotificationCenter
     private let pixelFiring: PixelFiring?
@@ -295,7 +294,6 @@ final class AIChatUserScriptHandler: AIChatUserScriptHandling {
     private var pixelConversationSource: AIChatConversationSource { conversationSource ?? .unattributed }
 
     init(
-        storage: AIChatPreferencesStorage,
         messageHandling: AIChatMessageHandling = AIChatMessageHandler(),
         windowControllersManager: WindowControllersManagerProtocol,
         pixelFiring: PixelFiring?,
@@ -323,7 +321,6 @@ final class AIChatUserScriptHandler: AIChatUserScriptHandling {
     ) {
         self.aiChatMenuConfiguration = aiChatMenuConfiguration
         self.linkContextAttacherProvider = linkContextAttacherProvider
-        self.storage = storage
         self.screenshotProvider = screenshotProvider
         self.localModelService = localModelService
         self.termsOfServiceStore = termsOfServiceStore
@@ -1000,12 +997,11 @@ final class AIChatUserScriptHandler: AIChatUserScriptHandling {
             return nil
         }
         hasAttachedPageContext = payload.enabled
-        let automaticEnabled = featureFlagger.isFeatureOn(.aiChatPageContextAutoAttach) || storage.shouldAutomaticallySendPageContext
         let pixel: PixelKit.Event = {
             if payload.enabled {
-                return AIChatPixel.aiChatPageContextAdded(automaticEnabled: automaticEnabled)
+                return AIChatPixel.aiChatPageContextAdded(automaticEnabled: true)
             }
-            return AIChatPixel.aiChatPageContextRemoved(automaticEnabled: automaticEnabled)
+            return AIChatPixel.aiChatPageContextRemoved(automaticEnabled: true)
         }()
         pixelFiring?.fire(pixel, frequency: .dailyAndStandard)
 

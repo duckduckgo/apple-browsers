@@ -382,14 +382,6 @@ private struct AIChatShortcutToggles: View {
             .padding(.leading, 19)
         }
 
-        if model.shouldShowPageContextToggle {
-            ToggleMenuItem(model.automaticallySendPageContentLabel,
-                           isOn: $model.shouldAutomaticallySendPageContext)
-            .accessibilityIdentifier("Preferences.AIChat.shouldAutomaticallySendPageContextToggle")
-            .disabled(model.isPageContextToggleDisabled)
-            .padding(.leading, 19)
-        }
-
         if model.shouldShowSelectionToolsToggles {
             ToggleMenuItem(labels.selectionTools,
                            isOn: model.showSelectionToolsBinding)

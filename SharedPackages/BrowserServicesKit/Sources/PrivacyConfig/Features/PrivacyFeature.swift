@@ -1038,7 +1038,6 @@ public enum AttributedMetricsSubfeature: String, PrivacySubfeature {
 public enum DataImportSubfeature: String, PrivacySubfeature {
     public var parent: PrivacyFeature { .dataImport }
 
-    case newSafariFilePicker
     case newDataImportExperience
     case dataImportSummarySyncPromotion
 }

@@ -139,4 +139,81 @@ final class ScheduledTasksTests: XCTestCase {
         XCTAssertEqual(wire["nextRunAt"] as? String, "2027-01-15T08:00:00Z")
         XCTAssertEqual((wire["lastRun"] as? [String: Any])?["outcome"] as? String, "conditionMet")
     }
+
+    // MARK: Prompt jobs
+
+    func test_oldJSONStillDecodes() throws {
+        let json = #"{"id":"a","kind":"priceWatch","title":"Shoes","status":"active","lastRun":{"at":"2027-01-15T08:00:00Z","outcome":"ok","summary":"x"}}"#
+        let task = try ScheduledTaskCoding.decoder().decode(ScheduledTask.self, from: Data(json.utf8))
+        XCTAssertNil(task.prompt)
+        XCTAssertNil(task.lastRun?.chatId)
+    }
+
+    func test_makePromptTask() {
+        let new = NewScheduledTask(kind: .prompt, title: "News", prompt: " Summarise ", intervalMinutes: 5)
+        let task = ScheduledTaskScheduling.makeTask(from: new, id: "p", now: now)
+        XCTAssertEqual(task?.prompt, "Summarise")
+        XCTAssertEqual(task?.intervalMinutes, ScheduledTaskScheduling.minimumIntervalMinutes)
+        XCTAssertEqual(task?.nextRunAt, now.addingTimeInterval(15 * 60))
+        XCTAssertNil(ScheduledTaskScheduling.makeTask(from: .init(kind: .prompt, title: "News"), id: "p", now: now))
+    }
+
+    @MainActor
+    private func makeService(_ notifier: SpyNotifier, now: @escaping () -> Date) -> (ScheduledTaskService, ScheduledTaskStore) {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).json")
+        addTeardownBlock { try? FileManager.default.removeItem(at: url) }
+        let store = ScheduledTaskStore(fileURL: url)
+        return (ScheduledTaskService(store: store, fetcher: NeverFetcher(), notifier: notifier, now: now), store)
+    }
+
+    @MainActor
+    func test_recordRun() async throws {
+        let (service, store) = makeService(SpyNotifier(), now: { self.now })
+        let task = ScheduledTask(id: "p", kind: .prompt, title: "News", prompt: "Hi", intervalMinutes: 30, nextRunAt: now.addingTimeInterval(-60))
+        try store.save(.init(tasks: [task], runLog: []))
+
+        let response = await service.handle(.recordRun(taskId: "p", chatId: "chat-1"))
+        let updated = try XCTUnwrap(response.tasks.first)
+        XCTAssertEqual(updated.lastRun, .init(at: now, outcome: .ok, summary: "Ran on schedule", chatId: "chat-1"))
+        XCTAssertEqual(updated.nextRunAt, now.addingTimeInterval(30 * 60))
+        let missing = await service.handle(.recordRun(taskId: "nope", chatId: "c"))
+        XCTAssertEqual(missing.error, "not found")
+    }
+
+    @MainActor
+    func test_duePromptOnlyNotifiesAndAdvances() async throws {
+        let notifier = SpyNotifier()
+        let (service, store) = makeService(notifier, now: { self.now })
+        let task = ScheduledTask(id: "p", kind: .prompt, title: "News", prompt: "Hi", intervalMinutes: 30, nextRunAt: now.addingTimeInterval(-60))
+        try store.save(.init(tasks: [task], runLog: []))
+
+        await service.runDueTasks(reason: "timer")
+
+        XCTAssertEqual(notifier.titles, ["Scheduled task ready: News"])
+        let saved = try XCTUnwrap(store.load().tasks.first)
+        XCTAssertEqual(saved.nextRunAt, now.addingTimeInterval(30 * 60))
+        XCTAssertNil(saved.lastRun)
+    }
+
+    @MainActor
+    func test_runNowIsNoOpForPrompt() async throws {
+        let notifier = SpyNotifier()
+        let (service, store) = makeService(notifier, now: { self.now })
+        let task = ScheduledTask(id: "p", kind: .prompt, title: "News", prompt: "Hi", intervalMinutes: 30, nextRunAt: now.addingTimeInterval(600))
+        try store.save(.init(tasks: [task], runLog: []))
+
+        let response = await service.handle(.update(taskId: "p", action: .runNow))
+
+        XCTAssertEqual(response.tasks, [task])
+        XCTAssertTrue(notifier.titles.isEmpty)
+    }
+}
+
+private final class SpyNotifier: ScheduledTaskNotifying {
+    var titles: [String] = []
+    func notify(title: String, body: String, url: String?) { titles.append(title) }
+}
+
+private struct NeverFetcher: ScheduledTaskPageFetching {
+    func snapshot(of url: URL) async throws -> ScheduledTaskPageSnapshot { throw URLError(.cannotConnectToHost) }
 }

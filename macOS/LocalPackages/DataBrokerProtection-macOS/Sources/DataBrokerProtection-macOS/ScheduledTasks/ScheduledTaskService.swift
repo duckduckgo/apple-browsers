@@ -146,6 +146,15 @@ public final class ScheduledTaskService {
             startTriggers()
             Task { await runDueTasks(reason: "added") }
             return ScheduledTasksResponse(tasks: contents.tasks, addedTask: task)
+        case .recordRun(let taskId, let chatId):
+            guard let index = contents.tasks.firstIndex(where: { $0.id == taskId }) else {
+                return ScheduledTasksResponse(tasks: contents.tasks, error: "not found")
+            }
+            let ranAt = now()
+            contents.tasks[index].lastRun = .init(at: ranAt, outcome: .ok, summary: "Ran on schedule", chatId: chatId)
+            contents.tasks[index].nextRunAt = ScheduledTaskScheduling.nextRunAt(after: ranAt, for: contents.tasks[index])
+            _ = save(contents)
+            return ScheduledTasksResponse(tasks: contents.tasks)
         case .update(let taskId, let action):
             guard let index = contents.tasks.firstIndex(where: { $0.id == taskId }) else {
                 return ScheduledTasksResponse(tasks: contents.tasks, error: "not found")
@@ -161,6 +170,7 @@ public final class ScheduledTaskService {
             case .delete:
                 contents.tasks.remove(at: index)
             case .runNow:
+                guard contents.tasks[index].kind != .prompt else { return ScheduledTasksResponse(tasks: contents.tasks) }
                 guard save(contents) else { break }
                 await run([contents.tasks[index]], reason: "runNow")
                 return ScheduledTasksResponse(tasks: store.load().tasks)
@@ -184,6 +194,10 @@ public final class ScheduledTaskService {
 
         for task in tasks {
             let plannedAt = task.nextRunAt
+            if task.kind == .prompt {
+                advancePrompt(task, plannedAt: plannedAt, reason: reason)
+                continue
+            }
             let (outcome, summary) = await check(task)
             let finishedAt = now()
 
@@ -201,6 +215,18 @@ public final class ScheduledTaskService {
                 notifier.notify(title: task.title, body: summary, url: task.url)
             }
         }
+    }
+
+    /// The agent can't run a chat, so it advances the schedule and asks the user to open the browser, which runs it.
+    private func advancePrompt(_ task: ScheduledTask, plannedAt: Date?, reason: String) {
+        guard let store else { return }
+        let firedAt = now()
+        var contents = store.load()
+        guard let index = contents.tasks.firstIndex(where: { $0.id == task.id }) else { return }
+        contents.tasks[index].nextRunAt = ScheduledTaskScheduling.nextRunAt(after: firedAt, for: contents.tasks[index])
+        contents.runLog.append(.init(taskId: task.id, reason: reason, plannedAt: plannedAt, actualAt: firedAt, outcome: .ok, summary: "Notified"))
+        _ = save(contents)
+        notifier.notify(title: "Scheduled task ready: \(task.title)", body: "Open DuckDuckGo to run it.", url: ScheduledTaskNotifier.openBrowserURL)
     }
 
     private func check(_ task: ScheduledTask) async -> (ScheduledTask.LastRun.Outcome, String) {

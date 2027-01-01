@@ -28,6 +28,9 @@ struct ScheduledTaskNotifier: ScheduledTaskNotifying {
     /// The agent's existing notification delegate opens this URL when the user clicks the notification.
     static let urlUserInfoKey = "scheduledTaskURL"
 
+    /// Opening this URL launches or activates the browser (the app registers the scheme) and does nothing else.
+    static let openBrowserURL = "databrokerprotection://scheduled_task_ready"
+
     func notify(title: String, body: String, url: String?) {
         let center = UNUserNotificationCenter.current()
         center.requestAuthorization(options: [.alert, .sound]) { granted, _ in

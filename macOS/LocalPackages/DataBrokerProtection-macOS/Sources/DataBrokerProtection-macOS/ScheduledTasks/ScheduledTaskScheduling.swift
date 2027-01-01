@@ -43,6 +43,11 @@ public enum ScheduledTaskScheduling {
         case .reminder:
             guard let notifyAt = new.notifyAt else { return nil }
             return ScheduledTask(id: id, kind: .reminder, title: title, url: validURL(new.url), nextRunAt: notifyAt)
+        case .prompt:
+            guard let prompt = new.prompt?.trimmingCharacters(in: .whitespacesAndNewlines), !prompt.isEmpty else { return nil }
+            let minutes = max(new.intervalMinutes ?? defaultIntervalMinutes, minimumIntervalMinutes)
+            return ScheduledTask(id: id, kind: .prompt, title: title, prompt: prompt, intervalMinutes: minutes,
+                                 nextRunAt: now.addingTimeInterval(TimeInterval(minutes) * 60))
         case .priceWatch, .stockWatch:
             guard let url = validURL(new.url) else { return nil }
             let minutes = max(new.intervalMinutes ?? defaultIntervalMinutes, minimumIntervalMinutes)

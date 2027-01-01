@@ -110,6 +110,8 @@ enum ScheduledTaskEvaluator {
         switch task.kind {
         case .reminder:
             return (.conditionMet, task.title)
+        case .prompt:
+            return (.ok, "Ready to run")
         case .priceWatch:
             guard let price = observation.price else { return (.failed, "No price found on the page") }
             let shown = format(price, currency: observation.currency ?? task.currency)

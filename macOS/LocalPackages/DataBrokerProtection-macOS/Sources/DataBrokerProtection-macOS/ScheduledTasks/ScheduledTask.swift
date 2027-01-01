@@ -23,6 +23,8 @@ public struct ScheduledTask: Codable, Equatable, Identifiable, Sendable {
 
     public enum Kind: String, Codable, Sendable {
         case priceWatch, stockWatch, reminder
+        /// A Duck.ai chat prompt the browser runs on schedule. The agent only reminds; it can't run a chat.
+        case prompt
     }
 
     public enum Status: String, Codable, Sendable {
@@ -37,11 +39,14 @@ public struct ScheduledTask: Codable, Equatable, Identifiable, Sendable {
         public var at: Date
         public var outcome: Outcome
         public var summary: String
+        /// The chat a prompt job last ran in.
+        public var chatId: String?
 
-        public init(at: Date, outcome: Outcome, summary: String) {
+        public init(at: Date, outcome: Outcome, summary: String, chatId: String? = nil) {
             self.at = at
             self.outcome = outcome
             self.summary = summary
+            self.chatId = chatId
         }
     }
 
@@ -49,6 +54,7 @@ public struct ScheduledTask: Codable, Equatable, Identifiable, Sendable {
     public var kind: Kind
     public var title: String
     public var url: String?
+    public var prompt: String?
     public var targetPrice: Double?
     public var currency: String?
     public var intervalMinutes: Int?
@@ -61,6 +67,7 @@ public struct ScheduledTask: Codable, Equatable, Identifiable, Sendable {
                 kind: Kind,
                 title: String,
                 url: String? = nil,
+                prompt: String? = nil,
                 targetPrice: Double? = nil,
                 currency: String? = nil,
                 intervalMinutes: Int? = nil,
@@ -71,6 +78,7 @@ public struct ScheduledTask: Codable, Equatable, Identifiable, Sendable {
         self.kind = kind
         self.title = title
         self.url = url
+        self.prompt = prompt
         self.targetPrice = targetPrice
         self.currency = currency
         self.intervalMinutes = intervalMinutes
@@ -85,6 +93,7 @@ public struct NewScheduledTask: Codable, Equatable, Sendable {
     public var kind: ScheduledTask.Kind
     public var title: String
     public var url: String?
+    public var prompt: String?
     public var targetPrice: Double?
     public var currency: String?
     public var intervalMinutes: Int?
@@ -93,6 +102,7 @@ public struct NewScheduledTask: Codable, Equatable, Sendable {
     public init(kind: ScheduledTask.Kind,
                 title: String,
                 url: String? = nil,
+                prompt: String? = nil,
                 targetPrice: Double? = nil,
                 currency: String? = nil,
                 intervalMinutes: Int? = nil,
@@ -100,6 +110,7 @@ public struct NewScheduledTask: Codable, Equatable, Sendable {
         self.kind = kind
         self.title = title
         self.url = url
+        self.prompt = prompt
         self.targetPrice = targetPrice
         self.currency = currency
         self.intervalMinutes = intervalMinutes
@@ -135,6 +146,8 @@ public enum ScheduledTasksRequest: Codable, Equatable, Sendable {
     case list
     case add(NewScheduledTask)
     case update(taskId: String, action: ScheduledTaskAction)
+    /// A prompt job ran in a chat in the browser.
+    case recordRun(taskId: String, chatId: String)
     case runDue
     case runLog
 }

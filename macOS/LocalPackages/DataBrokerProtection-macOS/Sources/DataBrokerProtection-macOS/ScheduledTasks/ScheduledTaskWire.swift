@@ -25,12 +25,14 @@ public struct ScheduledTaskWire: Encodable, Equatable {
         public let at: String
         public let outcome: String
         public let summary: String
+        public let chatId: String?
     }
 
     public let id: String
     public let kind: String
     public let title: String
     public let url: String?
+    public let prompt: String?
     public let targetPrice: Double?
     public let currency: String?
     public let intervalMinutes: Int?
@@ -43,12 +45,13 @@ public struct ScheduledTaskWire: Encodable, Equatable {
         kind = task.kind.rawValue
         title = task.title
         url = task.url
+        prompt = task.prompt
         targetPrice = task.targetPrice
         currency = task.currency
         intervalMinutes = task.intervalMinutes
         status = task.status.rawValue
         nextRunAt = task.nextRunAt.map(Self.string(from:))
-        lastRun = task.lastRun.map { LastRun(at: Self.string(from: $0.at), outcome: $0.outcome.rawValue, summary: $0.summary) }
+        lastRun = task.lastRun.map { LastRun(at: Self.string(from: $0.at), outcome: $0.outcome.rawValue, summary: $0.summary, chatId: $0.chatId) }
     }
 
     public static func string(from date: Date) -> String {

@@ -127,6 +127,8 @@ struct AIChatPlaceholderState: Equatable {
         case none
         case create
         case edit
+        case attachedImage
+        case attachedFile
     }
 
     let hasSubmittedPrompt: Bool

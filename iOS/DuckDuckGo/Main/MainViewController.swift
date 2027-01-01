@@ -718,6 +718,7 @@ class MainViewController: UIViewController {
     var browserTabMentionSuggestionsController: BrowserTabMentionSuggestionsController?
     private var iPadOmnibarTabMentionSuggestionsController: IPadOmnibarTabMentionSuggestionsController?
     var newChatHintsPresenter: NewChatHintsPresenter?
+    var promptSuggestionsPoCPresenter: PromptSuggestionsPoCPresenter?
     var unifiedInputStateStore: UnifiedInputStateStore?
     var isPaidAIChatEnabledForSwipe = false
     var unifiedToggleInputCancellables = Set<AnyCancellable>()
@@ -6810,7 +6811,7 @@ extension MainViewController: BrowserChromeDelegate {
             guard !navigationBar.isHidden,
                   viewCoordinator.unifiedToggleInputContainer?.isHidden == false,
                   navigationBar.bounds.height > 0 else { return view.safeAreaInsets.bottom }
-            return max(view.safeAreaInsets.bottom, view.bounds.maxY - navigationBar.frame.minY)
+            return max(view.safeAreaInsets.bottom, view.bounds.maxY - navigationBar.frame.minY + (promptSuggestionsPoCPresenter?.reservedHeight ?? 0))
         }
         if viewCoordinator.isWebInputEditing {
             return view.safeAreaInsets.bottom

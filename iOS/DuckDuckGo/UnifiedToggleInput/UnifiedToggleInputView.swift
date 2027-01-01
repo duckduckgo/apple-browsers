@@ -1326,6 +1326,10 @@ final class UnifiedToggleInputView: UIView {
 
     // MARK: - Public Methods
 
+    func selectTextPoC(in range: NSRange) {
+        textEntryView.selectTextPoC(in: range)
+    }
+
     func selectAllText() {
         textEntryView.selectAllText()
     }

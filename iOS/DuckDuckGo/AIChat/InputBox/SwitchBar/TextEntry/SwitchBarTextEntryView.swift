@@ -662,6 +662,8 @@ class SwitchBarTextEntryView: UIView {
             case .none: return UserText.searchInputFieldPlaceholderDuckAI
             case .create: return UserText.aiChatImageGenerationPlaceholder
             case .edit: return UserText.aiChatImageEditPlaceholder
+            case .attachedImage: return "Ask about this image"
+            case .attachedFile: return "Ask about this file"
             }
         }
     }
@@ -1062,6 +1064,11 @@ class SwitchBarTextEntryView: UIView {
     override func resignFirstResponder() -> Bool {
         mentionHandler?.dismiss()
         return usesTextField ? textField.resignFirstResponder() : textView.resignFirstResponder()
+    }
+
+    func selectTextPoC(in range: NSRange) {
+        guard !usesTextField, NSMaxRange(range) <= textView.text.utf16.count else { return }
+        textView.selectedRange = range
     }
 
     func selectAllText() {

@@ -198,6 +198,9 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
 
     /// The hints to show above the input, in order. Empty hides the row.
     @Published private(set) var newChatHints: [NewChatHint] = []
+    private(set) var promptSuggestionsPoC: [PromptSuggestionPoC] = []
+    var onPromptSuggestionsPoCChanged: (([PromptSuggestionPoC]) -> Void)?
+    var onContentInsetsPoC: (() -> CGFloat)?
     private let newChatHintsUsage: NewChatHintsUsage
 
     @Published private(set) var newChatState = NewChatState.none
@@ -1421,7 +1424,10 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
 
     /// Runs with the flag off too: `aichat_new_chat_shown` counts new chats either way.
     private func refreshNewChatState() {
-        defer { refreshNewChatHints() }
+        defer {
+            refreshNewChatHints()
+            refreshPromptSuggestionsPoC()
+        }
         guard newChatHintsFeature.isSupported else {
             newChatState = .none
             return
@@ -1442,6 +1448,42 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
         if newChatHintsFeature.isEnabled {
             logNewChatHintsState()
         }
+    }
+
+    // MARK: - P16 PoC
+
+    private func refreshPromptSuggestionsPoC() {
+        guard attachmentController != nil, viewController.isViewLoaded else { return }
+        let set = PromptSuggestionPoC.triggerSet(attachments: viewController.currentAttachments,
+                                                 isCreateImageOn: toolsController.selectedTool == .imageGeneration)
+        updatePlaceholderPoC(for: set)
+        let isInputShown = isInputEditing || (host == .omnibar && isAITabState)
+        let isVisible = isInputShown && inputMode == .aiChat && currentText.isEmpty && !viewController.isInputBlockedByUsageLimit
+        let suggestions = isVisible ? set?.suggestions ?? [] : []
+        guard suggestions != promptSuggestionsPoC else { return }
+        promptSuggestionsPoC = suggestions
+        onPromptSuggestionsPoCChanged?(suggestions)
+    }
+
+    private func updatePlaceholderPoC(for set: PromptSuggestionPoC.Set?) {
+        let mode: AIChatPlaceholderState.ImageMode
+        switch set {
+        case .image: mode = .attachedImage
+        case .file: mode = .attachedFile
+        case .createImage, .none:
+            guard [.attachedImage, .attachedFile].contains(viewController.handler.imagePromptMode) else { return }
+            mode = toolsController.selectedTool == .imageGeneration ? .create : .none
+        }
+        guard viewController.handler.imagePromptMode != mode else { return }
+        viewController.handler.imagePromptMode = mode
+        viewController.refreshPlaceholderForCurrentMode()
+    }
+
+    /// Fills the draft and selects the part the user is meant to replace. Never sends.
+    func performPromptSuggestionPoC(_ suggestion: PromptSuggestionPoC) {
+        setText(suggestion.text)
+        activateInput()
+        viewController.selectTextPoC(in: suggestion.selection ?? NSRange(location: suggestion.text.utf16.count, length: 0))
     }
 
     private var isTypeAtTipShown: Bool {
@@ -2448,7 +2490,7 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
         // Use the deterministic target height (same source adjustUI uses for the navbar
         // constraint) while editing, so the content inset animates in lockstep with the
         // input instead of chasing transient frame values mid-animation.
-        let utiHeight = isInputEditing ? editingHeight() : viewController.view.frame.height
+        let utiHeight = (isInputEditing ? editingHeight() : viewController.view.frame.height) + (onContentInsetsPoC?() ?? 0)
         if cardPosition == .top {
             contentViewController.setContentInset(top: utiHeight, bottom: 0)
         } else {

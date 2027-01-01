@@ -165,6 +165,11 @@ extension MainViewController {
                                                       parentView: view,
                                                       swipeOverlay: swipeTabsCoordinator?.swipeOverlayView)
         viewCoordinator.viewsFollowingAITabCollapsedBar = newChatHintsPresenter.map { [$0.row] } ?? []
+        promptSuggestionsPoCPresenter = PromptSuggestionsPoCPresenter(coordinator: coordinator, parentView: view)
+        promptSuggestionsPoCPresenter?.reservePageSpace = { [weak self] height in
+            self?.viewCoordinator.constraints.contentContainerBottomToUnifiedToggleInputTop.constant = -height
+            self?.currentTab?.updateWebViewLayoutForKeyboard()
+        }
         installFloatingReturnKeyViewController()
         installDuckAIKeyboardEdgeSweep()
         installSwipeTabsGesturesForUnifiedInput()
@@ -613,6 +618,7 @@ extension MainViewController {
         inputVC.didMove(toParent: self)
         viewCoordinator.unifiedToggleInputViewController = inputVC
         newChatHintsPresenter?.pinToInputCard()
+        promptSuggestionsPoCPresenter?.pin()
     }
 
     func subscribeToIntentPublisher(_ coordinator: UnifiedToggleInputCoordinator) {

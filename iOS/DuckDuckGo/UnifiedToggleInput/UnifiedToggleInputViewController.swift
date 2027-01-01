@@ -559,6 +559,10 @@ final class UnifiedToggleInputViewController: UIViewController {
         inputBarView.setSelectedInputMode(mode, animated: animated)
     }
 
+    func selectTextPoC(in range: NSRange) {
+        inputBarView.selectTextPoC(in: range)
+    }
+
     func selectAllText() {
         inputBarView.selectAllText()
     }

@@ -138,6 +138,13 @@ jobs:
         mkdir -p sync-create sync-sign-in sync-recover sync-upload sync-download sync-delete
         xcrun simctl bootstatus "$SIMULATOR_UDID" -b
 
+        # Start the passcode screen before the first test, for the reason given in ios_run_ui_test.yml.
+        # simctl reports an error because it is not a regular app.
+        xcrun simctl launch "$SIMULATOR_UDID" com.apple.LocalAuthenticationUIService || true
+        if ! xcrun simctl spawn "$SIMULATOR_UDID" launchctl list | grep -E '^[0-9]+[[:space:]].*LocalAuthenticationUIService'; then
+          echo "::warning::The system passcode screen is not running. The first authentication prompt may time out."
+        fi
+
         run_test() {
           local scenario="$1" method="$2"
           if [[ "$scenario" != create ]]; then

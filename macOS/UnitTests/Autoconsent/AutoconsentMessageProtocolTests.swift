@@ -170,22 +170,17 @@ class AutoconsentMessageProtocolTests: XCTestCase {
     }
 
     @MainActor
-    func testWhenHeuristicPopupSearchTimeoutIsSetThenInitConfigurationPassesIt() {
-        config.featureSettings = ["heuristicPopupSearchTimeout": 250]
+    func testWhenRemoteSettingsAreSetThenInitConfigurationPassesThemAsDefaultsWithoutCompactRuleList() {
+        config.featureSettings = ["heuristicPopupSearchTimeout": 250, "someFutureKey": true, "compactRuleList": ["v": 1]]
 
-        let initConfig = sendInit(url: "https://example.com")?["config"] as? [String: Any]
-        XCTAssertEqual(initConfig?["heuristicPopupSearchTimeout"] as? Int, 250)
-    }
-
-    @MainActor
-    func testWhenHeuristicPopupSearchTimeoutIsMissingOrInvalidThenInitConfigurationUsesTheDefault() {
-        let invalidSettings: [[String: Any]] = [[:], ["heuristicPopupSearchTimeout": 0], ["heuristicPopupSearchTimeout": "fast"]]
-        for settings in invalidSettings {
-            config.featureSettings = settings
-
-            let initConfig = sendInit(url: "https://example.com")?["config"] as? [String: Any]
-            XCTAssertEqual(initConfig?["heuristicPopupSearchTimeout"] as? Int, 100, "settings: \(settings)")
-        }
+        let initResponse = sendInit(url: "https://example.com")
+        let initConfig = initResponse?["config"] as? [String: Any]
+        let defaults = initResponse?["defaults"] as? [String: Any]
+        XCTAssertEqual(defaults?["heuristicPopupSearchTimeout"] as? Int, 250)
+        XCTAssertEqual(defaults?["someFutureKey"] as? Bool, true)
+        XCTAssertNil(defaults?["compactRuleList"])
+        XCTAssertNotNil(initConfig)
+        XCTAssertNil(initConfig?["heuristicPopupSearchTimeout"], "an explicit value would override the remote one")
     }
 
     @MainActor

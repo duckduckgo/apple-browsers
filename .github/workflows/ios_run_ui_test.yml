@@ -107,6 +107,9 @@ jobs:
     # The first sound a simulator plays makes macOS ask for microphone access. Nobody can answer that on CI, and
     # audio calls hang until someone does, which freezes web pages. Record "Don't Allow" before the simulator boots.
     - name: Decline microphone access for the simulator
+      if: >-
+        (inputs.test == 'DuckPlayerNativeUITests' && inputs.device == 'iphone') ||
+        (inputs.test == 'IPadDuckPlayerClassicUITests' && inputs.device == 'ipad')
       continue-on-error: true
       run: |
         set -euo pipefail

@@ -23,6 +23,7 @@ import BrowserServicesKit
 import UserScript
 import os.log
 import Common
+import ConcurrencyExtensions
 
 public typealias BrokerProfileOptOutSubJobWebProtocol = BrokerProfileOptOutSubJobWebRunning & BrokerProfileOptOutSubJobWebTesting
 
@@ -69,10 +70,11 @@ public final class BrokerProfileOptOutSubJobWebRunner: SubJobWebRunning, BrokerP
     public var actionsHandler: ActionsHandler?
     public let runnerContinuation = SubJobRunnerContinuationState<Void>()
     public var extractedProfile: ExtractedProfile?
-    private let operationAwaitTime: TimeInterval
+    public let pacing: OptOutActionPacing
+    public var sleeper: Sleeper = .default
     public let runnerCancellation: SubJobRunnerCancellationState
     public var clickAwaitTime: TimeInterval {
-        executionConfig.clickAwaitTimeForOptOut
+        pacing.beforeClick
     }
     public let pixelHandler: EventMapping<DataBrokerProtectionSharedPixels>
     public var postLoadingSiteStartTime: Date?
@@ -100,6 +102,7 @@ public final class BrokerProfileOptOutSubJobWebRunner: SubJobWebRunning, BrokerP
                 actionsHandlerMode: ActionsHandlerMode,
                 contentBlocking: DBPWebViewContentBlocking? = nil,
                 assistanceObserver: OptOutAssistanceObserving? = nil,
+                pacing: OptOutActionPacing? = nil,
                 shouldRunNextStep: @escaping () -> Bool) {
         self.assistanceObserver = assistanceObserver
         self.privacyConfig = privacyConfig
@@ -107,7 +110,7 @@ public final class BrokerProfileOptOutSubJobWebRunner: SubJobWebRunning, BrokerP
         self.context = context
         self.emailConfirmationDataService = emailConfirmationDataService
         self.captchaService = captchaService
-        self.operationAwaitTime = operationAwaitTime
+        self.pacing = pacing ?? .regular(betweenActions: operationAwaitTime, executionConfig: executionConfig)
         self.stageCalculator = stageCalculator
         self.runnerCancellation = SubJobRunnerCancellationState(shouldRunNextStep: shouldRunNextStep)
         self.cookieHandler = cookieHandler
@@ -217,11 +220,12 @@ public final class BrokerProfileOptOutSubJobWebRunner: SubJobWebRunning, BrokerP
         }
 
         resetRetriesCount()
-        Logger.action.debug(loggerContext(), message: "Waiting \(self.operationAwaitTime) seconds...")
+        await waitForPageAfterClickIfNeeded()
+        Logger.action.debug(loggerContext(), message: "Waiting \(self.pacing.betweenActions) seconds...")
         recordDebugEvent(kind: .wait,
                          actionType: actionsHandler?.currentAction()?.actionType,
-                         details: "Waiting \(operationAwaitTime)s (between actions)")
-        try? await Task.sleep(nanoseconds: UInt64(operationAwaitTime) * 1_000_000_000)
+                         details: "Waiting \(pacing.betweenActions)s (between actions)")
+        await pause(pacing.betweenActions)
 
         let shouldContinue = self.shouldRunNextStep()
         if let action = actionsHandler?.nextAction(), shouldContinue {
@@ -244,6 +248,27 @@ public final class BrokerProfileOptOutSubJobWebRunner: SubJobWebRunning, BrokerP
                 Logger.action.debug(loggerContext(), message: "Job canceled")
                 failed(with: DataBrokerProtectionError.cancelled)
             }
+        }
+    }
+
+    public func pause(_ seconds: TimeInterval) async {
+        guard seconds > 0 else { return }
+        try? await sleeper.sleep(for: seconds)
+    }
+
+    @MainActor
+    private func waitForPageAfterClickIfNeeded() async {
+        guard let grace = pacing.pageLoadGraceAfterClick, actionsHandler?.currentAction() is ClickAction else { return }
+        recordDebugEvent(kind: .wait,
+                         actionType: .click,
+                         details: "Waiting for the page to load after the click")
+        await pause(grace)
+        let webView = (webViewHandler as? DataBrokerProtectionWebViewHandler)?.currentWebView
+        let pollInterval: TimeInterval = 0.1
+        var waited: TimeInterval = 0
+        while webView?.isLoading == true, waited < pacing.pageLoadLimitAfterClick, shouldRunNextStep() {
+            await pause(pollInterval)
+            waited += pollInterval
         }
     }
 

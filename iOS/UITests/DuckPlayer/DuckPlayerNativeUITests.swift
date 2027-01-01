@@ -413,12 +413,12 @@ final class DuckPlayerNativeUITests: UITestCase {
         var hasRetried = false
         while !listsVideo, remaining > 0 {
             // Search sometimes finishes with no results for this query. Follow that page's own retry link once, within the same time limit.
-            if !hasRetried, retryLink.isHittableInAppWindow(in: app) {
+            // The link can disappear at any moment. `isHittable` is then false, but reading its frame would fail the test.
+            if !hasRetried, retryLink.isHittable {
                 let noResultsPage = app.screenshot()
                 // The page can change during the screenshot, so check again right before tapping.
-                let canStillRetry = retryLink.isHittableInAppWindow(in: app)
                 listsVideo = findsVideoInTime()
-                guard canStillRetry, !listsVideo, remaining > 0 else { continue }
+                guard !listsVideo, retryLink.isHittable, remaining > 0 else { continue }
                 retryLink.tap()
                 hasRetried = true
                 recordObservation("OBSERVED: Retrying the No results found search once without quotes", screenshot: noResultsPage)

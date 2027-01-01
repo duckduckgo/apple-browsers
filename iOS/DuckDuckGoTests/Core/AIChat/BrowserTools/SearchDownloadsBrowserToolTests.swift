@@ -29,7 +29,7 @@ final class SearchDownloadsBrowserToolTests: XCTestCase {
         let downloads = [
             SearchableDownload(fileName: "Kyoto.pdf", sourceURL: nil, modified: Date(timeIntervalSince1970: 100)),
             SearchableDownload(fileName: "Osaka.pdf",
-                               sourceURL: URL(string: "https://example.org/guide?token=redacted"),
+                               sourceURL: URL(string: "https://example.org/guide?id=osaka"),
                                modified: Date(timeIntervalSince1970: 200)),
             SearchableDownload(fileName: "Japan.zip", sourceURL: nil, modified: Date(timeIntervalSince1970: 300))
         ]
@@ -40,9 +40,9 @@ final class SearchDownloadsBrowserToolTests: XCTestCase {
         let recent = await tool.execute(arguments: [:], context: context)
         let matchingFileName = await tool.execute(arguments: ["query": "PDF", "limit": 1], context: context)
         let matchingSource = await tool.execute(arguments: ["query": "example.org", "limit": 1], context: context)
-        let matchingRedactedQuery = await tool.execute(arguments: ["query": "token"], context: context)
+        let matchingQuery = await tool.execute(arguments: ["query": "id=osaka"], context: context)
 
-        let osaka: JSONValue = ["fileName": "Osaka.pdf", "url": "https://example.org/guide", "downloadedAt": "1970-01-01T00:03:20.000Z"]
+        let osaka: JSONValue = ["fileName": "Osaka.pdf", "url": "https://example.org/guide?id=osaka", "downloadedAt": "1970-01-01T00:03:20.000Z"]
         XCTAssertEqual(recent, .success(["results": .array([
             ["fileName": "Japan.zip", "url": "", "downloadedAt": "1970-01-01T00:05:00.000Z"],
             osaka,
@@ -50,7 +50,7 @@ final class SearchDownloadsBrowserToolTests: XCTestCase {
         ])]))
         XCTAssertEqual(matchingFileName, .success(["results": .array([osaka])]))
         XCTAssertEqual(matchingSource, .success(["results": .array([osaka])]))
-        XCTAssertEqual(matchingRedactedQuery, .success(["results": []]))
+        XCTAssertEqual(matchingQuery, .success(["results": .array([osaka])]))
     }
 
     func testSearchReturnsUnavailableWhenMetadataCannotBeRead() async {

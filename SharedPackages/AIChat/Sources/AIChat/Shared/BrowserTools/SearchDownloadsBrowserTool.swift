@@ -106,7 +106,7 @@ public final class SearchDownloadsBrowserTool: BrowserTool {
                     url = ""
                 }
                 let fileName = BrowserToolOutputLimits.clip(item.fileName, to: Self.maxFileNameLength)
-                // Match only what Duck.ai sees, so a query string cannot be confirmed by guessing it.
+                // Match only what Duck.ai sees, so a removed username or password cannot be confirmed by guessing it.
                 if let query, fileName.range(of: query, options: .caseInsensitive) == nil,
                    url.range(of: query, options: .caseInsensitive) == nil {
                     continue

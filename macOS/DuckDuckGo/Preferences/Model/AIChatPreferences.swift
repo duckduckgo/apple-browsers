@@ -167,7 +167,7 @@ final class AIChatPreferences: ObservableObject {
             .assign(to: \.showSearchAndDuckAIToggle, onWeaklyHeld: self)
             .store(in: &cancellables)
 
-        // "Hide selection tools" on the toolbar turns the setting off while the pane may be open.
+        // "Always hide selection tools" on the toolbar turns the setting off while the pane may be open.
         storage.showSelectionToolsPublisher
             .removeDuplicates()
             .receive(on: DispatchQueue.main)
@@ -337,8 +337,8 @@ final class AIChatPreferences: ObservableObject {
         )
     }
 
-    // Only the user's change sends the setting pixel: "Hide selection tools" on the toolbar changes the stored value
-    // and sends its own.
+    // Only the user's change sends the setting pixel: "Always hide selection tools" on the toolbar changes the stored
+    // value and sends its own.
     var showSelectionToolsBinding: Binding<Bool> {
         selectionToolsBinding(\.showSelectionTools, setting: .show)
     }

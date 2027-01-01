@@ -68,9 +68,13 @@ public struct SelectionReport: Decodable, Equatable, Sendable {
     public let devicePixelRatio: Double?
     /// Only on `contextMenuOpened`.
     public let selectedTextKey: String?
+    /// The page's id for the selection, the same while it reports the same selection again. Missing from a page script
+    /// that sends none.
+    public let selectionID: Int?
 
     private enum CodingKeys: String, CodingKey {
         case text, editable, selectionType, language, rect, devicePixelRatio, selectedTextKey
+        case selectionID = "selectionId"
     }
 
     public init(from decoder: Decoder) throws {
@@ -82,6 +86,7 @@ public struct SelectionReport: Decodable, Equatable, Sendable {
         rect = try container.decodeIfPresent(SelectionRect.self, forKey: .rect).flatMap { $0.isValid ? $0 : nil }
         devicePixelRatio = try container.decodeIfPresent(Double.self, forKey: .devicePixelRatio).flatMap(Self.validScale)
         selectedTextKey = try container.decodeIfPresent(String.self, forKey: .selectedTextKey).flatMap { SelectedTextKey.isWellFormed($0) ? $0 : nil }
+        selectionID = try container.decodeIfPresent(Double.self, forKey: .selectionID).flatMap(Int.init(exactly:)).flatMap { $0 >= 0 ? $0 : nil }
     }
 
     /// The page's device pixels per CSS pixel, which takes in both zoom and display scale.

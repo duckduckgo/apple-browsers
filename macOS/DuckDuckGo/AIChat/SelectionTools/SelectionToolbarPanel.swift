@@ -107,6 +107,18 @@ final class SelectionToolbarHostingView<Content: View>: NSHostingView<Content> {
     override func cursorUpdate(with event: NSEvent) {
         NSCursor.arrow.set()
     }
+
+    /// Tells the content the pointer left it, for when its panel hides under the pointer. AppKit doesn't report that,
+    /// and the content is kept for the next showing, where the button that was clicked would still be highlighted.
+    func pointerDidLeave() {
+        Self.hoverViews(in: self).forEach { $0.pointerDidLeave() }
+    }
+
+    private static func hoverViews(in view: NSView) -> [SelectionToolbarHoverArea.HoverView] {
+        view.subviews.flatMap { subview in
+            (subview as? SelectionToolbarHoverArea.HoverView).map { [$0] } ?? hoverViews(in: subview)
+        }
+    }
 }
 
 /// Holds the view under a toolbar button or menu row, for anchoring a menu to it.
@@ -166,7 +178,14 @@ struct SelectionToolbarHoverArea: NSViewRepresentable {
         /// would expand the chip under the pointer that just clicked an action.
         private func pointerMoved(to locationInWindow: NSPoint) {
             // Not visibleRect: AppKit can still have the larger size cached for it while the toolbar shrinks.
-            let isInside = isMousePoint(convert(locationInWindow, from: nil), in: bounds)
+            setPointerInside(isMousePoint(convert(locationInWindow, from: nil), in: bounds))
+        }
+
+        func pointerDidLeave() {
+            setPointerInside(false)
+        }
+
+        private func setPointerInside(_ isInside: Bool) {
             guard isInside != isPointerInside else { return }
             isPointerInside = isInside
             onHover?(isInside)

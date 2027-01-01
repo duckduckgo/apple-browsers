@@ -218,6 +218,49 @@ final class SelectionToolsTabExtensionTests {
         #expect(tabExtension.countedSelection == nil)
     }
 
+    // The page clears its report on any click, even one that keeps the selection.
+    @available(macOS 13, *)
+    @Test(.timeLimit(.minutes(1)))
+    func keepsTheDismissal_WhenThePageClearsTheSelection() async throws {
+        try await selectText()
+        tabExtension.dismissedSelectionID = 1
+
+        try await send("selectionCleared", "{}")
+
+        #expect(tabExtension.dismissedSelectionID == 1)
+    }
+
+    @available(macOS 13, *)
+    @Test(.timeLimit(.minutes(1)))
+    func tellsEveryToolbar_WhenOneIsDismissed() async throws {
+        try await selectText()
+        tabExtension.toolbarHiddenForTab = false
+
+        tabExtension.dismissToolbar(forSelectionID: 1)
+
+        #expect(events.last == .dismissed)
+        #expect(tabExtension.dismissedSelectionID == 1)
+        #expect(tabExtension.toolbarHiddenForTab == nil)
+    }
+
+    // The page has usually cleared the selection by then.
+    @available(macOS 13, *)
+    @Test(.timeLimit(.minutes(1)), arguments: [true, false])
+    func forgetsTheDismissal_WhenAnotherPageCommitsOrTheToolbarIsTurnedOff(byNavigating: Bool) async throws {
+        try await selectText()
+        tabExtension.dismissedSelectionID = 1
+        try await send("selectionCleared", "{}")
+
+        if byNavigating {
+            tabExtension.didCommit(Self.navigation(committed: true))
+        } else {
+            preferences.showSelectionTools = false
+            await drainMainQueue()
+        }
+
+        #expect(tabExtension.dismissedSelectionID == nil)
+    }
+
     // A right-click makes the page clear the selection just before the context menu reports it again.
     @available(macOS 13, *)
     @Test(.timeLimit(.minutes(1)))

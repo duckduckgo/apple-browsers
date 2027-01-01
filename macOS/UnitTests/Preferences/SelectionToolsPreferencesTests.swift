@@ -67,7 +67,7 @@ final class SelectionToolsPreferencesTests {
         #expect(!storage.showSelectionToolsExpanded)
     }
 
-    // "Hide selection tools" on the toolbar turns the setting off while the pane may be open.
+    // "Always hide selection tools" on the toolbar turns the setting off while the pane may be open.
     @available(macOS 13, *)
     @Test(.timeLimit(.minutes(1)))
     func followsAChangeMadeElsewhere() async {

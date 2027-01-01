@@ -37,12 +37,14 @@ struct SelectionToolbarSelection: Equatable, Sendable {
     /// The page that reported it. The tab's URL moves on as soon as a navigation starts, while the selection stays
     /// until the new page commits.
     let pageURL: URL?
+    /// The page's id for the selection, the same while it reports the same selection again. `nil` when the page sent none.
+    let selectionID: Int?
 
     /// The same selection where the page moved it.
     func moved(to rect: SelectionRect, devicePixelRatio: Double) -> SelectionToolbarSelection {
         SelectionToolbarSelection(text: text, editable: editable, sourceLanguage: sourceLanguage, actions: actions, rect: rect,
                                   devicePixelRatio: devicePixelRatio, maxVisibleActions: maxVisibleActions, selectionType: selectionType,
-                                  pageURL: pageURL)
+                                  pageURL: pageURL, selectionID: selectionID)
     }
 
     /// Whether `other` would show the same toolbar, wherever it is.
@@ -68,7 +70,7 @@ struct SelectionMenuActionsReport: Equatable, Sendable {
     let selectedTextKey: String?
 }
 
-/// What the page reported about its selection.
+/// What the page reported about its selection, or what the user did with the toolbar for it.
 enum SelectionToolsEvent: Equatable, Sendable {
     /// `forContextMenu`: the selection a context menu opened on. The toolbar shows for it, collapsed, once the menu closes.
     case toolbarRequested(SelectionToolbarSelection, forContextMenu: Bool)
@@ -76,4 +78,6 @@ enum SelectionToolsEvent: Equatable, Sendable {
     case moved(SelectionRect, devicePixelRatio: Double, occluded: Bool)
     case cleared
     case menuActionsReported(SelectionMenuActionsReport)
+    /// The user closed the toolbar. Sent by the tab, as a pinned tab can be selected in several windows at once.
+    case dismissed
 }

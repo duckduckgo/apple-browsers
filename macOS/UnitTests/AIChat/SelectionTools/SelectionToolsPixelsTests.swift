@@ -141,7 +141,7 @@ final class SelectionToolsPixelsTests {
         #expect(sent.map(\.parameters) == [expected])
     }
 
-    // MARK: - Context menu, overflow items and settings
+    // MARK: - Context menu, overflow items, dismissals and settings
 
     @available(macOS 13, *)
     @Test(.timeLimit(.minutes(1)))
@@ -160,6 +160,17 @@ final class SelectionToolsPixelsTests {
         pixels.overflowItemPicked(item)
 
         #expect(sent == [Sent("aichat_selection-tools_overflow_item_macos", ["item": value], .dailyAndCount)])
+    }
+
+    @available(macOS 13, *)
+    @Test(.timeLimit(.minutes(1)), arguments: [
+        (reachedFromChip: true, selectionType: .question, parameters: ["state": "collapsed", "selection_type": "question", "editable": "true"]),
+        (reachedFromChip: false, selectionType: nil, parameters: ["state": "expanded", "editable": "true"]),
+    ] as [(reachedFromChip: Bool, selectionType: SelectionType?, parameters: [String: String])])
+    func sendsTheDismissedPixel(reachedFromChip: Bool, selectionType: SelectionType?, parameters: [String: String]) {
+        pixels.toolbarDismissed(reachedFromChip: reachedFromChip, selectionType: selectionType, editable: true)
+
+        #expect(sent == [Sent("aichat_selection-tools_dismissed_macos", parameters, .dailyAndCount)])
     }
 
     @available(macOS 13, *)
@@ -183,9 +194,10 @@ final class SelectionToolsPixelsTests {
         pixels.actionPicked(SelectionAction.askID, parameter: nil, surface: .contextMenu, selectionType: nil, editable: nil)
         pixels.contextMenuOpened()
         pixels.overflowItemPicked(.hide)
+        pixels.toolbarDismissed(reachedFromChip: false, selectionType: nil, editable: false)
         pixels.settingChanged(.show, enabled: false)
 
-        #expect(pixelKit.actualFireCalls.count == 6)
+        #expect(pixelKit.actualFireCalls.count == 7)
         #expect(pixelKit.actualFireCalls.allSatisfy { $0.pixel.namePrefix == .none })
         #expect(pixelKit.actualFireCalls.allSatisfy { $0.pixel.standardParameters == [.pixelSource] })
         let defined = Set(try Self.definitions().keys)

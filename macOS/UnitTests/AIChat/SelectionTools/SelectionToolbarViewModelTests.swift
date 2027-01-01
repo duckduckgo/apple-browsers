@@ -40,6 +40,7 @@ final class SelectionToolbarViewModelTests {
     private var now: TimeInterval = 100
     private lazy var clickGuard = SelectionToolbarClickGuard(now: { [unowned self] in now })
     private var ran: [String] = []
+    private var dismissed = 0
     private var hidden = 0
     private var settingsOpened = 0
     private var scheduled: [(delay: TimeInterval, action: @MainActor () -> Void)] = []
@@ -133,18 +134,22 @@ final class SelectionToolbarViewModelTests {
 
         viewModel.ask()
         viewModel.run(viewModel.visibleActions[0])
+        viewModel.dismiss()
         viewModel.hideTools()
         viewModel.openSettings()
         #expect(ran.isEmpty)
+        #expect(dismissed == 0)
         #expect(hidden == 0)
         #expect(settingsOpened == 0)
         #expect(!viewModel.isSentShown)
 
         now += SelectionToolbarClickGuard.delay
         viewModel.run(viewModel.visibleActions[0])
+        viewModel.dismiss()
         viewModel.hideTools()
         viewModel.openSettings()
         #expect(ran == ["explain-selection"])
+        #expect(dismissed == 1)
         #expect(hidden == 1)
         #expect(settingsOpened == 1)
     }
@@ -224,7 +229,7 @@ final class SelectionToolbarViewModelTests {
                                actions: [SelectionAction] = SelectionToolbarViewModelTests.reported) -> SelectionToolbarViewModel {
         let selection = SelectionToolbarSelection(text: "Some text", editable: false, sourceLanguage: nil, actions: actions,
                                                   rect: SelectionRect(left: 0, top: 0, right: 10, bottom: 10), devicePixelRatio: 1,
-                                                  maxVisibleActions: maxVisibleActions, selectionType: .text, pageURL: nil)
+                                                  maxVisibleActions: maxVisibleActions, selectionType: .text, pageURL: nil, selectionID: nil)
         return SelectionToolbarViewModel(selection: selection,
                                          askAvailable: askAvailable,
                                          collapsed: collapsed,
@@ -237,6 +242,7 @@ final class SelectionToolbarViewModelTests {
                                          perform: { [unowned self] action, parameter in
                                              ran.append(parameter.map { "\(action):\($0)" } ?? action)
                                          },
+                                         dismiss: { [unowned self] in dismissed += 1 },
                                          hideTools: { [unowned self] in hidden += 1 },
                                          openSettings: { [unowned self] in settingsOpened += 1 })
     }

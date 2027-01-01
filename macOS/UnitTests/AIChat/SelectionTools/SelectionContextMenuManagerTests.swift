@@ -88,7 +88,7 @@ struct SelectionContextMenuManagerTests {
     private func userSelected(_ text: String, forContextMenu: Bool = false) {
         let selection = SelectionToolbarSelection(text: text, editable: false, sourceLanguage: nil, actions: [],
                                                   rect: SelectionRect(left: 0, top: 0, right: 10, bottom: 10), devicePixelRatio: 1,
-                                                  maxVisibleActions: 5, selectionType: .text, pageURL: Self.page)
+                                                  maxVisibleActions: 5, selectionType: .text, pageURL: Self.page, selectionID: nil)
         events.send(.toolbarRequested(selection, forContextMenu: forContextMenu))
     }
 

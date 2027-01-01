@@ -44,6 +44,7 @@ final class SelectionToolbarViewModel: ObservableObject {
     private let clickGuard: SelectionToolbarClickGuard
     private let schedule: Schedule
     private let perform: (_ actionID: String, _ parameter: String?) -> Void
+    private let dismissAction: () -> Void
     private let hideToolsAction: () -> Void
     private let openSettingsAction: () -> Void
     private var expandedFromChip = false
@@ -52,6 +53,7 @@ final class SelectionToolbarViewModel: ObservableObject {
     /// - Parameters:
     ///   - item: Turns a reported action into what the toolbar shows, or `nil` to leave it out.
     ///   - perform: Runs an action with its parameter, or Ask with `SelectionAction.askID`.
+    ///   - dismiss: Hides the toolbar for this selection only.
     ///   - hideTools: Turns the toolbar off everywhere.
     ///   - clickGuard: Says whether a click may act yet; every action checks it.
     init(selection: SelectionToolbarSelection,
@@ -61,6 +63,7 @@ final class SelectionToolbarViewModel: ObservableObject {
          clickGuard: SelectionToolbarClickGuard,
          schedule: @escaping Schedule = SelectionToolbarViewModel.scheduleOnMain,
          perform: @escaping (_ actionID: String, _ parameter: String?) -> Void,
+         dismiss: @escaping () -> Void,
          hideTools: @escaping () -> Void,
          openSettings: @escaping () -> Void) {
         text = selection.text
@@ -69,6 +72,7 @@ final class SelectionToolbarViewModel: ObservableObject {
         self.clickGuard = clickGuard
         self.schedule = schedule
         self.perform = perform
+        dismissAction = dismiss
         hideToolsAction = hideTools
         openSettingsAction = openSettings
 
@@ -105,6 +109,11 @@ final class SelectionToolbarViewModel: ObservableObject {
     func run(_ item: SelectionActionItem) {
         guard item.choices.isEmpty else { return }
         runAndConfirm(item.actionID, parameter: item.parameter)
+    }
+
+    func dismiss() {
+        guard allowsClicks else { return }
+        dismissAction()
     }
 
     func hideTools() {

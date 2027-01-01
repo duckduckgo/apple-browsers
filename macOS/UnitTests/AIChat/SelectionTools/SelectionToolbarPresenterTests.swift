@@ -25,6 +25,7 @@ import Foundation
 @_spi(Testing) import PixelKit
 import PrivacyConfig
 import PrivacyConfigTestsUtils
+import SwiftUI
 import Testing
 import WebKit
 @testable import DuckDuckGo_Privacy_Browser
@@ -414,6 +415,136 @@ final class SelectionToolbarPresenterTests {
         #expect(host.isHidden)
     }
 
+    // MARK: - Dismissing
+
+    @available(macOS 13, *)
+    @Test(.timeLimit(.minutes(1)))
+    func hidesForTheSelectionOnly_WhenDismissed() throws {
+        bind()
+        report(selection(id: 1))
+
+        try #require(host.shown.last).dismiss()
+
+        #expect(host.isHidden)
+        #expect(hiddenEverywhere == 0)
+    }
+
+    // The page clears its report on any click, even one that keeps the selection, then reports the selection again.
+    @available(macOS 13, *)
+    @Test(.timeLimit(.minutes(1)), arguments: [false, true])
+    func staysHidden_WhenTheDismissedSelectionIsReportedAgain(afterAClear: Bool) throws {
+        bind()
+        report(selection(id: 1))
+        try #require(host.shown.last).dismiss()
+        if afterAClear {
+            tab.send(.cleared)
+        }
+
+        report(selection(id: 1))
+
+        #expect(host.shown.count == 1)
+        #expect(host.isHidden)
+    }
+
+    @available(macOS 13, *)
+    @Test(.timeLimit(.minutes(1)))
+    func staysHidden_WhenTheContextMenuOpensOnTheDismissedSelection() throws {
+        bind()
+        report(selection(id: 1))
+        try #require(host.shown.last).dismiss()
+
+        report(selection(id: 1), forContextMenu: true)
+        openContextMenu()
+        closeContextMenu()
+
+        #expect(host.shown.count == 1)
+        #expect(host.isHidden)
+    }
+
+    @available(macOS 13, *)
+    @Test(.timeLimit(.minutes(1)))
+    func staysHiddenForTheDismissedSelection_AfterATabSwitch() throws {
+        bind()
+        report(selection(id: 1))
+        tab.selection = selection(id: 1)
+        try #require(host.shown.last).dismiss()
+
+        presenter.bind(selectionTools: otherTab, webView: webView, pageTitle: { "Other" })
+        bind()
+        #expect(host.isHidden)
+
+        report(selection(id: 1))
+        #expect(host.shown.count == 1)
+        #expect(host.isHidden)
+    }
+
+    @available(macOS 13, *)
+    @Test(.timeLimit(.minutes(1)))
+    func staysHidden_WhenTheDismissedSelectionHadMoved() throws {
+        bind()
+        report(selection(id: 1))
+        tab.send(.moved(SelectionRect(left: 100, top: 200, right: 200, bottom: 220), devicePixelRatio: 2, occluded: false))
+        now += SelectionToolbarClickGuard.delay
+        try #require(host.shown.last).dismiss()
+
+        report(selection(top: 200, id: 1))
+
+        #expect(host.shown.count == 1)
+        #expect(host.isHidden)
+    }
+
+    // The same text selected again gets a new id, and without an id the page can't say it's the same selection.
+    @available(macOS 13, *)
+    @Test(.timeLimit(.minutes(1)), arguments: [
+        (dismissed: 1, reported: 2),
+        (dismissed: 1, reported: nil),
+        (dismissed: nil, reported: nil),
+    ] as [(dismissed: Int?, reported: Int?)])
+    func comesBack_UnlessThePageSaysItsTheDismissedSelection(dismissed: Int?, reported: Int?) throws {
+        bind()
+        report(selection(id: dismissed))
+        try #require(host.shown.last).dismiss()
+
+        report(selection(id: reported))
+
+        #expect(host.shown.count == 2)
+        #expect(!host.isHidden)
+    }
+
+    // Each page counts its ids on its own.
+    @available(macOS 13, *)
+    @Test(.timeLimit(.minutes(1)))
+    func showsInAnotherTab_ForASelectionWithTheDismissedID() throws {
+        bind()
+        report(selection(id: 1))
+        try #require(host.shown.last).dismiss()
+
+        presenter.bind(selectionTools: otherTab, webView: webView, pageTitle: { "Other" })
+        otherTab.send(.toolbarRequested(selection(id: 1), forContextMenu: false))
+
+        #expect(host.shown.count == 2)
+        #expect(!host.isHidden)
+    }
+
+    // A pinned tab can be selected in two windows, each with its own toolbar. A scroll places the toolbar again.
+    @available(macOS 13, *)
+    @Test(.timeLimit(.minutes(1)), arguments: [1, nil] as [Int?])
+    func hidesInEveryWindowShowingTheTab(id: Int?) throws {
+        let otherHost = SelectionToolbarHostMock()
+        let otherPresenter = makePresenter(host: otherHost)
+        bind()
+        otherPresenter.bind(selectionTools: tab, webView: webView, pageTitle: { "Example" })
+        report(selection(id: id))
+        try #require(!otherHost.isHidden)
+
+        try #require(host.shown.last).dismiss()
+        tab.send(.moved(SelectionRect(left: 100, top: 200, right: 200, bottom: 220), devicePixelRatio: 2, occluded: false))
+
+        #expect(host.isHidden)
+        #expect(otherHost.isHidden)
+        #expect(pixelKit.actualFireCalls.filter { $0.pixel.name.contains("dismissed") }.count == 1)
+    }
+
     // MARK: - Pixels
 
     @available(macOS 13, *)
@@ -478,6 +609,21 @@ final class SelectionToolbarPresenterTests {
 
         presenter.bind(selectionTools: otherTab, webView: webView, pageTitle: { "Other" })
         bind()
+
+        #expect(host.shown.count == 2)
+        #expect(showings == 1)
+    }
+
+    // Without an id the toolbar comes back for the selection it was dismissed on.
+    @available(macOS 13, *)
+    @Test(.timeLimit(.minutes(1)))
+    func doesNotCountAgain_WhenItComesBackAfterADismissal() throws {
+        bind()
+        report(selection())
+        now += 1
+        try #require(host.shown.last).dismiss()
+
+        report(selection())
 
         #expect(host.shown.count == 2)
         #expect(showings == 1)
@@ -562,6 +708,24 @@ final class SelectionToolbarPresenterTests {
         #expect(sentAfterShowing.isEmpty)
     }
 
+    @available(macOS 13, *)
+    @Test(.timeLimit(.minutes(1)), arguments: [
+        (startCollapsed: false, state: "expanded"),
+        (startCollapsed: true, state: "collapsed"),
+    ])
+    func sendsDismissed_WithHowTheUserReachedTheToolbar(startCollapsed: Bool, state: String) throws {
+        config = SelectionToolsConfig(availability: .toolbar, askAvailable: true, startCollapsed: startCollapsed, maxVisibleActions: 5)
+        bind()
+        report(selection())
+        let model = try #require(host.shown.last)
+        model.expand()
+
+        model.dismiss()
+
+        #expect(sentAfterShowing == [Sent("aichat_selection-tools_dismissed_macos", ["state": state, "selection_type": "text", "editable": "false"],
+                                          .dailyAndCount)])
+    }
+
     // Hiding the tools turns the setting off, which the setting pixel counts too.
     @available(macOS 13, *)
     @Test(.timeLimit(.minutes(1)))
@@ -616,7 +780,8 @@ final class SelectionToolbarPresenterTests {
         sent.filter { $0.name == Self.shown && $0.frequency == .daily }.count
     }
 
-    private func makePresenter() -> SelectionToolbarPresenter {
+    private func makePresenter(host: SelectionToolbarHostMock? = nil) -> SelectionToolbarPresenter {
+        let host = host ?? self.host
         let skillActions = SelectionSkillActions(skills: [AIChatSkill(name: "explain-selection", label: "Explain", order: 1, scope: .selection,
                                                                       prompt: "Explain the selected text.")],
                                                  aiChatMenuConfiguration: aiChatConfig,
@@ -659,11 +824,12 @@ final class SelectionToolbarPresenterTests {
                            top: Double = 300,
                            actions: [SelectionAction] = [SelectionAction(id: "explain-selection", options: nil)],
                            maxVisibleActions: Int = 5,
-                           page: URL = SelectionToolbarPresenterTests.page) -> SelectionToolbarSelection {
+                           page: URL = SelectionToolbarPresenterTests.page,
+                           id: Int? = nil) -> SelectionToolbarSelection {
         SelectionToolbarSelection(text: text, editable: false, sourceLanguage: nil, actions: actions,
                                   rect: SelectionRect(left: 100, top: top, right: 200, bottom: top + 20),
                                   devicePixelRatio: window.backingScaleFactor * webView.pageZoom, maxVisibleActions: maxVisibleActions,
-                                  selectionType: .text, pageURL: page)
+                                  selectionType: .text, pageURL: page, selectionID: id)
     }
 }
 
@@ -700,6 +866,7 @@ private final class SelectionToolsTabExtensionMock: SelectionToolsTabExtensionPr
     var selection: SelectionToolbarSelection?
     var toolbarHiddenForTab: Bool?
     var countedSelection: SelectionToolbarSelection?
+    var dismissedSelectionID: Int?
     private let subject = PassthroughSubject<SelectionToolsEvent, Never>()
 
     var eventPublisher: AnyPublisher<SelectionToolsEvent, Never> {
@@ -708,6 +875,12 @@ private final class SelectionToolsTabExtensionMock: SelectionToolsTabExtensionPr
 
     func send(_ event: SelectionToolsEvent) {
         subject.send(event)
+    }
+
+    func dismissToolbar(forSelectionID selectionID: Int?) {
+        dismissedSelectionID = selectionID
+        toolbarHiddenForTab = nil
+        subject.send(.dismissed)
     }
 }
 
@@ -763,6 +936,28 @@ final class SelectionToolbarHoverAreaTests {
         #expect(reports == [true])
 
         view.mouseExited(with: Self.event(.mouseExited, at: NSPoint(x: 200, y: 18)))
+        view.mouseEntered(with: Self.event(.mouseEntered, at: NSPoint(x: 60, y: 18)))
+
+        #expect(reports == [true, false, true])
+    }
+
+    // Closing the toolbar hides its panel under the pointer, which AppKit doesn't report as the pointer leaving.
+    @available(macOS 13, *)
+    @Test(.timeLimit(.minutes(1)))
+    func reportsThePointerLeavingOnce_WhenThePanelHidesUnderIt_AndItsNextEntry() {
+        let hostingView = SelectionToolbarHostingView(rootView: EmptyView())
+        hostingView.frame = NSRect(x: 0, y: 0, width: 400, height: 36)
+        let container = NSView(frame: hostingView.bounds)
+        hostingView.addSubview(container)
+        container.addSubview(view)
+        window.contentView?.addSubview(hostingView)
+        view.mouseEntered(with: Self.event(.mouseEntered, at: NSPoint(x: 60, y: 18)))
+
+        hostingView.pointerDidLeave()
+        hostingView.pointerDidLeave()
+
+        #expect(reports == [true, false])
+
         view.mouseEntered(with: Self.event(.mouseEntered, at: NSPoint(x: 60, y: 18)))
 
         #expect(reports == [true, false, true])

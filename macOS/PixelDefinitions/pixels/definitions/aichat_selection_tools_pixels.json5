@@ -84,7 +84,7 @@
         "parameters": ["appVersion", "pixelSource", "channel"]
     },
     "aichat_selection-tools_overflow_item_macos": {
-        "description": "Fired when the user picks one of the selection toolbar's own items in its More menu: 'Hide selection tools' (which turns off 'Show text selection tools' everywhere, so it also fires aichat_selection-tools_setting_changed_macos with setting=show and enabled=false) or 'Open AI Settings'. The daily copy dedupes on the pixel name alone. Part of the cross-platform selection tools proposal.",
+        "description": "Fired when the user picks one of the selection toolbar's own items in its More menu: 'Always hide selection tools' (which turns off 'Show text selection tools' everywhere, so it also fires aichat_selection-tools_setting_changed_macos with setting=show and enabled=false) or 'Open AI Settings'. The daily copy dedupes on the pixel name alone. Part of the cross-platform selection tools proposal.",
         "owners": ["tomasstrba"],
         "triggers": ["user_interaction"],
         "suffixes": ["daily_count"],
@@ -95,13 +95,27 @@
             {
                 "key": "item",
                 "type": "string",
-                "description": "The item picked: 'hide' for Hide selection tools, 'settings' for Open AI Settings.",
+                "description": "The item picked: 'hide' for Always hide selection tools, 'settings' for Open AI Settings.",
                 "enum": ["hide", "settings"]
             }
         ]
     },
+    "aichat_selection-tools_dismissed_macos": {
+        "description": "Fired when the user closes the selection toolbar with its close button, which hides it for the current selection only: the tools stay on and the toolbar comes back with the next selection. Counts how often the toolbar gets in the way of the page, next to aichat_selection-tools_overflow_item_macos with item=hide, which turns the tools off everywhere. state is how the toolbar looked when the user reached the close button, 'collapsed' if they came through the Duck.ai chip. The daily copy dedupes on the pixel name alone. Part of the cross-platform selection tools proposal.",
+        "owners": ["tomasstrba"],
+        "triggers": ["user_interaction"],
+        "suffixes": ["daily_count"],
+        "parameters": [
+            "appVersion",
+            "pixelSource",
+            "channel",
+            "aiChatSelectionToolsState",
+            "aiChatSelectionToolsSelectionType",
+            "aiChatSelectionToolsEditable"
+        ]
+    },
     "aichat_selection-tools_setting_changed_macos": {
-        "description": "Fired every time the user turns a selection tools toggle on or off in Settings > AI Features. Also fired with setting=show and enabled=false when the user picks 'Hide selection tools' in the toolbar's More menu, which turns 'Show text selection tools' off too; aichat_selection-tools_overflow_item_macos with item=hide tells those apart. Part of the cross-platform selection tools proposal.",
+        "description": "Fired every time the user turns a selection tools toggle on or off in Settings > AI Features. Also fired with setting=show and enabled=false when the user picks 'Always hide selection tools' in the toolbar's More menu, which turns 'Show text selection tools' off too; aichat_selection-tools_overflow_item_macos with item=hide tells those apart. Part of the cross-platform selection tools proposal.",
         "owners": ["tomasstrba"],
         "triggers": ["user_interaction"],
         "parameters": [

@@ -33,7 +33,7 @@ final class SelectionToolsSubfeatureTests {
 
     private static let selectionJSON = """
         { "text": "Some text", "editable": true, "selectionType": "text", "language": "es",
-          "rect": { "left": 10, "top": 20, "right": 110, "bottom": 40 }, "devicePixelRatio": 1.5 }
+          "rect": { "left": 10, "top": 20, "right": 110, "bottom": 40 }, "devicePixelRatio": 1.5, "selectionId": 7 }
         """
     private static let explain = AIChatSkill(name: "explain-selection", label: "Explain", order: 1, scope: .selection, prompt: "Explain it.")
 
@@ -83,7 +83,7 @@ final class SelectionToolsSubfeatureTests {
         #expect(events == [.toolbarRequested(SelectionToolbarSelection(
             text: "Some text", editable: true, sourceLanguage: "es", actions: [SelectionAction(id: "explain-selection", options: nil)],
             rect: SelectionRect(left: 10, top: 20, right: 110, bottom: 40), devicePixelRatio: 1.5, maxVisibleActions: 4, selectionType: .text,
-            pageURL: URL(string: "https://example.com/article")
+            pageURL: URL(string: "https://example.com/article"), selectionID: 7
         ), forContextMenu: false)])
     }
 
@@ -143,7 +143,7 @@ final class SelectionToolsSubfeatureTests {
     func relaysAContextMenuSelection_ToTheMenuAndTheToolbar() async throws {
         try await send("contextMenuOpened", """
             { "text": "Some text", "selectedTextKey": "0123abcd", "editable": true, "selectionType": "code", "language": "es",
-              "rect": { "left": 10, "top": 20, "right": 110, "bottom": 40 }, "devicePixelRatio": 1 }
+              "rect": { "left": 10, "top": 20, "right": 110, "bottom": 40 }, "devicePixelRatio": 1, "selectionId": 7 }
             """)
 
         let actions = [SelectionAction(id: "explain-selection", options: nil)]
@@ -153,7 +153,7 @@ final class SelectionToolsSubfeatureTests {
             .toolbarRequested(SelectionToolbarSelection(text: "Some text", editable: true, sourceLanguage: "es", actions: actions,
                                                         rect: SelectionRect(left: 10, top: 20, right: 110, bottom: 40), devicePixelRatio: 1,
                                                         maxVisibleActions: 4, selectionType: .code,
-                                                        pageURL: URL(string: "https://example.com/article")), forContextMenu: true),
+                                                        pageURL: URL(string: "https://example.com/article"), selectionID: 7), forContextMenu: true),
         ])
     }
 

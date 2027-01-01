@@ -311,6 +311,8 @@ struct SettingsPickerCellView<T: Hashable & CustomStringConvertible>: View {
                 }
                 .layoutPriority(-1)
             }
+            // The label and the selected option share the row before the spacer takes any; either wraps when both are long.
+            .layoutPriority(1)
             Spacer(minLength: 16)
             Menu {
                 ForEach(options, id: \.self) { option in
@@ -338,7 +340,7 @@ struct SettingsPickerCellView<T: Hashable & CustomStringConvertible>: View {
                         .padding(.trailing, -2)
                 }
             }
-            .fixedSize()
+            .layoutPriority(1)
             .modifier(OptionalAccessibilityIdentifierModifier(identifier: accessibilityIdentifier))
         }
         .listRowBackground(Color(designSystemColor: .surfaceTertiary))
@@ -356,7 +358,7 @@ struct SettingsPickerCellView<T: Hashable & CustomStringConvertible>: View {
             Text(selectedOption.description)
                 .daxSubheadRegular()
                 .foregroundColor(Color(designSystemColor: .textSecondary))
-                .lineLimit(1)
+                .multilineTextAlignment(.trailing)
         }
     }
 

@@ -27,6 +27,8 @@ These steps cover the usual case. For anything they don't, the Swift API referen
 4. **Fire through an injected `PixelFiring?`** that defaults to `PixelKit.shared`. Spell the
    concrete type, `fire(MyPixel.someCase)`; the leading-dot form `.someCase` does not compile.
    Bucket numbers, and keep PII and URLs out of names and parameters.
+   - Prefer one pixel for the outcome of a flow over a pixel per interaction (checklist
+     [A4](https://github.com/duckduckgo/pixel-schema/blob/main/docs/privacy-checklist.md#a4-outcomes-over-interactions)).
    - Three or more pixels for one flow, or a wide event: put them behind a
      `<Feature>Instrumentation` protocol with a default implementation, like
      `iOS/DuckDuckGo/AIChat/WideEvent/DuckAISessionInstrumentation.swift`.
@@ -49,6 +51,9 @@ These steps cover the usual case. For anything they don't, the Swift API referen
    `npm run validate-pixel-defs`, `npm run check-wide-events`, and `npm run pixel-lint.fix` to
    format. CI also checks `owners` against an internal GitHub user map that local runs skip, so
    use GitHub usernames.
+9. **Check privacy** with the `verify-pixel-privacy` skill. It applies the shared
+   [pixel privacy checklist](https://github.com/duckduckgo/pixel-schema/blob/main/docs/privacy-checklist.md)
+   and decides where the `pixel privacy review required` label goes.
 
 Done when every name the Swift code can send has a definition whose parameters and suffixes match,
-and the validators pass.
+the validators pass, and `verify-pixel-privacy` has run.

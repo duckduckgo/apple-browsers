@@ -85,6 +85,32 @@ final class CPMNetworkProcessRecoveryTests: XCTestCase {
         XCTAssertTrue(restarted.isEmpty)
     }
 
+    func testUnchangedNetworkProcessDoesNotAskWhetherBackgroundIsCurrent() {
+        let recovery = makeRecovery()
+        let view = WKWebView()
+        watch(view, in: recovery)
+        for _ in 0..<3 { XCTAssertFalse(recovery.recoverIfNeeded()) }
+        XCTAssertEqual(contextChecks, 0, "Checks with nothing to recover must not query the extension context")
+
+        process = 200
+        XCTAssertTrue(recovery.recoverIfNeeded())
+        XCTAssertEqual(contextChecks, 1, "A replaced Network process must still confirm the background is current")
+        XCTAssertEqual(restarted, [view])
+    }
+
+    func testPeriodicCheckWithUnchangedNetworkProcessDoesNotAskWhetherBackgroundIsCurrent() async throws {
+        let recovery = makeRecovery(interval: 0.01)
+        let view = WKWebView()
+        watch(view, in: recovery)
+        let watchProcessReads = processReads
+        let deadline = Date().addingTimeInterval(2)
+        while processReads < watchProcessReads + 3, Date() < deadline { try await Task.sleep(for: .milliseconds(10)) }
+        XCTAssertGreaterThanOrEqual(processReads, watchProcessReads + 3, "The periodic check must run")
+        XCTAssertEqual(contextChecks, 0)
+        XCTAssertTrue(restarted.isEmpty)
+        withExtendedLifetime(recovery) {}
+    }
+
     func testRecoveryReadsTheWatchedDataStoreWithoutCopyingConfigurationAgain() {
         let dataStore = WKWebsiteDataStore.nonPersistent()
         let configuration = WKWebViewConfiguration()
@@ -187,9 +213,10 @@ final class CPMNetworkProcessRecoveryTests: XCTestCase {
         let recovery = makeRecovery(interval: 0.01)
         let view = WKWebView()
         watch(view, in: recovery)
+        let watchProcessReads = processReads
         var deadline = Date().addingTimeInterval(2)
-        while contextChecks == 0, Date() < deadline { try await Task.sleep(for: .milliseconds(10)) }
-        XCTAssertGreaterThan(contextChecks, 0, "The enabled watch must poll before testing disable")
+        while processReads == watchProcessReads, Date() < deadline { try await Task.sleep(for: .milliseconds(10)) }
+        XCTAssertGreaterThan(processReads, watchProcessReads, "The enabled watch must poll before testing disable")
         enabled = false
         flagUpdates.send(())
         // Allow the main-queue flag notification and any already scheduled tick to drain.
@@ -216,11 +243,12 @@ final class CPMNetworkProcessRecoveryTests: XCTestCase {
         let recovery = makeRecovery(interval: 0.01)
         let view = WKWebView()
         watch(view, in: recovery)
+        let watchProcessReads = processReads
         enabled = true
         flagUpdates.send(())
         var deadline = Date().addingTimeInterval(2)
-        while contextChecks == 0, Date() < deadline { try await Task.sleep(for: .milliseconds(10)) }
-        XCTAssertGreaterThan(contextChecks, 0)
+        while processReads == watchProcessReads, Date() < deadline { try await Task.sleep(for: .milliseconds(10)) }
+        XCTAssertGreaterThan(processReads, watchProcessReads)
         XCTAssertTrue(restarted.isEmpty)
         process = 200
         deadline = Date().addingTimeInterval(2)
@@ -234,9 +262,10 @@ final class CPMNetworkProcessRecoveryTests: XCTestCase {
         weak let released = recovery
         let view = WKWebView()
         watch(view, in: try XCTUnwrap(recovery))
+        let watchProcessReads = processReads
         let deadline = Date().addingTimeInterval(2)
-        while contextChecks == 0, Date() < deadline { try await Task.sleep(for: .milliseconds(10)) }
-        XCTAssertGreaterThan(contextChecks, 0)
+        while processReads == watchProcessReads, Date() < deadline { try await Task.sleep(for: .milliseconds(10)) }
+        XCTAssertGreaterThan(processReads, watchProcessReads)
         recovery = nil
         XCTAssertNil(released)
         flagUpdates.send(())

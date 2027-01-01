@@ -1483,12 +1483,14 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
 
     private func makeTabPromptSuggestionsRequestPoC() -> TabPromptSuggestionsRequestPoC? {
         let attachments = viewController.currentAttachments
-        guard isGuaranteedNewChat, !isApplyingState, inputMode == .aiChat,
-              let draftTabID = currentTabUID, boundUserScriptTabUID == draftTabID,
+        let isFocusedOmnibarDraft = isOmnibarEditing && isOmnibarNewAIChatPrompt && restingSurface == .chrome
+        guard host == .omnibar, newChatHintsFeature.isSupported, !isApplyingState, inputMode == .aiChat,
+              let draftTabID = currentTabUID,
+              isFocusedOmnibarDraft || (isGuaranteedNewChat && boundUserScriptTabUID == draftTabID),
               currentText.isEmpty, !viewController.isInputBlockedByUsageLimit,
               toolsController.selectedTool != .imageGeneration,
               attachments.count == 1, let attachment = attachments.first?.tabAttachment,
-              attachment.linkPreview == nil, attachment.tabId != draftTabID,
+              attachment.linkPreview == nil, isFocusedOmnibarDraft || attachment.tabId != draftTabID,
               let preparation = tabAttachmentPreparations[attachment.id], preparation.canDeliverPreparedContext else { return nil }
         let metadata = preparation.pageSuggestionMetadata
         return TabPromptSuggestionsRequestPoC(draftTabID: draftTabID, attachmentID: attachment.id,
@@ -2601,6 +2603,7 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
     func beginReturnToNewTabPage(inputMode restingMode: TextEntryMode) {
         guard isOmnibarSession else { return }
         stateMachine.beginReturnToNewTabPage()
+        refreshPromptSuggestionsPoC()
         setInitialInputMode(effectiveInputMode(for: isToggleEnabled ? restingMode : .search))
     }
 
@@ -2614,6 +2617,7 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
         guard restingSurface == .returningToNewTabPage else { return }
         stateMachine.moveToChrome()
         viewController.apply(computeRenderState().viewConfig, animated: false)
+        refreshPromptSuggestionsPoC()
     }
 
     func unparkFromNewTabPage() {

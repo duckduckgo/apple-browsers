@@ -351,9 +351,6 @@ public enum FeatureFlag: String, Sendable {
     /// https://app.asana.com/1/137249556945/project/1206488453854252/task/1218242514345528
     case aiChatAddressBarRecentChats
 
-    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1216562593480288
-    case aiChatHistoryMultiselect
-
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1216562593153043
     case aiChatNativeSidebar
 
@@ -1124,8 +1121,6 @@ extension FeatureFlag: FeatureFlagDescribing {
             Config(defaultValue: .enabled, source: .remoteReleasable(DuckAiChatHistorySubfeature.nativeChatHistory))
         case .aiChatAddressBarRecentChats:
             Config(defaultValue: .enabled, source: .remoteReleasable(AIChatSubfeature.addressBarRecentChats))
-        case .aiChatHistoryMultiselect:
-            Config(defaultValue: .enabled, source: .remoteReleasable(AIChatSubfeature.historyMultiselect))
         case .aiChatNativeSidebar:
             Config(defaultValue: .enabled, source: .remoteReleasable(AIChatSubfeature.nativeSidebar))
         case .showWhatsNewPromptOnDemand:

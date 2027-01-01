@@ -30,13 +30,6 @@
         "suffixes": ["first_daily_count", "platform", "form_factor"],
         "parameters": ["appVersion"]
     },
-    "aichat_history_empty_cta_tapped": {
-        "description": "User tapped the empty-state 'Open Duck.ai' CTA on the chat history screen (shown when there is no chat history); opens a new Duck.ai tab",
-        "owners": ["SabrinaTardio"],
-        "triggers": ["user_interaction"],
-        "suffixes": ["first_daily_count", "platform", "form_factor"],
-        "parameters": ["appVersion"]
-    },
     "aichat_history_search_activated": {
         "description": "User activated the search bar on the chat history screen",
         "owners": ["SabrinaTardio"],

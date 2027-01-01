@@ -70,8 +70,6 @@ final class AIChatHistoryViewController: UIViewController {
 
     private var isSidebar: Bool { presentation == .sidebar }
 
-    private var isRedesignEnabled: Bool { isSidebar || viewModel.isRedesignEnabled }
-
     /// Set while a swipe-driven animation is in flight to suppress reactive reloads that
     /// would otherwise cancel the slide.
     private var isApplyingLocalUpdate = false
@@ -115,7 +113,7 @@ final class AIChatHistoryViewController: UIViewController {
     }()
 
     private lazy var emptyStateHost: UIHostingController<AIChatHistoryEmptyStateView> = {
-        let host = UIHostingController(rootView: AIChatHistoryEmptyStateView(viewModel: viewModel, showsOpenButton: !isRedesignEnabled))
+        let host = UIHostingController(rootView: AIChatHistoryEmptyStateView())
         host.view.translatesAutoresizingMaskIntoConstraints = false
         host.view.backgroundColor = .clear
         return host
@@ -193,16 +191,14 @@ final class AIChatHistoryViewController: UIViewController {
         ])
 
         searchBar.delegate = self
-        if isRedesignEnabled {
-            tableView.allowsMultipleSelectionDuringEditing = true
-            tableView.tintColor = UIColor(designSystemColor: .accentPrimary)
-        }
+        tableView.allowsMultipleSelectionDuringEditing = true
+        tableView.tintColor = UIColor(designSystemColor: .accentPrimary)
         if isSidebar {
             tableView.separatorStyle = .none
             tableView.sectionFooterHeight = 0
         }
-        // The sidebar has room to keep search showing; the redesigned sheet reveals it on demand.
-        if !isRedesignEnabled || isSidebar {
+        // The sidebar has room to keep search showing; the sheet reveals it on demand.
+        if isSidebar {
             installSearchHeader()
         }
     }
@@ -241,28 +237,9 @@ final class AIChatHistoryViewController: UIViewController {
         return item
     }()
 
-    /// Left: X closes the sheet. Right: Edit toggles edit mode (showing Done while editing).
-    private func configureLegacyNavigationButtons() {
-        navigationItem.leftBarButtonItem = closeBarButtonItem
-        let edit = UIBarButtonItem(
-            title: isEditingChats ? UserText.navigationTitleDone : UserText.actionGenericEdit,
-            style: isEditingChats ? .done : .plain,
-            target: self,
-            action: #selector(editButtonTapped)
-        )
-        if #available(iOS 26, *) {
-            edit.style = .plain
-        }
-        navigationItem.rightBarButtonItem = edit
-    }
-
     /// NavBar: close + search + overflow menu normally; a Done check while selecting.
     /// With no chats there's nothing to select or search, so the sheet offers settings instead.
     private func configureNavigationButtons() {
-        guard isRedesignEnabled else {
-            configureLegacyNavigationButtons()
-            return
-        }
         if isEditingChats {
             navigationItem.leftBarButtonItem = nil
             navigationItem.rightBarButtonItems = [makeSelectionDoneItem()]
@@ -380,31 +357,8 @@ final class AIChatHistoryViewController: UIViewController {
         decorateToolbar()
     }
 
-    private func configureLegacyToolbar() {
-        let fire = UIBarButtonItem(
-            image: DesignSystemImages.Glyphs.Size24.fire,
-            style: .plain,
-            target: self,
-            action: #selector(fireButtonTapped)
-        )
-        fire.isEnabled = isFireAllEnabled
-        let compose = UIBarButtonItem(
-            image: DesignSystemImages.Glyphs.Size24.compose,
-            style: .plain,
-            target: self,
-            action: #selector(composeButtonTapped)
-        )
-        compose.isEnabled = !isEditingChats
-        let spacer = UIBarButtonItem(systemItem: .flexibleSpace)
-        toolbarItems = [fire, spacer, compose]
-    }
-
-    /// Redesign: filled fire + "New Chat" pill normally; Delete pill + download while selecting.
+    /// Filled fire + "New Chat" pill normally; Delete pill + download while selecting.
     private func configureToolbar() {
-        guard isRedesignEnabled else {
-            configureLegacyToolbar()
-            return
-        }
         let spacer = UIBarButtonItem(systemItem: .flexibleSpace)
         if isEditingChats {
             let delete = makeToolbarItem(
@@ -572,7 +526,7 @@ final class AIChatHistoryViewController: UIViewController {
     private func showEmptyState() {
         guard emptyStateHost.parent == nil else { return }
         tableView.isHidden = true
-        navigationController?.setToolbarHidden(!isRedesignEnabled, animated: false)
+        navigationController?.setToolbarHidden(false, animated: false)
 
         addChild(emptyStateHost)
         view.addSubview(emptyStateHost.view)
@@ -583,13 +537,11 @@ final class AIChatHistoryViewController: UIViewController {
             emptyStateHost.view.bottomAnchor.constraint(equalTo: view.bottomAnchor)
         ])
         emptyStateHost.didMove(toParent: self)
-        if isRedesignEnabled {
-            if isSidebar {
-                removeSearchHeader()
-            }
-            configureNavigationButtons()
-            configureToolbar()
+        if isSidebar {
+            removeSearchHeader()
         }
+        configureNavigationButtons()
+        configureToolbar()
     }
 
     private func showList() {
@@ -597,13 +549,11 @@ final class AIChatHistoryViewController: UIViewController {
             emptyStateHost.willMove(toParent: nil)
             emptyStateHost.view.removeFromSuperview()
             emptyStateHost.removeFromParent()
-            if isRedesignEnabled {
-                if isSidebar {
-                    installSearchHeader()
-                }
-                configureNavigationButtons()
-                configureToolbar()
+            if isSidebar {
+                installSearchHeader()
             }
+            configureNavigationButtons()
+            configureToolbar()
         }
         tableView.isHidden = false
         navigationController?.setToolbarHidden(false, animated: false)
@@ -679,21 +629,7 @@ final class AIChatHistoryViewController: UIViewController {
         )
     }
 
-    @objc private func editButtonTapped() {
-        if isEditingChats {
-            tableView.setEditing(false, animated: true)
-            isEditingChats = false
-        } else {
-            tableView.isEditing = false
-            tableView.setEditing(true, animated: true)
-            isEditingChats = true
-            viewModel.editModeEntered()
-        }
-        configureToolbar()
-        configureNavigationButtons()
-    }
-
-    // MARK: - Redesign: multi-select
+    // MARK: - Multi-select
 
     private func enterSelectionMode(preselecting chatId: String? = nil) {
         guard !isEditingChats else { return }
@@ -833,9 +769,7 @@ extension AIChatHistoryViewController: UITableViewDataSource {
 extension AIChatHistoryViewController: UITableViewDelegate {
 
     func tableView(_ tableView: UITableView, didSelectRowAt indexPath: IndexPath) {
-        // In multi-select a tap toggles the row's checkbox instead of opening the chat. Only the
-        // redesign selects during editing (legacy leaves selection-during-editing off), so this
-        // guard is effectively redesign-only.
+        // In multi-select a tap toggles the row's checkbox instead of opening the chat.
         if tableView.isEditing {
             updateSelectionActionButtons()
             return
@@ -1000,11 +934,7 @@ extension AIChatHistoryViewController: UITableViewDelegate {
 extension AIChatHistoryViewController: UISearchBarDelegate {
 
     func searchBarTextDidBeginEditing(_ searchBar: UISearchBar) {
-        if isRedesignEnabled {
-            searchBar.setShowsCancelButton(true, animated: false)
-        } else {
-            searchBar.setShowsCancelButton(true, animated: true)
-        }
+        searchBar.setShowsCancelButton(true, animated: false)
         viewModel.searchActivated()
     }
 
@@ -1022,8 +952,8 @@ extension AIChatHistoryViewController: UISearchBarDelegate {
 
     func searchBarCancelButtonClicked(_ searchBar: UISearchBar) {
         clearSearch()
-        // Redesign: cancelling hides the on-demand search bar again. The sidebar keeps it.
-        if isRedesignEnabled && !isSidebar {
+        // Cancelling hides the on-demand search bar again. The sidebar keeps it.
+        if !isSidebar {
             removeSearchHeader()
         }
     }

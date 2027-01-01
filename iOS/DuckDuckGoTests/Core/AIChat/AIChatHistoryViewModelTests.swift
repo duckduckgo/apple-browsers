@@ -769,19 +769,6 @@ final class AIChatHistoryViewModelTests: XCTestCase {
         XCTAssertEqual(instrumentation.newChatTappedCount, 1)
     }
 
-    func testEmptyStateCTATapped_firesEmptyCTATappedAndOpensNewChat() {
-        let instrumentation = MockAIChatHistoryInstrumentation()
-        let sut = makeSUT(chats: [], instrumentation: instrumentation)
-        let delegate = MockDelegate()
-        sut.delegate = delegate
-
-        sut.emptyStateCTATapped()
-
-        XCTAssertEqual(instrumentation.emptyCTATappedCount, 1)
-        XCTAssertEqual(instrumentation.newChatTappedCount, 0)
-        XCTAssertTrue(delegate.didRequestOpenNewChat)
-    }
-
     func testEmptyStateNewChatTapped_overBlankDuckAIChat_returnsToItInsteadOfOpeningANewOne() {
         let instrumentation = MockAIChatHistoryInstrumentation()
         var isOnBlankDuckAIChat = false
@@ -796,7 +783,6 @@ final class AIChatHistoryViewModelTests: XCTestCase {
         XCTAssertTrue(delegate.didRequestReturnToCurrentChat)
         XCTAssertFalse(delegate.didRequestOpenNewChat)
         XCTAssertEqual(instrumentation.newChatTappedCount, 1)
-        XCTAssertEqual(instrumentation.emptyCTATappedCount, 0)
     }
 
     func testEmptyStateNewChatTapped_awayFromBlankDuckAIChat_opensNewChat() {
@@ -1067,7 +1053,6 @@ final class AIChatHistoryViewModelTests: XCTestCase {
         private(set) var screenShownSources: [AIChatHistorySource] = []
         private(set) var chatOpenedCount = 0
         private(set) var chatDeletedCount = 0
-        private(set) var emptyCTATappedCount = 0
         private(set) var searchActivatedCount = 0
         private(set) var fireAllTappedCount = 0
         private(set) var fireAllConfirmedCount = 0
@@ -1087,7 +1072,6 @@ final class AIChatHistoryViewModelTests: XCTestCase {
         func screenShown(source: AIChatHistorySource) { screenShownSources.append(source) }
         func chatOpened() { chatOpenedCount += 1 }
         func chatDeleted() { chatDeletedCount += 1 }
-        func emptyCTATapped() { emptyCTATappedCount += 1 }
         func searchActivated() { searchActivatedCount += 1 }
         func fireAllTapped() { fireAllTappedCount += 1 }
         func fireAllConfirmed() { fireAllConfirmedCount += 1 }

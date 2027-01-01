@@ -34,7 +34,6 @@ protocol AIChatHistoryInstrumentation {
     func screenShown(source: AIChatHistorySource)
     func chatOpened()
     func chatDeleted()
-    func emptyCTATapped()
     func searchActivated()
     func fireAllTapped()
     func fireAllConfirmed()
@@ -72,10 +71,6 @@ final class DefaultAIChatHistoryInstrumentation: AIChatHistoryInstrumentation {
 
     func chatDeleted() {
         fire(.aiChatHistoryChatDeleted)
-    }
-
-    func emptyCTATapped() {
-        fire(.aiChatHistoryEmptyCTATapped)
     }
 
     func searchActivated() {

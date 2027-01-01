@@ -131,7 +131,6 @@ final class UnifiedToggleInputUITests: UITestCase {
         var flags = chatTabFlags
         flags["aiChatNativeSidebar"] = true
         flags["aiChatNativeStorage"] = true
-        flags["aiChatHistoryMultiselect"] = true
         flags["slideToDelete"] = false
         launch(flags: flags)
         openChatTab()

@@ -29,22 +29,17 @@ struct SubscriptionEmailView: View {
     @StateObject var viewModel: SubscriptionEmailViewModel
 
     let featureFlagger: FeatureFlagger
+    var baseButtonStyle: SubscriptionNavigationButton.Style = .close
 
     @EnvironmentObject var subscriptionNavigationCoordinator: SubscriptionNavigationCoordinator
     @Environment(\.dismiss) var dismiss
         
     @State var isPresentingInactiveError = false
     @State var isPresentingNavigationError = false
-    @State var backButtonText = UserText.backButtonTitle
     @State private var isShowingITR = false
     @State private var isShowingDBP = false
     @State private var isShowingNetP = false
 
-    enum Constants {
-        static let navButtonPadding: CGFloat = 20.0
-        static let backButtonImage = "chevron.left"
-    }
-        
     var body: some View {
         // Hidden Navigation Links for Onboarding sections
         NavigationLink(destination: LazyView(
@@ -76,7 +71,7 @@ struct SubscriptionEmailView: View {
         
         .toolbar {
             ToolbarItemGroup(placement: .navigationBarLeading) {
-                browserBackButton
+                navigationButton
             }
             ToolbarItemGroup(placement: .principal) {
                 daxLogoToolbarItem
@@ -162,45 +157,19 @@ struct SubscriptionEmailView: View {
     
     // MARK: -
 
-    @ViewBuilder
     private var baseView: some View {
-        if #available(iOS 16.0, *) {
-            // For activation/restore flow hide the toolbar background
-            ZStack {
-                VStack {
-                    AsyncHeadlessWebView(viewModel: viewModel.webViewModel)
-                        .background()
-                }
-            }
-            .toolbarBackground(navigationBarVisibility, for: .navigationBar)
-        } else {
-            ZStack {
-                VStack {
-                    AsyncHeadlessWebView(viewModel: viewModel.webViewModel)
-                        .background()
-                }
+        ZStack {
+            VStack {
+                AsyncHeadlessWebView(viewModel: viewModel.webViewModel)
+                    .background()
             }
         }
     }
 
-    private var navigationBarVisibility: Visibility {
-        switch viewModel.state.currentFlow {
-        case .activationFlow, .restoreFlow:
-            return .hidden
-        case .manageEmailFlow:
-            return .visible
-        }
-    }
-
-    private var browserBackButton: some View {
-        Button(action: {
+    private var navigationButton: some View {
+        SubscriptionNavigationButton(style: viewModel.state.canNavigateBack ? .back : baseButtonStyle) {
             Task { await viewModel.navigateBack() }
-        }, label: {
-            HStack(spacing: 0) {
-                Image(systemName: Constants.backButtonImage)
-                Text(viewModel.state.backButtonTitle).foregroundColor(Color(designSystemColor: .textPrimary))
-            }
-        })
+        }
     }
     
     @ViewBuilder

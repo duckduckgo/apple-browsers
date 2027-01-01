@@ -43,7 +43,6 @@ struct SubscriptionITPView: View {
     enum Constants {
         static let empty = ""
         static let navButtonPadding: CGFloat = 20.0
-        static let backButtonImage = "chevron.left"
         static let shareImage = "SubscriptionShareIcon"
     }
     
@@ -53,7 +52,7 @@ struct SubscriptionITPView: View {
         
         .toolbar {
             ToolbarItemGroup(placement: .navigationBarLeading) {
-                backButton
+                navigationButton
             }
             ToolbarItem(placement: .principal) {
                 DaxLogoNavbarTitle()
@@ -63,7 +62,7 @@ struct SubscriptionITPView: View {
             }
         }
         .edgesIgnoringSafeArea(.bottom)
-        .navigationBarBackButtonHidden(viewModel.canNavigateBack)
+        .navigationBarBackButtonHidden(true)
         .navigationBarTitleDisplayMode(.inline)
         .tint(Color(designSystemColor: .textPrimary))
         
@@ -108,17 +107,13 @@ struct SubscriptionITPView: View {
     }
     
     @ViewBuilder
-    private var backButton: some View {
+    private var navigationButton: some View {
         if viewModel.canNavigateBack {
-            Button(action: {
+            SubscriptionNavigationButton(style: .back) {
                 Task { await viewModel.navigateBack() }
-            }, label: {
-                HStack(spacing: 0) {
-                    Image(systemName: Constants.backButtonImage)
-                    Text(UserText.backButtonTitle)
-                }
-                
-            })
+            }
+        } else {
+            SubscriptionNavigationButton(style: .close) { dismiss() }
         }
     }
     

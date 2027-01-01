@@ -27,12 +27,6 @@ struct SubscriptionExternalLinkView: View {
     @ObservedObject var viewModel: SubscriptionExternalLinkViewModel
     @State var title: String?
         
-    enum Constants {
-        static let navButtonPadding: CGFloat = 20.0
-        static let backButtonImage = "chevron.left"
-    }
-    
-    
     var body: some View {
         NavigationView {
             baseView
@@ -73,14 +67,9 @@ struct SubscriptionExternalLinkView: View {
     @ViewBuilder
     private var backButton: some View {
         if viewModel.canNavigateBack {
-            Button(action: {
+            SubscriptionNavigationButton(style: .back) {
                 Task { await viewModel.navigateBack() }
-            }, label: {
-                HStack(spacing: 0) {
-                    Image(systemName: Constants.backButtonImage)
-                    Text(UserText.backButtonTitle)
-                }
-            })
+            }
         }
     }
     

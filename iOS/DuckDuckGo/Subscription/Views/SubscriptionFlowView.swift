@@ -36,6 +36,7 @@ struct SubscriptionFlowView: View {
     @State private var isShowingDBP = false
     @State private var isShowingNetP = false
     @Binding var currentView: SubscriptionContainerView.CurrentViewType
+    var baseButtonStyle: SubscriptionNavigationButton.Style = .close
     
     // Local View State
     @State private var errorMessageType: SubscriptionTransactionErrorAlert.MessageType = .general
@@ -50,7 +51,6 @@ struct SubscriptionFlowView: View {
     enum Constants {
         static let empty = ""
         static let navButtonPadding: CGFloat = 20.0
-        static let backButtonImage = "chevron.left"
     }
 
     @Environment(\.isPaywallPresentedFromOnboarding) private var isPresentedFromOnboarding
@@ -78,7 +78,7 @@ struct SubscriptionFlowView: View {
         baseView
             .toolbar {
                 ToolbarItemGroup(placement: .navigationBarLeading) {
-                    backButton
+                    navigationButton
                 }
                 ToolbarItem(placement: .principal) {
                     if viewModel.flowType.showsDaxLogo && viewModel.state.viewTitle == viewModel.flowType.navigationTitle {
@@ -89,24 +89,20 @@ struct SubscriptionFlowView: View {
                 }
             }
             .navigationBarTitleDisplayMode(.inline)
-            .navigationBarBackButtonHidden(viewModel.state.canNavigateBack || viewModel.subFeature.transactionStatus != .idle)
+            .navigationBarBackButtonHidden(baseButtonStyle == .close || viewModel.state.canNavigateBack || viewModel.subFeature.transactionStatus != .idle)
             .interactiveDismissDisabled(viewModel.subFeature.transactionStatus != .idle)
             .edgesIgnoringSafeArea(.bottom)
             .tint(Color(designSystemColor: .textPrimary))
     }
     
     @ViewBuilder
-    private var backButton: some View {
+    private var navigationButton: some View {
         if viewModel.state.canNavigateBack {
-            Button(action: {
+            SubscriptionNavigationButton(style: .back) {
                 Task { await viewModel.navigateBack() }
-            }, label: {
-                HStack(spacing: 0) {
-                    Image(systemName: Constants.backButtonImage)
-                    Text(UserText.backButtonTitle)
-                }
-                
-            })
+            }
+        } else if baseButtonStyle == .close && viewModel.subFeature.transactionStatus == .idle {
+            SubscriptionNavigationButton(style: .close) { dismiss() }
         }
     }
     

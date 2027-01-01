@@ -35,13 +35,16 @@ struct SubscriptionContainerView: View {
     private let restoreViewModel: SubscriptionRestoreViewModel
     private let emailViewModel: SubscriptionEmailViewModel
     private let featureFlagger: FeatureFlagger
+    private let baseButtonStyle: SubscriptionNavigationButton.Style
 
     init(currentView: CurrentViewType,
          viewModel: SubscriptionContainerViewModel,
-         featureFlagger: FeatureFlagger) {
+         featureFlagger: FeatureFlagger,
+         baseButtonStyle: SubscriptionNavigationButton.Style = .close) {
         _currentViewType = State(initialValue: currentView)
         self.viewModel = viewModel
         self.featureFlagger = featureFlagger
+        self.baseButtonStyle = baseButtonStyle
         flowViewModel = viewModel.flow
         restoreViewModel = viewModel.restore
         emailViewModel = viewModel.email
@@ -53,6 +56,7 @@ struct SubscriptionContainerView: View {
             case .subscriptionFlowView:
                 SubscriptionFlowView(viewModel: flowViewModel,
                                      currentView: $currentViewType,
+                                     baseButtonStyle: baseButtonStyle,
                                      featureFlagger: featureFlagger)
                 .environmentObject(subscriptionNavigationCoordinator)
             case .restoreView:
@@ -63,7 +67,8 @@ struct SubscriptionContainerView: View {
                 .environmentObject(subscriptionNavigationCoordinator)
             case .emailView:
                 SubscriptionEmailView(viewModel: emailViewModel,
-                                      featureFlagger: featureFlagger)
+                                      featureFlagger: featureFlagger,
+                                      baseButtonStyle: baseButtonStyle)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)

@@ -219,8 +219,7 @@ extension TabExtensionsBuilder {
         add {
             NavigationProtectionTabExtension(
                 contentBlocking: dependencies.privacyFeatures.contentBlocking,
-                webTrackingProtectionPreferences: dependencies.webTrackingProtectionPreferences,
-                featureFlagger: dependencies.featureFlagger
+                webTrackingProtectionPreferences: dependencies.webTrackingProtectionPreferences
             )
 
         }

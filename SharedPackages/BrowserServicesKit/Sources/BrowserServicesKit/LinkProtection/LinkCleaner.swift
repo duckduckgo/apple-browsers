@@ -26,12 +26,9 @@ public class LinkCleaner {
 
     private let privacyManager: PrivacyConfigurationManaging
     private var privacyConfig: PrivacyConfiguration { privacyManager.privacyConfig }
-    private let isFastTrackingParameterFilterEnabled: () -> Bool
 
-    public init(privacyManager: PrivacyConfigurationManaging,
-                isFastTrackingParameterFilterEnabled: @escaping () -> Bool = { false }) {
+    public init(privacyManager: PrivacyConfigurationManaging) {
         self.privacyManager = privacyManager
-        self.isFastTrackingParameterFilterEnabled = isFastTrackingParameterFilterEnabled
     }
 
     public func ampFormat(matching url: URL) -> String? {
@@ -98,35 +95,11 @@ public class LinkCleaner {
 
         let trackingParams = Set(TrackingLinkSettings(fromConfig: privacyConfig).trackingParameters)
 
-        if isFastTrackingParameterFilterEnabled() {
-            guard let cleanURL = TrackingParameterFilter(trackingParameters: trackingParams).removingTrackingParameters(from: url) else {
-                return url
-            }
-            urlParametersRemoved = true
-            return cleanURL
-        }
-
-        guard var urlsComps = URLComponents(url: url, resolvingAgainstBaseURL: false) else {
+        guard let cleanURL = TrackingParameterFilter(trackingParameters: trackingParams).removingTrackingParameters(from: url) else {
             return url
         }
-        guard let queryParams = urlsComps.percentEncodedQueryItems, queryParams.count > 0 else {
-            return url
-        }
-
-        let preservedParams: [URLQueryItem] = queryParams.filter { param in
-            if trackingParams.contains(param.name) {
-                urlParametersRemoved = true
-                return false
-            }
-
-            return true
-        }
-
-        if urlParametersRemoved {
-            urlsComps.percentEncodedQueryItems = preservedParams.count > 0 ? preservedParams : nil
-            return urlsComps.url
-        }
-        return url
+        urlParametersRemoved = true
+        return cleanURL
     }
 }
 
@@ -134,9 +107,8 @@ public class LinkCleaner {
 ///
 /// `URLComponents` copies the whole query into separate strings, which takes seconds and hundreds of megabytes
 /// on multi-megabyte URLs. This filter reads WebKit's URL string without copying it, and when it removes a
-/// parameter, allocates the cleaned URL at its exact size. It removes the same items as the `URLComponents` path
-/// (items split on every `&`, a name ends at the first `=`) and keeps the rest of the URL byte for byte. Unlike
-/// `URLComponents`, it doesn't rewrite ports such as `:00080` or an empty `:`; WebKit's URLs never contain them.
+/// parameter, allocates the cleaned URL at its exact size. Items split on every `&`, a name ends at the first `=`,
+/// and the rest of the URL is kept byte for byte.
 private struct TrackingParameterFilter {
 
     private let trackingParameters: Set<String>
@@ -167,8 +139,8 @@ private struct TrackingParameterFilter {
             guard removesItems else { return nil }
 
             let cleanedLength = questionMark + keptItemsLength + (bytes.count - fragmentStart)
-            // Only a relative URL made entirely of tracking parameters cleans to nothing. Like `URLComponents`,
-            // return an empty URL.
+            // Only a relative URL made entirely of tracking parameters cleans to nothing.
+            // `URL(string:)` rejects an empty string, so return the empty URL that `URLComponents` creates.
             guard cleanedLength > 0 else { return URLComponents().url }
 
             let cleaned = String(unsafeUninitializedCapacity: cleanedLength) { output in
@@ -191,8 +163,8 @@ private struct TrackingParameterFilter {
                 append(fragmentStart..<bytes.count)
                 return written
             }
-            // `URL(string:)` rejects a few strings that CFURL accepts, such as a non-numeric port. `URLComponents`
-            // can't parse those URLs either and leaves them unchanged, so `nil` keeps the same result.
+            // `URL(string:)` rejects a few strings that CFURL accepts, such as a non-numeric port.
+            // `nil` leaves those URLs unchanged.
             return URL(string: cleaned)
         }
     }

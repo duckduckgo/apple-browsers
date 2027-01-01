@@ -57,8 +57,7 @@ final class LinkedPageContextLoader: LinkedPageContextLoading {
 
     private lazy var linkProtection = LinkProtection(privacyManager: contentBlocking.privacyConfigurationManager,
                                                      contentBlockingManager: contentBlocking.contentBlockingManager,
-                                                     errorReporting: NavigationProtectionTabExtension.debugEvents,
-                                                     isFastTrackingParameterFilterEnabled: { [featureFlagger] in featureFlagger.isFeatureOn(.fastTrackingParameterFilter) })
+                                                     errorReporting: NavigationProtectionTabExtension.debugEvents)
 
     init(burnerMode: BurnerMode,
          contentBlocking: AnyContentBlocking,

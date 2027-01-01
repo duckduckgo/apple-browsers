@@ -129,6 +129,24 @@ jobs:
         xcrun simctl spawn "$simulator_udid" log config --subsystem General --mode level:debug,persist:debug
         xcrun simctl spawn "$simulator_udid" log config --status --subsystem General
 
+    # iOS gives its passcode screen 5 seconds to start, then fails the app's request without showing a prompt.
+    # The first start on a new simulator can take longer than that, so start it before the tests.
+    # No iPad test authenticates, and the service does not stay running there.
+    # List every test class run by this workflow that enters the passcode.
+    # ios_sync_ui_tests.yml starts it for the Sync tests.
+    - name: Start the system passcode screen
+      if: >-
+        inputs.device == 'iphone' && contains(fromJSON('["ApplicationLockUITests", "PasswordAutofillUITests",
+        "PasswordAuthenticationUITests", "PasswordManagementUITests"]'), inputs.test)
+      env:
+        SIMULATOR_UDID: ${{ steps.simulator-logging.outputs.simulator-udid }}
+      run: |
+        # simctl starts this service but reports an error, because it is not a regular app.
+        xcrun simctl launch "$SIMULATOR_UDID" com.apple.LocalAuthenticationUIService || true
+        if ! xcrun simctl spawn "$SIMULATOR_UDID" launchctl list | grep -E '^[0-9]+[[:space:]].*LocalAuthenticationUIService'; then
+          echo "::warning::The system passcode screen is not running. The first authentication prompt may time out."
+        fi
+
     - name: Record simulator runtime diagnostics
       continue-on-error: true
       run: |

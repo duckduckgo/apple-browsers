@@ -5276,6 +5276,7 @@ class MainViewController: UIViewController {
         let navigationController = DataBrokerProtectionSubscriptionFlowNavigationController(
             rootViewController: subscriptionFlowViewController
         )
+        navigationController.applySubscriptionWebFlowPageSheet(featureFlagger: featureFlagger)
         presenter.present(navigationController, animated: true)
     }
 
@@ -10961,6 +10962,7 @@ extension MainViewController: OnboardingDelegate {
         )
         let navigationController = OnboardingSubscriptionFlowNavigationController(rootViewController: paywall)
         navigationController.onDismiss = onDismiss
+        navigationController.applySubscriptionWebFlowPageSheet(featureFlagger: featureFlagger)
         controller.present(navigationController, animated: true)
     }
 

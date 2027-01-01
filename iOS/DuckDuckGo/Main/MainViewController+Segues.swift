@@ -28,6 +28,7 @@ import BrowserPrivacy
 import Bookmarks
 import BrowserServicesKit
 import SwiftUI
+import PrivacyConfig
 import PrivacyDashboard
 import Subscription
 import DDGSync
@@ -685,6 +686,7 @@ extension MainViewController {
                 navController.dismissesModalOnSubscriptionBailout = deepLinkTarget?.isOnboardingSubscriptionFlow ?? false
                 navController.navigationBar.tintColor = UIColor(designSystemColor: .textPrimary)
                 settingsController.modalPresentationStyle = UIModalPresentationStyle.automatic
+                navController.applySubscriptionWebFlowPageSheet(featureFlagger: featureFlagger)
                 let barColor = UIColor(designSystemColor: .background)
                 navController.view.backgroundColor = barColor
                 if #unavailable(iOS 26) {
@@ -888,6 +890,14 @@ extension SubscriptionFlowNavigationStyling {
         })
     }
 
+}
+
+extension UINavigationController {
+
+    func applySubscriptionWebFlowPageSheet(featureFlagger: FeatureFlagger) {
+        guard featureFlagger.isFeatureOn(.subscriptionWebFlowPageSheet) else { return }
+        modalPresentationStyle = .pageSheet
+    }
 }
 
 final class DataBrokerProtectionSubscriptionFlowNavigationController: UINavigationController, SubscriptionFlowNavigationStyling {

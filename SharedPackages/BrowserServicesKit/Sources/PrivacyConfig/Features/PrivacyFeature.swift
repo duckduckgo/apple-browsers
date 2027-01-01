@@ -895,6 +895,9 @@ public enum PrivacyProSubfeature: String, Equatable, PrivacySubfeature {
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1221390971820150
     case subscriptionUndoCancellationRetry
 
+    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1221924464481375
+    case subscriptionWebFlowPageSheet
+
     /// Gates "Withdraw from Contract" in Subscription Settings, letting international Stripe subscribers withdraw for a full refund.
     case stripeInternationalSubscriptionWithdrawal
 

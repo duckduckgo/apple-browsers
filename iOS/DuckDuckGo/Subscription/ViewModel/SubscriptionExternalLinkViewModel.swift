@@ -26,6 +26,7 @@ final class SubscriptionExternalLinkViewModel: ObservableObject {
     var url: URL
     var allowedDomains: [String]?
     var webViewModel: AsyncHeadlessWebViewViewModel
+    let usesPageSheet: Bool
     
     private var canGoBackCancellable: AnyCancellable?
     private var cancellables = Set<AnyCancellable>()
@@ -42,6 +43,7 @@ final class SubscriptionExternalLinkViewModel: ObservableObject {
                                                            featureFlagger: featureFlagger)
 
         self.url = url
+        self.usesPageSheet = featureFlagger.isFeatureOn(.subscriptionWebFlowPageSheet)
         self.webViewModel = AsyncHeadlessWebViewViewModel(settings: webViewSettings)
     }
     

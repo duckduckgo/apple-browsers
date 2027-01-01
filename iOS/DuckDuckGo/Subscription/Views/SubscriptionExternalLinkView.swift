@@ -47,6 +47,7 @@ struct SubscriptionExternalLinkView: View {
                 viewModel.onFirstAppear()
             }
         }.tint(Color(designSystemColor: .textPrimary))
+        .pageSheetSizing(isEnabled: viewModel.usesPageSheet)
     }
     
     private var baseView: some View {
@@ -80,5 +81,17 @@ struct SubscriptionExternalLinkView: View {
         navAppearance.barTintColor = UIColor(designSystemColor: .surface)
         navAppearance.shadowImage = UIImage()
         navAppearance.tintColor = UIColor(designSystemColor: .textPrimary)
+    }
+}
+
+private extension View {
+
+    @ViewBuilder
+    func pageSheetSizing(isEnabled: Bool) -> some View {
+        if #available(iOS 18, *), isEnabled {
+            presentationSizing(.page)
+        } else {
+            self
+        }
     }
 }

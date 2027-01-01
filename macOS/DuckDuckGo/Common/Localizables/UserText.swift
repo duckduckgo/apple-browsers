@@ -617,6 +617,7 @@ struct UserText {
     static let plusButtonNewTabMenuItem = NSLocalizedString("menu.item.new.tab", value: "New Tab", comment: "Context menu item")
 
     static let findInPage = NSLocalizedString("find.in.page", value: "%1$d of %2$d", comment: "Find in page status (e.g. 1 of 99)")
+    static let pointerLockHint = NSLocalizedString("pointer.lock.hint", value: "Press Esc to show your cursor", comment: "Shown while a web page has locked the mouse pointer. Esc is the Escape key.")
 
     static let moreMenuItem = NSLocalizedString("sharing.more", value: "More…", comment: "Sharing Menu -> More…")
     static let findInPageMenuItem = NSLocalizedString("find.in.page.menu.item", value: "Find in Page…", comment: "Menu item title")

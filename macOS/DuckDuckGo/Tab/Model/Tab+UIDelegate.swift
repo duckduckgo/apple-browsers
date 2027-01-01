@@ -20,6 +20,7 @@ import Combine
 import Common
 import CommonObjCExtensions
 import DDGNavigation
+import FeatureFlags_macOS
 import Foundation
 import FoundationExtensions
 import PDFKit
@@ -181,6 +182,37 @@ extension Tab: WKUIDelegate {
         self.permissions.mediaCaptureStateDidChange()
     }
 
+    /// Pointer Lock API request, after WebKit has checked for a user gesture and a visible, focused web view.
+    /// The older `_webViewRequestPointerLock:` is deliberately not implemented: when a delegate responds to it, WebKit always denies.
+    /// https://github.com/WebKit/WebKit/blob/main/Source/WebKit/UIProcess/API/Cocoa/WKUIDelegatePrivate.h
+    @MainActor
+    @objc(_webViewDidRequestPointerLock:completionHandler:)
+    func webViewDidRequestPointerLock(_ webView: WKWebView, completionHandler: @escaping (Bool) -> Void) {
+        let window = webView.window
+        handlePointerLockRequest(from: webView,
+                                 activeTab: window?.windowController?.activeTab,
+                                 isKeyWindow: window?.isKeyWindow == true,
+                                 completionHandler: completionHandler)
+    }
+
+    @MainActor
+    func handlePointerLockRequest(from webView: WKWebView, activeTab: Tab?, isKeyWindow: Bool, completionHandler: @escaping (Bool) -> Void) {
+        let allowed = featureFlagger.isFeatureOn(.pointerLock)
+            && webView === self.webView && activeTab === self && isKeyWindow
+        if allowed {
+            self.webView.pointerLockDidStart()
+        }
+        completionHandler(allowed)
+    }
+
+    /// Called whenever the lock ends: Esc, focus or visibility loss, a sheet, or the page calling `exitPointerLock()`.
+    @MainActor
+    @objc(_webViewDidLosePointerLock:)
+    func webViewDidLosePointerLock(_ webView: WKWebView) {
+        guard webView === self.webView else { return }
+        self.webView.pointerLockDidEnd()
+    }
+
     /// Legacy location request: WebKit only calls it when the origin-based variant below isn't implemented.
     /// Decided for the requesting frame's host.
     /// https://github.com/WebKit/WebKit/blob/9d7278159234e0bfa3d27909a19e695928f3b31e/Source/WebKit/UIProcess/API/Cocoa/WKUIDelegatePrivate.h#L131
@@ -304,6 +336,9 @@ extension Tab: WKUIDelegate {
     }
 
     func webViewDidClose(_ webView: WKWebView) {
+        if webView === self.webView {
+            self.webView.pointerLockDidEnd()
+        }
         delegate?.closeTab(self)
     }
 

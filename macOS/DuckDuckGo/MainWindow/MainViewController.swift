@@ -1280,6 +1280,8 @@ extension MainViewController {
 
     private func handleEscapeKey(event: NSEvent) -> Bool {
         guard event.keyCode == kVK_Escape else { return false }
+        // Let WebKit release pointer lock before Find or the address bar can consume Esc.
+        if browserTabViewController.webView?.isPointerLocked == true { return false }
 
         var isHandled = false
         if !mainView.findInPageContainerView.isHidden {

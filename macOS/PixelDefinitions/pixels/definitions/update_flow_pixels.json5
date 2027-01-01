@@ -4,32 +4,32 @@
     "m_mac_update_notification_shown": {
         "description": "Fired when the update notification popover appears after an update is detected",
         "owners": ["jotaemepereira"],
-        "triggers": ["other"],
+        "triggers": ["impression"],
         "parameters": ["appVersion", "pixelSource", "channel"]
     },
     "m_mac_update_notification_tapped": {
         "description": "Fired when user interacts with the update notification popover",
         "owners": ["jotaemepereira"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "parameters": ["appVersion", "pixelSource", "channel"]
     },
     "m_mac_update_duckduckgo_button_tapped": {
         "description": "Fired when user taps the \"Update DuckDuckGo\" button in the About preferences",
         "owners": ["jotaemepereira"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "parameters": ["appVersion", "pixelSource", "channel"]
     },
     "m_mac_check_for_updates_from_main_menu": {
         "description": "Fired when the user clicks the \"Check for Updates…\" item in the menu bar, on all build types. pixelSource distinguishes App Store (browser-appstore) from Sparkle/DMG (browser-dmg) builds.",
         "owners": ["diegoreymendez", "jotaemepereira"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["daily_count"],
         "parameters": ["appVersion", "pixelSource", "channel"]
     },
     "m_mac_release_metadata_fetch_failed": {
         "description": "Fired when the network request to fetch latest release information fails",
         "owners": ["jotaemepereira"],
-        "triggers": ["other"],
+        "triggers": ["exception"],
         "parameters": ["errorCode", "errorDomain", "underlyingErrorCode", "underlyingErrorDomain", "appVersion", "pixelSource", "channel"]
     },
     "m_mac_release_notes_loading_error": {

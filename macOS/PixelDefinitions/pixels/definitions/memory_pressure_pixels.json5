@@ -3,7 +3,7 @@
     "m_mac_memory_pressure_critical": {
         "description": "Sent when the operating system reports critical level memory pressure, with context about browser state at the time of the event.",
         "owners": ["ayoy", "jotaemepereira"],
-        "triggers": ["other"],
+        "triggers": ["exception"],
         "suffixes": ["daily"],
         "parameters": [
             "appVersion",

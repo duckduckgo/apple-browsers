@@ -248,7 +248,7 @@
     "m_mac_aichat_promptbar_create_image_model_switched": {
         "description": "Fired when selecting Create Image in the Prompt Bar switches an unsupported model to an accessible image-capable model",
         "owners": ["jotaemepereira"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["daily_count"],
         "parameters": [
             "appVersion",
@@ -280,21 +280,21 @@
     "m_mac_aichat_promptbar_create_image_model_switch_notice_dismissed": {
         "description": "Fired when the user dismisses the model-switch notice shown after selecting Create Image in the Prompt Bar",
         "owners": ["jotaemepereira"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["daily_count"],
         "parameters": ["appVersion", "pixelSource", "channel"]
     },
     "m_mac_aichat_promptbar_create_image_unavailable": {
         "description": "Fired when Create Image in the Prompt Bar cannot find an accessible image-capable model",
         "owners": ["jotaemepereira"],
-        "triggers": ["other"],
+        "triggers": ["exception"],
         "suffixes": ["daily"],
         "parameters": ["appVersion", "pixelSource", "channel"]
     },
     "m_mac_aichat_promptbar_create_image_submitted_with_unsupported_model": {
         "description": "Error monitor fired when a Create Image prompt is submitted from the Prompt Bar while the selected model is known not to support image generation",
         "owners": ["jotaemepereira"],
-        "triggers": ["other"],
+        "triggers": ["exception"],
         "suffixes": ["daily_count"],
         "parameters": ["appVersion", "pixelSource", "channel"]
     },
@@ -449,7 +449,7 @@
     "m_mac_aichat_promptbar_promo_shown": {
         "description": "Fired when the Duck.ai launcher promo is revealed: once per New Tab Page load, or once per address bar Duck.ai input opening when no other message holds the card",
         "owners": ["jotaemepereira"],
-        "triggers": ["other"],
+        "triggers": ["impression"],
         "suffixes": ["daily_count"],
         "parameters": [
             "appVersion",
@@ -466,7 +466,7 @@
     "m_mac_aichat_promptbar_promo_try_now": {
         "description": "Fired when the user clicks Try Now on the Duck.ai launcher promo, which turns on the Prompt Bar keyboard shortcut and menu bar icon, then opens the Prompt Bar with a message introducing the shortcut (its Settings link opens Duck.ai Settings). Matches the stored tried_now outcome",
         "owners": ["jotaemepereira"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["daily_count"],
         "parameters": [
             "appVersion",
@@ -483,7 +483,7 @@
     "m_mac_aichat_promptbar_promo_closed": {
         "description": "Fired when the user closes the Duck.ai launcher promo (×), which then never shows again. Matches the stored closed outcome",
         "owners": ["jotaemepereira"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["daily_count"],
         "parameters": [
             "appVersion",
@@ -500,7 +500,7 @@
     "m_mac_aichat_promptbar_promo_ignored": {
         "description": "Fired when the user sends a Duck.ai prompt while the launcher promo is on screen, which then never shows again. Matches the stored ignored outcome",
         "owners": ["jotaemepereira"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "suffixes": ["daily_count"],
         "parameters": [
             "appVersion",
@@ -517,7 +517,7 @@
     "m_mac_aichat_promptbar_first_use_u": {
         "description": "Fired once per install, the first time the Prompt Bar is presented. Measures launcher activation and attributes it to the launcher promo",
         "owners": ["jotaemepereira"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction"],
         "parameters": [
             "appVersion",
             "pixelSource",

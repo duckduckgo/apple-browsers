@@ -208,6 +208,42 @@
         "enum": ["new-tab-page", "settings"],
         "description": "Interface from which the Theme Name or Appearance were updated"
     },
+    "coreDataErrorCount": {
+        "key": "errorCount",
+        "type": "integer",
+        "description": "Number of errors found by CoreDataErrorsParser"
+    },
+    "coreDataErrorCode": {
+        "key": "coreDataCode",
+        "type": "integer",
+        "description": "Code of the first error found by CoreDataErrorsParser"
+    },
+    "coreDataErrorDomain": {
+        "key": "coreDataDomain",
+        "type": "string",
+        "description": "Domain of the first error found by CoreDataErrorsParser",
+        "examples": ["NSCocoaErrorDomain"]
+    },
+    "coreDataErrorEntity": {
+        "key": "coreDataEntity",
+        "type": "string",
+        "description": "Name of the Core Data entity that failed validation or had a merge conflict, or 'empty'"
+    },
+    "coreDataErrorAttribute": {
+        "key": "coreDataAttribute",
+        "type": "string",
+        "description": "Name of the Core Data property that failed validation, or 'empty'"
+    },
+    "sqliteResultCode": {
+        "key": "sqlrc",
+        "type": "integer",
+        "description": "SQLite result code of a SecureStorageError caused by a database error"
+    },
+    "sqliteExtendedResultCode": {
+        "key": "sqlerc",
+        "type": "integer",
+        "description": "SQLite extended result code of a SecureStorageError caused by a database error"
+    },
     "underlyingErrorCode": {
         "keyPattern": "^ue[0-9]?$",
         "type": "number",

@@ -1,0 +1,122 @@
+{
+    "m_mac_debug_sync_bookmarks_failed": {
+        "description": "Fired when syncing bookmarks fails, except for bare NSURLErrorDomain errors. The underlying error gives the cause of a request failure: ud=NSURLErrorDomain is a network error, or a cancelled request when ue=-999, and ue is its URLError code (ud2/ue2 and deeper levels give the lower-level cause), ud=HTTPStatus is an unexpected server response and ue is its HTTP status code. Core Data parameters are sent only when d=NSCocoaErrorDomain or d=NSSQLiteErrorDomain.",
+        "owners": ["bwaresiak"],
+        "triggers": ["exception"],
+        "parameters": [
+            "appVersion",
+            "pixelSource",
+            "channel",
+            "errorCode",
+            "errorDomain",
+            "underlyingErrorCode",
+            "underlyingErrorDomain",
+            "coreDataErrorCount",
+            "coreDataErrorCode",
+            "coreDataErrorDomain",
+            "coreDataErrorEntity",
+            "coreDataErrorAttribute"
+        ]
+    },
+    "m_mac_debug_sync_credentials_failed": {
+        "description": "Fired when syncing passwords fails, except for bare NSURLErrorDomain errors. The underlying error gives the cause of a request failure: ud=NSURLErrorDomain is a network error, or a cancelled request when ue=-999, and ue is its URLError code (ud2/ue2 and deeper levels give the lower-level cause), ud=HTTPStatus is an unexpected server response and ue is its HTTP status code. Core Data parameters are sent only when d=NSCocoaErrorDomain or d=NSSQLiteErrorDomain.",
+        "owners": ["bwaresiak"],
+        "triggers": ["exception"],
+        "parameters": [
+            "appVersion",
+            "pixelSource",
+            "channel",
+            "errorCode",
+            "errorDomain",
+            "underlyingErrorCode",
+            "underlyingErrorDomain",
+            "coreDataErrorCount",
+            "coreDataErrorCode",
+            "coreDataErrorDomain",
+            "coreDataErrorEntity",
+            "coreDataErrorAttribute",
+            "sqliteResultCode",
+            "sqliteExtendedResultCode"
+        ]
+    },
+    "m_mac_debug_sync_credit_cards_failed": {
+        "description": "Fired when syncing credit cards fails, except for bare NSURLErrorDomain errors. The underlying error gives the cause of a request failure: ud=NSURLErrorDomain is a network error, or a cancelled request when ue=-999, and ue is its URLError code (ud2/ue2 and deeper levels give the lower-level cause), ud=HTTPStatus is an unexpected server response and ue is its HTTP status code. Core Data parameters are sent only when d=NSCocoaErrorDomain or d=NSSQLiteErrorDomain.",
+        "owners": ["bwaresiak"],
+        "triggers": ["exception"],
+        "parameters": [
+            "appVersion",
+            "pixelSource",
+            "channel",
+            "errorCode",
+            "errorDomain",
+            "underlyingErrorCode",
+            "underlyingErrorDomain",
+            "coreDataErrorCount",
+            "coreDataErrorCode",
+            "coreDataErrorDomain",
+            "coreDataErrorEntity",
+            "coreDataErrorAttribute",
+            "sqliteResultCode",
+            "sqliteExtendedResultCode"
+        ]
+    },
+    "m_mac_debug_sync_identities_failed": {
+        "description": "Fired when syncing identities fails, except for bare NSURLErrorDomain errors. The underlying error gives the cause of a request failure: ud=NSURLErrorDomain is a network error, or a cancelled request when ue=-999, and ue is its URLError code (ud2/ue2 and deeper levels give the lower-level cause), ud=HTTPStatus is an unexpected server response and ue is its HTTP status code. Core Data parameters are sent only when d=NSCocoaErrorDomain or d=NSSQLiteErrorDomain.",
+        "owners": ["bwaresiak"],
+        "triggers": ["exception"],
+        "parameters": [
+            "appVersion",
+            "pixelSource",
+            "channel",
+            "errorCode",
+            "errorDomain",
+            "underlyingErrorCode",
+            "underlyingErrorDomain",
+            "coreDataErrorCount",
+            "coreDataErrorCode",
+            "coreDataErrorDomain",
+            "coreDataErrorEntity",
+            "coreDataErrorAttribute",
+            "sqliteResultCode",
+            "sqliteExtendedResultCode"
+        ]
+    },
+    "m_mac_debug_sync_settings_failed": {
+        "description": "Fired when syncing settings fails, except for bare NSURLErrorDomain errors. The underlying error gives the cause of a request failure: ud=NSURLErrorDomain is a network error, or a cancelled request when ue=-999, and ue is its URLError code (ud2/ue2 and deeper levels give the lower-level cause), ud=HTTPStatus is an unexpected server response and ue is its HTTP status code. Core Data parameters are sent only when d=NSCocoaErrorDomain or d=NSSQLiteErrorDomain.",
+        "owners": ["bwaresiak"],
+        "triggers": ["exception"],
+        "parameters": [
+            "appVersion",
+            "pixelSource",
+            "channel",
+            "errorCode",
+            "errorDomain",
+            "underlyingErrorCode",
+            "underlyingErrorDomain",
+            "coreDataErrorCount",
+            "coreDataErrorCode",
+            "coreDataErrorDomain",
+            "coreDataErrorEntity",
+            "coreDataErrorAttribute"
+        ]
+    },
+    "m_mac_debug_sync_ai_chats_failed": {
+        "description": "Fired when syncing Duck.ai chats fails, except for bare NSURLErrorDomain errors. The underlying error gives the cause of a request failure: ud=NSURLErrorDomain is a network error, or a cancelled request when ue=-999, and ue is its URLError code (ud2/ue2 and deeper levels give the lower-level cause), ud=HTTPStatus is an unexpected server response and ue is its HTTP status code. Core Data parameters are sent only when d=NSCocoaErrorDomain or d=NSSQLiteErrorDomain.",
+        "owners": ["bwaresiak"],
+        "triggers": ["exception"],
+        "parameters": [
+            "appVersion",
+            "pixelSource",
+            "channel",
+            "errorCode",
+            "errorDomain",
+            "underlyingErrorCode",
+            "underlyingErrorDomain",
+            "coreDataErrorCount",
+            "coreDataErrorCode",
+            "coreDataErrorDomain",
+            "coreDataErrorEntity",
+            "coreDataErrorAttribute"
+        ]
+    }
+}

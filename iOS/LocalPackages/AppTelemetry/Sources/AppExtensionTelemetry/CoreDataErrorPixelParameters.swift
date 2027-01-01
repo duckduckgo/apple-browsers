@@ -24,13 +24,13 @@ public extension Array where Element == CoreDataErrorsParser.ErrorInfo {
     var errorPixelParameters: [String: String] {
         let params: [String: String]
         if let first = first {
-            params = [PixelParameters.errorCount: "\(count)",
+            params = [PixelParameters.coreDataErrorCount: "\(count)",
                       PixelParameters.coreDataErrorCode: "\(first.code)",
                       PixelParameters.coreDataErrorDomain: first.domain,
                       PixelParameters.coreDataErrorEntity: first.entity ?? "empty",
                       PixelParameters.coreDataErrorAttribute: first.property ?? "empty"]
         } else {
-            params = [PixelParameters.errorCount: "\(count)"]
+            params = [PixelParameters.coreDataErrorCount: "\(count)"]
         }
         return params
     }

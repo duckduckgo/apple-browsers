@@ -3547,6 +3547,12 @@ final class AIChatOmnibarControllerTests: XCTestCase {
         XCTAssertTrue(controller.isSuggestionsEnabled, "The address bar must be unaffected")
     }
 
+    func testWhenPageContextFlagIsOffThenTheAddressBarTabPickerIsOff() {
+        featureFlagger.featuresStub[FeatureFlag.aiChatPageContext.rawValue] = false
+
+        XCTAssertFalse(controller.isOmnibarTabPickerEnabled)
+    }
+
     func testWhenSurfaceIsPromptBarThenTheTabPickerStaysOffEvenWithThePageContextFlagOn() {
         featureFlagger.featuresStub[FeatureFlag.aiChatPageContext.rawValue] = true
         let promptBarController = makePromptBarController(draftStore: EphemeralPromptDraftStore())

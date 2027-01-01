@@ -320,6 +320,17 @@ final class AIChatUserScript: NSObject, Subfeature {
                 return await self.browserTools?.scheduledTasksUpdate(params: params, isFireWindow: false)
             }
 
+        case .scheduledTasksCreate:
+            return { @MainActor [weak self] params, message in
+                guard let self, self.mayOfferSkills(to: message) else { return nil }
+                return await self.browserTools?.scheduledTasksCreate(params: params, isFireWindow: false)
+            }
+        case .scheduledTasksRecordRun:
+            return { @MainActor [weak self] params, message in
+                guard let self, self.mayOfferSkills(to: message) else { return nil }
+                return await self.browserTools?.scheduledTasksRecordRun(params: params, isFireWindow: false)
+            }
+
         case .reportMetric:
             return handler.reportMetric
         case .togglePageContextTelemetry:

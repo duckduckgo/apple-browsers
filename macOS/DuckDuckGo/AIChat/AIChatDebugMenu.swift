@@ -139,6 +139,7 @@ final class AIChatDebugMenu: NSMenu {
             NSMenuItem(title: "Scheduled Tasks")
                 .submenu(NSMenu(items: [
                     NSMenuItem(title: "Add Sample Price Watch", action: #selector(addSampleScheduledTask)).targetting(self),
+                    NSMenuItem(title: "Add Sample Prompt Job", action: #selector(addSamplePromptJob)).targetting(self),
                     NSMenuItem(title: "Run Due Jobs Now", action: #selector(runDueScheduledTasks)).targetting(self),
                     NSMenuItem(title: "Print Run Log", action: #selector(printScheduledTasksRunLog)).targetting(self)
                 ]))
@@ -165,6 +166,18 @@ final class AIChatDebugMenu: NSMenu {
     @objc private func addSampleScheduledTask() {
         let service = NSApp.delegateTyped.aiChatBrowserToolsService.scheduledTasks
         let sample = NewScheduledTask(kind: .priceWatch, title: "Sample price watch", url: "https://example.com", targetPrice: 100, intervalMinutes: 15)
+        Task { @MainActor in
+            switch await service.add(sample) {
+            case .success(let task): self.showScheduledTasksAlert("Added \(task.id)")
+            case .failure(let error): self.showScheduledTasksAlert("Could not add the job: \(error)")
+            }
+        }
+    }
+
+    @MainActor
+    @objc private func addSamplePromptJob() {
+        let service = NSApp.delegateTyped.aiChatBrowserToolsService.scheduledTasks
+        let sample = NewScheduledTask(kind: .prompt, title: "Sample prompt job", prompt: "Give me a one-line fun fact.", intervalMinutes: 15)
         Task { @MainActor in
             switch await service.add(sample) {
             case .success(let task): self.showScheduledTasksAlert("Added \(task.id)")

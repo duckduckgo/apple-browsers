@@ -187,6 +187,12 @@ public enum AIChatUserScriptMessages: String, CaseIterable {
     /// Requested (FE→native) with `{ taskId, action }`, action one of pause, resume, runNow, delete. Native replies with `{ tasks }`.
     case scheduledTasksUpdate = "scheduledTasks/update"
 
+    /// Requested (FE→native) with `{ title, prompt, intervalMinutes }`. Native creates an active prompt job and replies with `{ tasks }`.
+    case scheduledTasksCreate = "scheduledTasks/create"
+
+    /// Requested (FE→native) with `{ taskId, chatId }` once the page ran a prompt job in a chat. Native replies with `{ tasks }`.
+    case scheduledTasksRecordRun = "scheduledTasks/recordRun"
+
     /// Pushed (native→FE) with `{ tasks }` when a job is added, changed or run.
     case scheduledTasksChanged = "scheduledTasksChanged"
 

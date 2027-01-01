@@ -182,6 +182,27 @@ final class AIChatBrowserToolsService {
         return ScheduledTasksWirePayload(tasks: tasks)
     }
 
+    /// The `scheduledTasks/create` reply: the list with the new prompt job, or nil when the request is malformed.
+    func scheduledTasksCreate(params: Any, isFireWindow: Bool) async -> ScheduledTasksWirePayload? {
+        guard isScheduledTasksAvailable, !isFireWindow,
+              let params = params as? [String: Any],
+              let title = params["title"] as? String,
+              let prompt = params["prompt"] as? String,
+              let interval = params["intervalMinutes"] as? Int ?? (params["intervalMinutes"] as? Double).map(Int.init),
+              let tasks = await scheduledTasks.create(title: title, prompt: prompt, intervalMinutes: interval) else { return nil }
+        return ScheduledTasksWirePayload(tasks: tasks)
+    }
+
+    /// The `scheduledTasks/recordRun` reply: the list after recording the run, or nil when the request is malformed.
+    func scheduledTasksRecordRun(params: Any, isFireWindow: Bool) async -> ScheduledTasksWirePayload? {
+        guard isScheduledTasksAvailable, !isFireWindow,
+              let params = params as? [String: Any],
+              let taskId = params["taskId"] as? String,
+              let chatId = params["chatId"] as? String,
+              let tasks = await scheduledTasks.recordRun(taskId: taskId, chatId: chatId) else { return nil }
+        return ScheduledTasksWirePayload(tasks: tasks)
+    }
+
     private var isScheduledTasksAvailable: Bool {
         configuration.isToolEnabled(named: ClientToolCapability.scheduleTask.name)
     }

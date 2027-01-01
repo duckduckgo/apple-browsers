@@ -74,6 +74,19 @@ final class ScheduledTasksService {
         return await send(.update(taskId: taskId, action: action))?.tasks
     }
 
+    /// Creates a prompt job for the Scheduled page and returns the full list.
+    func create(title: String, prompt: String, intervalMinutes: Int) async -> [ScheduledTask]? {
+        let new = NewScheduledTask(kind: .prompt, title: title, prompt: prompt, intervalMinutes: intervalMinutes)
+        guard case .success = await add(new) else { return nil }
+        return await send(.list)?.tasks
+    }
+
+    func recordRun(taskId: String, chatId: String) async -> [ScheduledTask]? {
+        observeChangesIfNeeded()
+        guard await loginItem.status().isEnabled else { return nil }
+        return await send(.recordRun(taskId: taskId, chatId: chatId))?.tasks
+    }
+
     /// For the Debug menu.
     func send(debug request: ScheduledTasksRequest) async -> ScheduledTasksResponse? {
         await send(request)

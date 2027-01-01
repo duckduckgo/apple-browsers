@@ -178,10 +178,7 @@ extension NewTabPageActionsManager {
             searchPreferences: NSApp.delegateTyped.searchPreferences
         )
         omnibarConfigProvider.configure(aiChatsProvider: aiChatsProvider)
-        let stateProvider = NewTabPageStateProvider(
-            windowControllersManager: windowControllersManager,
-            featureFlagger: featureFlagger
-        )
+        let stateProvider = NewTabPageStateProvider(windowControllersManager: windowControllersManager)
         let dataImportProvider = BookmarksAndPasswordsImportStatusProvider(bookmarkManager: bookmarkManager, pinningManager: pinningManager)
         let passwordManagerPromoOfferDecider = NSApp.delegateTyped.makePasswordManagerPromoOfferDecider()
         let nextStepsPixelHandler = NewTabPageNextStepsCardsPixelHandler(

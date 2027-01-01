@@ -61,8 +61,11 @@ struct NewChatState: Equatable {
 
     static let none = NewChatState()
 
+    var isSelectedTextInputReady: Bool {
+        isFullTabInput && isTabSelected && isInputReady && !isVoiceHeld && !isEditing
+    }
+
     var isGuaranteedNewChat: Bool {
-        isFullTabInput && isTabSelected && isInputReady
-            && !hasChat && !carriesPrompt && !isVoiceHeld && !isEditing
+        isSelectedTextInputReady && !hasChat && !carriesPrompt
     }
 }

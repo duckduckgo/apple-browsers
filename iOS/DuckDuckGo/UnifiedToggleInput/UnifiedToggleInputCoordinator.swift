@@ -1484,9 +1484,10 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
     private func makeTabPromptSuggestionsRequestPoC() -> TabPromptSuggestionsRequestPoC? {
         let attachments = viewController.currentAttachments
         let isFocusedOmnibarDraft = isOmnibarEditing && isOmnibarNewAIChatPrompt && restingSurface == .chrome
+        let isFollowUpDraft = isAITabExpanded && newChatState.hasChat && newChatState.isSelectedTextInputReady
         guard host == .omnibar, newChatHintsFeature.isSupported, !isApplyingState, inputMode == .aiChat,
               let draftTabID = currentTabUID,
-              isFocusedOmnibarDraft || (isGuaranteedNewChat && boundUserScriptTabUID == draftTabID),
+              isFocusedOmnibarDraft || ((isGuaranteedNewChat || isFollowUpDraft) && boundUserScriptTabUID == draftTabID),
               currentText.isEmpty, !viewController.isInputBlockedByUsageLimit,
               toolsController.selectedTool != .imageGeneration,
               attachments.count == 1, let attachment = attachments.first?.tabAttachment,

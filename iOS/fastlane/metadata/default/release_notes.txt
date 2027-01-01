@@ -1,4 +1,7 @@
-• Tabs you open in the background now show a preview in the tab switcher before you visit them.
-• We've added the Fire Button to Duck.ai's chat history view, so it's easier to delete individual chats.
-• We fixed a bug that sometimes made a tab jump back to its old position after you moved it in the tab switcher.
+• You can now share photos, PDFs, links, and text from other apps straight to Duck.ai. Just tap Share, then Ask Duck.ai.
+• We've added a Duck.ai widget to your Home Screen options, so you can jump back into recent chats or start a new one.
+• Toolbars covering up a map or game? On iPhone, you can now hide them from the browser menu.
+• No internet? No problem. You can now play built-in games when a page can't load because you're offline.
+• On iPad, you can now add a Home button to the address bar in Settings > Appearance > Address Bar.
+• We fixed a bug that prevented some passwords from being saved without a website URL.
 • Bug fixes and other improvements.

@@ -176,6 +176,11 @@ final class MainMenu: NSMenu {
     ).withAccessibilityIdentifier("MainMenu.toggleTabSidebar")
     /// Hidden items don't match key equivalents, so ⌘B follows the setting as it changes, not only when the menu opens.
     private var tabSidebarMenuItemCancellable: AnyCancellable?
+    private let toggleShowTabsVerticallyMenuItem = NSMenuItem(
+        title: UserText.showTabsVertically,
+        action: #selector(MainViewController.toggleShowTabsVerticallyFromMenu(_:)),
+        keyEquivalent: ""
+    ).withAccessibilityIdentifier("MainMenu.toggleShowTabsVertically")
 
     var homeButtonMenuItem = NSMenuItem(title: "HomeButtonPlaceholder")
     var showTabsAndBookmarksBarOnFullScreenMenuItem = NSMenuItem(title: "ShowTabsAndBookmarksBarOnFullScreenMenuItem")
@@ -492,6 +497,7 @@ final class MainMenu: NSMenu {
             showTabsAndBookmarksBarOnFullScreenMenuItem
 
             toggleBookmarksBarMenuItem
+            toggleShowTabsVerticallyMenuItem
             toggleTabSidebarMenuItem
 
             NSMenuItem(title: UserText.openDownloads, action: #selector(MainViewController.toggleDownloads), keyEquivalent: "j")
@@ -655,6 +661,7 @@ final class MainMenu: NSMenu {
         super.update()
 
         addToDockMenuItem.isHidden = !addToDockMenuAction.canShowMenuItem
+        toggleShowTabsVerticallyMenuItem.isHidden = !appearancePreferences.isTabSidebarAvailable
         setAsDefaultMenuItem.isHidden = defaultBrowserPreferences.isDefault
 
         // To be safe, hide the NetP shortcut menu item by default.

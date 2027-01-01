@@ -53,7 +53,7 @@ struct TabSidebarTrailingButtonsTests {
     }
 
     @available(macOS 13, *)
-    @Test("Turning the sidebar on moves the Fire button to the navigation bar, ahead of its trailing buttons", .timeLimit(.minutes(1)))
+    @Test("Turning the sidebar on moves the Fire button to the navigation bar, directly before the options menu", .timeLimit(.minutes(1)))
     func fireButtonMovesToNavigationBar() throws {
         let sut = makeMainViewController()
         let navigationBar = sut.navigationBarViewController
@@ -66,7 +66,7 @@ struct TabSidebarTrailingButtonsTests {
         let menuButtons = navigationBar.menuButtons.arrangedSubviews
         let slotIndex = try #require(menuButtons.firstIndex(of: navigationBar.tabBarButtonsStackView))
         let optionsIndex = try #require(menuButtons.firstIndex(of: navigationBar.optionsButton))
-        #expect(slotIndex < optionsIndex)
+        #expect(slotIndex + 1 == optionsIndex)
     }
 
     @available(macOS 13, *)
@@ -83,7 +83,7 @@ struct TabSidebarTrailingButtonsTests {
     }
 
     @available(macOS 13, *)
-    @Test("Duck.ai controls that appear while the sidebar is on lead the navigation bar's buttons, and move back beside the Fire button", .timeLimit(.minutes(1)))
+    @Test("Duck.ai controls that appear while the sidebar is on sit just before the Fire button in the navigation bar, and move back beside it", .timeLimit(.minutes(1)))
     func duckAIControlsFollowFireButton() async throws {
         let sut = makeMainViewController()
         let tabBar = sut.tabBarViewController
@@ -99,7 +99,9 @@ struct TabSidebarTrailingButtonsTests {
         let navigationBar = sut.navigationBarViewController
         #expect(navigationBar.duckAIButtonsStackView.arrangedSubviews == [duckAI])
         #expect(!navigationBar.duckAIButtonsStackView.isHidden)
-        #expect(navigationBar.menuButtons.arrangedSubviews.first === navigationBar.duckAIButtonsStackView)
+        let menuButtons = navigationBar.menuButtons.arrangedSubviews
+        let duckAIIndex = try #require(menuButtons.firstIndex(of: navigationBar.duckAIButtonsStackView))
+        #expect(menuButtons[duckAIIndex + 1] === navigationBar.tabBarButtonsStackView)
         #expect(navigationBar.tabBarButtonsStackView.arrangedSubviews == [tabBar.fireButton])
 
         sut.setTabSidebarEnabled(false)

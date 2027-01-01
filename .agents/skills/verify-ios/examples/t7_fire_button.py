@@ -2,6 +2,7 @@
 from verify_ios import steps
 
 STORAGE_KEY = "verify-ios"   # the fixture page writes its token here on load
+FLAGS = {"slideToDelete": False}   # on iPhone, Delete All is a slider the driver can't slide; this keeps it a button
 
 
 def run(ios):

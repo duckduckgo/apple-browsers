@@ -68,6 +68,7 @@ Keys marked * need `"internalUser": true` in the same profile (flags, experiment
 | `debug.onboarding.forceRestorePromptEligible` | Bool | Saved | Shows the sync restore prompt without a preserved sync account; needs `debug.onboarding.userType` `returningUser` |
 | `debug.duckAI.customURL` | http(s) URL | Saved | Loads Duck.ai from this URL |
 | `debug.idleReturnThresholdSeconds` | Int > 0 | Saved | Seconds in the background before the app returns to a new tab page |
+| `debug.autoClearDelaySeconds` | Int > 0 | Saved | Seconds in the background before Automatically Delete Data's inactivity timings clear, in place of their 5 to 60 minutes; App Exit Only ignores it |
 | `debug.subscription.tokenRefreshAgeSeconds` * | Int > 0 | Saved | Refreshes the subscription token once its refresh token is this many seconds old, instead of 15 days |
 | `debug.subscription.tokenRefreshRetrySeconds` * | Int > 0 | Saved | Retries a failed subscription token refresh after this many seconds, instead of 6 hours |
 | `debug.subscription.simulatedState` * | String: `signedOut`, `signedOutWinBackEligible`, `signedInNoSubscription`, `expired`, `expiredWinBackEligible`, `activeMissingEntitlements`, `active`, `activeFreeTrial` or `none` | Saved | Shows this fake subscription state in Settings instead of the real one; `none` removes it |

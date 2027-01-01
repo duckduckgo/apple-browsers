@@ -418,10 +418,12 @@ final class DuckPlayerNativeUITests: UITestCase {
                 let noResultsPage = app.screenshot()
                 // The page can change during the screenshot, so check again right before tapping.
                 listsVideo = findsVideoInTime()
-                guard !listsVideo, retryLink.isHittable, remaining > 0 else { continue }
-                retryLink.tap()
-                hasRetried = true
-                recordObservation("OBSERVED: Retrying the No results found search once without quotes", screenshot: noResultsPage)
+                if listsVideo { break }
+                if retryLink.isHittable, remaining > 0 {
+                    retryLink.tap()
+                    hasRetried = true
+                    recordObservation("OBSERVED: Retrying the No results found search once without quotes", screenshot: noResultsPage)
+                }
             } else {
                 RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.1))
             }

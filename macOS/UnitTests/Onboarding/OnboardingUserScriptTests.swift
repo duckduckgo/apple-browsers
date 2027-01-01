@@ -48,6 +48,16 @@ final class OnboardingUserScriptTests: XCTestCase {
         XCTAssertTrue(mockManager.onboardingStartedCalled)
     }
 
+    /// The configuration enrols in the segmented experiment; the welcome pixel fired on start must see that cohort.
+    @MainActor
+    func testSetInit_ReadsConfigurationBeforeFiringWelcomePixel() async throws {
+        let handler = try XCTUnwrap(script.handler(forMethodNamed: "init"))
+
+        _ = try await handler([""], WKScriptMessage.mock())
+
+        XCTAssertEqual(mockManager.configurationReadBeforeOnboardingStarted, true)
+    }
+
     @MainActor
     func testReportPageException_CallsGoToAddressBar() async throws {
         let params = ["sabrina": "awesome"]

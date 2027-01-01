@@ -11,7 +11,9 @@
             "onboardingEventType",
             "onboardingClickedValue",
             "onboardingInstallType",
-            "onboardingDaysSinceInstall"
+            "onboardingDaysSinceInstall",
+            "onboardingFlow",
+            "onboardingVariantDownloadReason"
         ]
     },
     "m_mac_onboarding_set-default": {
@@ -25,7 +27,9 @@
             "onboardingEventType",
             "onboardingClickedValue",
             "onboardingInstallType",
-            "onboardingDaysSinceInstall"
+            "onboardingDaysSinceInstall",
+            "onboardingFlow",
+            "onboardingVariantDownloadReason"
         ]
     },
     "m_mac_onboarding_add-to-dock": {
@@ -39,7 +43,9 @@
             "onboardingEventType",
             "onboardingClickedValue",
             "onboardingInstallType",
-            "onboardingDaysSinceInstall"
+            "onboardingDaysSinceInstall",
+            "onboardingFlow",
+            "onboardingVariantDownloadReason"
         ]
     },
     "m_mac_onboarding_import-data": {
@@ -53,7 +59,9 @@
             "onboardingEventType",
             "onboardingClickedValue",
             "onboardingInstallType",
-            "onboardingDaysSinceInstall"
+            "onboardingDaysSinceInstall",
+            "onboardingFlow",
+            "onboardingVariantDownloadReason"
         ]
     },
     "m_mac_onboarding_chrome-extension-install": {
@@ -67,7 +75,9 @@
             "onboardingEventType",
             "onboardingClickedValue",
             "onboardingInstallType",
-            "onboardingDaysSinceInstall"
+            "onboardingDaysSinceInstall",
+            "onboardingFlow",
+            "onboardingVariantDownloadReason"
         ]
     },
     "m_mac_onboarding_duck-player": {
@@ -81,7 +91,9 @@
             "onboardingEventType",
             "onboardingClickedValue",
             "onboardingInstallType",
-            "onboardingDaysSinceInstall"
+            "onboardingDaysSinceInstall",
+            "onboardingFlow",
+            "onboardingVariantDownloadReason"
         ]
     },
     "m_mac_onboarding_customization": {
@@ -99,7 +111,9 @@
                 "description": "Comma-separated list of enabled customizations (bookmarks_bar, restore_session, home_button) or dismiss if all customizations were skipped"
             },
             "onboardingInstallType",
-            "onboardingDaysSinceInstall"
+            "onboardingDaysSinceInstall",
+            "onboardingFlow",
+            "onboardingVariantDownloadReason"
         ]
     },
     "m_mac_onboarding_top-sites-picker": {
@@ -118,7 +132,9 @@
                 "enum": ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "dismiss"]
             },
             "onboardingInstallType",
-            "onboardingDaysSinceInstall"
+            "onboardingDaysSinceInstall",
+            "onboardingFlow",
+            "onboardingVariantDownloadReason"
         ]
     },
     "m_mac_onboarding_search-experience": {
@@ -137,7 +153,9 @@
                 "enum": ["search_only", "search_plus_duckai"]
             },
             "onboardingInstallType",
-            "onboardingDaysSinceInstall"
+            "onboardingDaysSinceInstall",
+            "onboardingFlow",
+            "onboardingVariantDownloadReason"
         ]
     },
     "m_mac_onboarding_search-chat-toggle": {
@@ -157,7 +175,9 @@
             },
             "onboardingInstallType",
             "onboardingDaysSinceInstall",
-            "onboardingVariantSearchExperience"
+            "onboardingVariantSearchExperience",
+            "onboardingFlow",
+            "onboardingVariantDownloadReason"
         ]
     },
     "m_mac_onboarding_search": {
@@ -177,7 +197,9 @@
             },
             "onboardingInstallType",
             "onboardingDaysSinceInstall",
-            "onboardingVariantSearchExperience"
+            "onboardingVariantSearchExperience",
+            "onboardingFlow",
+            "onboardingVariantDownloadReason"
         ]
     },
     "m_mac_onboarding_search-results": {
@@ -192,7 +214,9 @@
             "onboardingClickedValue",
             "onboardingInstallType",
             "onboardingDaysSinceInstall",
-            "onboardingVariantSearchExperience"
+            "onboardingVariantSearchExperience",
+            "onboardingFlow",
+            "onboardingVariantDownloadReason"
         ]
     },
     "m_mac_onboarding_visit-site": {
@@ -212,7 +236,9 @@
             },
             "onboardingInstallType",
             "onboardingDaysSinceInstall",
-            "onboardingVariantSearchExperience"
+            "onboardingVariantSearchExperience",
+            "onboardingFlow",
+            "onboardingVariantDownloadReason"
         ]
     },
     "m_mac_onboarding_trackers-blocked": {
@@ -227,7 +253,9 @@
             "onboardingClickedValue",
             "onboardingInstallType",
             "onboardingDaysSinceInstall",
-            "onboardingVariantSearchExperience"
+            "onboardingVariantSearchExperience",
+            "onboardingFlow",
+            "onboardingVariantDownloadReason"
         ]
     },
     "m_mac_onboarding_fire-button": {
@@ -242,7 +270,9 @@
             "onboardingClickedValue",
             "onboardingInstallType",
             "onboardingDaysSinceInstall",
-            "onboardingVariantSearchExperience"
+            "onboardingVariantSearchExperience",
+            "onboardingFlow",
+            "onboardingVariantDownloadReason"
         ]
     },
     "m_mac_onboarding_end": {
@@ -257,7 +287,9 @@
             "onboardingClickedValue",
             "onboardingInstallType",
             "onboardingDaysSinceInstall",
-            "onboardingVariantSearchExperience"
+            "onboardingVariantSearchExperience",
+            "onboardingFlow",
+            "onboardingVariantDownloadReason"
         ]
     },
     "m_mac_onboarding_end-try-duckai": {
@@ -272,7 +304,9 @@
             "onboardingClickedValue",
             "onboardingInstallType",
             "onboardingDaysSinceInstall",
-            "onboardingVariantSearchExperience"
+            "onboardingVariantSearchExperience",
+            "onboardingFlow",
+            "onboardingVariantDownloadReason"
         ]
     },
     "m_mac_onboarding_subscription-promo": {
@@ -287,7 +321,147 @@
             "onboardingClickedValue",
             "onboardingInstallType",
             "onboardingDaysSinceInstall",
-            "onboardingVariantSearchExperience"
+            "onboardingVariantSearchExperience",
+            "onboardingFlow",
+            "onboardingVariantDownloadReason"
+        ]
+    },
+    "m_mac_onboarding_download-choice": {
+        "description": "Fired on the download reason step of the segmented onboarding (treatment cohort): shown when the step appears, clicked when the user picks a reason and continues.",
+        "owners": ["SabrinaTardio"],
+        "triggers": ["impression", "user_interaction"],
+        "parameters": [
+            "appVersion",
+            "pixelSource",
+            "channel",
+            "onboardingEventType",
+            {
+                "key": "value",
+                "type": "string",
+                "description": "On clicked: the download reason the user picked",
+                "enum": ["search", "ai-chat", "no-ai", "ad-blocking"]
+            },
+            "onboardingInstallType",
+            "onboardingDaysSinceInstall",
+            "onboardingFlow",
+            "onboardingVariantDownloadReason"
+        ]
+    },
+    "m_mac_onboarding_preferences_ai-model": {
+        "description": "Fired on the 'Pick an AI to try first' step of the segmented onboarding (private AI chat reason): shown when the step appears, clicked when the user continues.",
+        "owners": ["SabrinaTardio"],
+        "triggers": ["impression", "user_interaction"],
+        "parameters": [
+            "appVersion",
+            "pixelSource",
+            "channel",
+            "onboardingEventType",
+            {
+                "key": "value",
+                "type": "string",
+                "description": "On clicked: the provider of the picked AI model, or unknown when the pick matches no offered model",
+                "enum": ["anthropic", "openai", "tinfoil", "unknown"]
+            },
+            "onboardingInstallType",
+            "onboardingDaysSinceInstall",
+            "onboardingFlow",
+            "onboardingVariantDownloadReason"
+        ]
+    },
+    "m_mac_onboarding_preferences_ai-toggle-mode": {
+        "description": "Fired on the 'Want new tabs to open with AI chat?' step of the segmented onboarding (private AI chat reason): shown when the step appears, clicked when the user picks an option.",
+        "owners": ["SabrinaTardio"],
+        "triggers": ["impression", "user_interaction"],
+        "parameters": [
+            "appVersion",
+            "pixelSource",
+            "channel",
+            "onboardingEventType",
+            {
+                "key": "value",
+                "type": "boolean",
+                "description": "On clicked: whether new tabs open with AI chat"
+            },
+            "onboardingInstallType",
+            "onboardingDaysSinceInstall",
+            "onboardingFlow",
+            "onboardingVariantDownloadReason"
+        ]
+    },
+    "m_mac_onboarding_preferences_ai-search": {
+        "description": "Fired on the 'Search without AI' step of the segmented onboarding (no AI reason): shown when the step appears, clicked when the user continues.",
+        "owners": ["SabrinaTardio"],
+        "triggers": ["impression", "user_interaction"],
+        "parameters": [
+            "appVersion",
+            "pixelSource",
+            "channel",
+            "onboardingEventType",
+            {
+                "key": "search_assist_enabled",
+                "type": "boolean",
+                "description": "On clicked: whether Search Assist is on"
+            },
+            {
+                "key": "ai_generated_images_enabled",
+                "type": "boolean",
+                "description": "On clicked: whether AI-generated images are shown"
+            },
+            "onboardingInstallType",
+            "onboardingDaysSinceInstall",
+            "onboardingFlow",
+            "onboardingVariantDownloadReason"
+        ]
+    },
+    "m_mac_onboarding_preferences_duck-ai": {
+        "description": "Fired on the 'Want the option to chat privately with popular AIs?' step of the segmented onboarding (no AI reason): shown when the step appears, clicked when the user keeps Duck.ai off or turns it on.",
+        "owners": ["SabrinaTardio"],
+        "triggers": ["impression", "user_interaction"],
+        "parameters": [
+            "appVersion",
+            "pixelSource",
+            "channel",
+            "onboardingEventType",
+            {
+                "key": "value",
+                "type": "string",
+                "description": "On clicked: whether the user turned Duck.ai on or kept it off",
+                "enum": ["on", "off"]
+            },
+            "onboardingInstallType",
+            "onboardingDaysSinceInstall",
+            "onboardingFlow",
+            "onboardingVariantDownloadReason"
+        ]
+    },
+    "m_mac_onboarding_preferences_ad-blocking": {
+        "description": "Fired on the 'Internet, without the noise' step of the segmented onboarding (block ads reason): shown when the step appears, clicked when the user continues.",
+        "owners": ["SabrinaTardio"],
+        "triggers": ["impression", "user_interaction"],
+        "parameters": [
+            "appVersion",
+            "pixelSource",
+            "channel",
+            "onboardingEventType",
+            {
+                "key": "youtube_ad_blocking_enabled",
+                "type": "boolean",
+                "description": "On clicked: whether YouTube ad blocking is on"
+            },
+            {
+                "key": "cookie_popup_protection_enabled",
+                "type": "boolean",
+                "description": "On clicked: whether cookie pop-up protection is on"
+            },
+            {
+                "key": "popups_without_optouts_enabled",
+                "type": "boolean",
+                "description": "On clicked: whether cookie pop-ups that can't be rejected are accepted"
+            },
+            "onboardingInstallType",
+            "onboardingDaysSinceInstall",
+            "onboardingFlow",
+            "onboardingVariantDownloadReason"
         ]
     }
 }

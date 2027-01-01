@@ -60,6 +60,155 @@
                 }
             }
         },
+        "onboardingSegmentedExperiment": {
+            "cohorts": ["control", "treatment"],
+            "metrics": {
+                "onboarding_completed": {
+                    "description": "The user completed onboarding within the 0-7 day conversion window",
+                    "enum": ["1"]
+                },
+                "set_default": {
+                    "description": "The user asked to set DuckDuckGo as the default browser during onboarding, within the 0-7 day conversion window",
+                    "enum": ["1"]
+                },
+                "add_to_dock": {
+                    "description": "The user added DuckDuckGo to the Dock, or was shown the Dock instructions, during onboarding, within the 0-7 day conversion window",
+                    "enum": ["1"]
+                },
+                "search_only": {
+                    "description": "Number of searches, not counting Duck.ai prompts, reaching the threshold in the conversion window; same thresholds and windows as the standard search metric (D0-D7, 5-7 and 8-14 for 1; 5-7 and 8-14 for 4, 6, 11, 21 and 30)",
+                    "enum": ["1", "4", "6", "11", "21", "30"]
+                },
+                "download_reason_selected_search": {
+                    "description": "The user picked the Search privately download reason during onboarding, within the 0-7 day conversion window",
+                    "enum": ["1"]
+                },
+                "download_reason_selected_ai-chat": {
+                    "description": "The user picked the Private AI chat download reason during onboarding, within the 0-7 day conversion window",
+                    "enum": ["1"]
+                },
+                "download_reason_selected_no-ai": {
+                    "description": "The user picked the No AI download reason during onboarding, within the 0-7 day conversion window",
+                    "enum": ["1"]
+                },
+                "download_reason_selected_ad-blocking": {
+                    "description": "The user picked the Block ads download reason during onboarding, within the 0-7 day conversion window",
+                    "enum": ["1"]
+                },
+                "download_reason_onboarding_completed_search": {
+                    "description": "The user with the Search privately download reason completed onboarding, within the 0-1, 0-5 and 0-7 day conversion windows",
+                    "enum": ["1"]
+                },
+                "download_reason_onboarding_completed_ai-chat": {
+                    "description": "The user with the Private AI chat download reason completed onboarding, within the 0-1, 0-5 and 0-7 day conversion windows",
+                    "enum": ["1"]
+                },
+                "download_reason_onboarding_completed_no-ai": {
+                    "description": "The user with the No AI download reason completed onboarding, within the 0-1, 0-5 and 0-7 day conversion windows",
+                    "enum": ["1"]
+                },
+                "download_reason_onboarding_completed_ad-blocking": {
+                    "description": "The user with the Block ads download reason completed onboarding, within the 0-1, 0-5 and 0-7 day conversion windows",
+                    "enum": ["1"]
+                },
+                "download_reason_set_default_search": {
+                    "description": "The user with the Search privately download reason asked to set DuckDuckGo as the default browser during onboarding, within the 0-7 day conversion window",
+                    "enum": ["1"]
+                },
+                "download_reason_set_default_ai-chat": {
+                    "description": "The user with the Private AI chat download reason asked to set DuckDuckGo as the default browser during onboarding, within the 0-7 day conversion window",
+                    "enum": ["1"]
+                },
+                "download_reason_set_default_no-ai": {
+                    "description": "The user with the No AI download reason asked to set DuckDuckGo as the default browser during onboarding, within the 0-7 day conversion window",
+                    "enum": ["1"]
+                },
+                "download_reason_set_default_ad-blocking": {
+                    "description": "The user with the Block ads download reason asked to set DuckDuckGo as the default browser during onboarding, within the 0-7 day conversion window",
+                    "enum": ["1"]
+                },
+                "download_reason_add_to_dock_search": {
+                    "description": "The user with the Search privately download reason added DuckDuckGo to the Dock, or was shown the Dock instructions, during onboarding, within the 0-7 day conversion window",
+                    "enum": ["1"]
+                },
+                "download_reason_add_to_dock_ai-chat": {
+                    "description": "The user with the Private AI chat download reason added DuckDuckGo to the Dock, or was shown the Dock instructions, during onboarding, within the 0-7 day conversion window",
+                    "enum": ["1"]
+                },
+                "download_reason_add_to_dock_no-ai": {
+                    "description": "The user with the No AI download reason added DuckDuckGo to the Dock, or was shown the Dock instructions, during onboarding, within the 0-7 day conversion window",
+                    "enum": ["1"]
+                },
+                "download_reason_add_to_dock_ad-blocking": {
+                    "description": "The user with the Block ads download reason added DuckDuckGo to the Dock, or was shown the Dock instructions, during onboarding, within the 0-7 day conversion window",
+                    "enum": ["1"]
+                },
+                "download_reason_app_use_search": {
+                    "description": "The user with the Search privately download reason used the app, in the D1, 5-7 and 8-14 conversion windows",
+                    "enum": ["1"]
+                },
+                "download_reason_app_use_ai-chat": {
+                    "description": "The user with the Private AI chat download reason used the app, in the D1, 5-7 and 8-14 conversion windows",
+                    "enum": ["1"]
+                },
+                "download_reason_app_use_no-ai": {
+                    "description": "The user with the No AI download reason used the app, in the D1, 5-7 and 8-14 conversion windows",
+                    "enum": ["1"]
+                },
+                "download_reason_app_use_ad-blocking": {
+                    "description": "The user with the Block ads download reason used the app, in the D1, 5-7 and 8-14 conversion windows",
+                    "enum": ["1"]
+                },
+                "download_reason_search_retention_search": {
+                    "description": "Number of searches and Duck.ai prompts by the user with the Search privately download reason reaching the threshold in the conversion window (D0, D1, 5-7 and 8-14 for 1; 5-7 and 8-14 for 4, 6, 11, 21 and 30)",
+                    "enum": ["1", "4", "6", "11", "21", "30"]
+                },
+                "download_reason_search_retention_ai-chat": {
+                    "description": "Number of searches and Duck.ai prompts by the user with the Private AI chat download reason reaching the threshold in the conversion window (D0, D1, 5-7 and 8-14 for 1; 5-7 and 8-14 for 4, 6, 11, 21 and 30)",
+                    "enum": ["1", "4", "6", "11", "21", "30"]
+                },
+                "download_reason_search_retention_no-ai": {
+                    "description": "Number of searches and Duck.ai prompts by the user with the No AI download reason reaching the threshold in the conversion window (D0, D1, 5-7 and 8-14 for 1; 5-7 and 8-14 for 4, 6, 11, 21 and 30)",
+                    "enum": ["1", "4", "6", "11", "21", "30"]
+                },
+                "download_reason_search_retention_ad-blocking": {
+                    "description": "Number of searches and Duck.ai prompts by the user with the Block ads download reason reaching the threshold in the conversion window (D0, D1, 5-7 and 8-14 for 1; 5-7 and 8-14 for 4, 6, 11, 21 and 30)",
+                    "enum": ["1", "4", "6", "11", "21", "30"]
+                },
+                "download_reason_search_only_search": {
+                    "description": "Number of searches, not counting Duck.ai prompts, by the user with the Search privately download reason reaching the threshold in the conversion window (D0, D1, 5-7 and 8-14 for 1; 5-7 and 8-14 for 4, 6, 11, 21 and 30)",
+                    "enum": ["1", "4", "6", "11", "21", "30"]
+                },
+                "download_reason_search_only_ai-chat": {
+                    "description": "Number of searches, not counting Duck.ai prompts, by the user with the Private AI chat download reason reaching the threshold in the conversion window (D0, D1, 5-7 and 8-14 for 1; 5-7 and 8-14 for 4, 6, 11, 21 and 30)",
+                    "enum": ["1", "4", "6", "11", "21", "30"]
+                },
+                "download_reason_search_only_no-ai": {
+                    "description": "Number of searches, not counting Duck.ai prompts, by the user with the No AI download reason reaching the threshold in the conversion window (D0, D1, 5-7 and 8-14 for 1; 5-7 and 8-14 for 4, 6, 11, 21 and 30)",
+                    "enum": ["1", "4", "6", "11", "21", "30"]
+                },
+                "download_reason_search_only_ad-blocking": {
+                    "description": "Number of searches, not counting Duck.ai prompts, by the user with the Block ads download reason reaching the threshold in the conversion window (D0, D1, 5-7 and 8-14 for 1; 5-7 and 8-14 for 4, 6, 11, 21 and 30)",
+                    "enum": ["1", "4", "6", "11", "21", "30"]
+                },
+                "download_reason_ai_prompt_search": {
+                    "description": "The user with the Search privately download reason sent a Duck.ai prompt, in the D0, D1, 5-7 and 8-14 conversion windows",
+                    "enum": ["1"]
+                },
+                "download_reason_ai_prompt_ai-chat": {
+                    "description": "The user with the Private AI chat download reason sent a Duck.ai prompt, in the D0, D1, 5-7 and 8-14 conversion windows",
+                    "enum": ["1"]
+                },
+                "download_reason_ai_prompt_no-ai": {
+                    "description": "The user with the No AI download reason sent a Duck.ai prompt, in the D0, D1, 5-7 and 8-14 conversion windows",
+                    "enum": ["1"]
+                },
+                "download_reason_ai_prompt_ad-blocking": {
+                    "description": "The user with the Block ads download reason sent a Duck.ai prompt, in the D0, D1, 5-7 and 8-14 conversion windows",
+                    "enum": ["1"]
+                }
+            }
+        },
         "onboardingNonBlockingV2": {
             "cohorts": ["control", "treatment"],
             "metrics": {

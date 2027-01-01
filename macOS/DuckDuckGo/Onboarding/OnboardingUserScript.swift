@@ -229,8 +229,10 @@ final class OnboardingUserScript: NSObject, Subfeature {
 extension OnboardingUserScript {
     @MainActor
     private func setInit(params: Any, original: WKScriptMessage) async throws -> Encodable? {
+        // The configuration enrols in the segmented experiment, so the welcome pixel fired next carries the cohort.
+        let configuration = onboardingActionsManager.configuration
         onboardingActionsManager.onboardingStarted()
-        return onboardingActionsManager.configuration
+        return configuration
     }
 
     @MainActor
@@ -311,6 +313,9 @@ extension OnboardingUserScript {
         }
     }
 
+    /// On the main actor, like `setDownloadReason`: the page sends the reason right before completing its step, and the
+    /// next step's shown pixel needs the reason saved.
+    @MainActor
     private func stepCompleted(params: Any, original: WKScriptMessage) async throws -> Encodable? {
         if let params = params as? [String: String], let stepString = params["id"], let step = OnboardingSteps(rawValue: stepString) {
             onboardingActionsManager.stepCompleted(step: step)
@@ -350,6 +355,7 @@ extension OnboardingUserScript {
         onboardingActionsManager.topSitesPickerAnswer()
     }
 
+    @MainActor
     private func setDownloadReason(params: Any, original: WKScriptMessage) async throws -> Encodable? {
         guard let params = params as? [String: String],
               let reason = params["reason"].flatMap(OnboardingDownloadReason.init(rawValue:)) else { return nil }

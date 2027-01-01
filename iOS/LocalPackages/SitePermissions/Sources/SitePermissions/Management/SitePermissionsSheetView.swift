@@ -201,6 +201,8 @@ public struct SitePermissionsSheetView: View {
                 }
                 .pickerStyle(.inline)
                 .labelsHidden()
+                // The Menu's button takes the tap before any SwiftUI gesture; its content appears when the menu opens.
+                .onAppear { viewModel.beginEditing() }
             } label: {
                 HStack(spacing: 8) {
                     ZStack(alignment: .trailing) {
@@ -220,7 +222,6 @@ public struct SitePermissionsSheetView: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .simultaneousGesture(TapGesture().onEnded { _ in viewModel.beginEditing() })
             .accessibilityLabel(row.title)
             .accessibilityValue(row.accessibilityValue)
             .accessibilityIdentifier("SitePermissions.Sheet.\(row.permissionType.rawValue.capitalized)")

@@ -742,6 +742,72 @@ final class AutoconsentWebExtensionMessageHandlerTests: XCTestCase {
         }
     }
 
+    func testWhenGetResourceIfNewIsRequestedTwiceWithSameConfigThenReturnsEqualPayloads() async throws {
+        mockPrivacyConfigurationManager.currentConfigString = """
+        {
+            "version": "2.0.0",
+            "features": { "autoconsent": { "state": "enabled", "exceptions": [] } }
+        }
+        """
+
+        let first = try await updatedConfigResponse(lastVersion: "1.0.0")
+        let second = try await updatedConfigResponse(lastVersion: "1.0.0")
+
+        XCTAssertEqual(first.version, "2.0.0")
+        XCTAssertEqual(second.version, "2.0.0")
+        XCTAssertEqual(NSDictionary(dictionary: first.data), NSDictionary(dictionary: second.data))
+    }
+
+    func testWhenConfigChangesBetweenGetResourceIfNewRequestsThenReturnsNewConfig() async throws {
+        mockPrivacyConfigurationManager.currentConfigString = """
+        {
+            "version": "2.0.0",
+            "features": { "autoconsent": { "state": "enabled", "exceptions": [] } }
+        }
+        """
+        let first = try await updatedConfigResponse(lastVersion: "1.0.0")
+
+        mockPrivacyConfigurationManager.currentConfigString = """
+        {
+            "version": "3.0.0",
+            "features": { "autoconsent": { "state": "disabled", "exceptions": [] } }
+        }
+        """
+        let second = try await updatedConfigResponse(lastVersion: "1.0.0")
+
+        XCTAssertEqual(first.version, "2.0.0")
+        XCTAssertEqual(second.version, "3.0.0")
+        let features = try XCTUnwrap(second.data["features"] as? [String: Any])
+        let autoconsent = try XCTUnwrap(features["autoconsent"] as? [String: Any])
+        XCTAssertEqual(autoconsent["state"] as? String, "disabled")
+    }
+
+    func testWhenGetResourceIfNewIsRequestedConcurrentlyThenEveryRequestReturnsTheConfig() async {
+        mockPrivacyConfigurationManager.currentConfigString = """
+        {
+            "version": "2.0.0",
+            "features": {}
+        }
+        """
+        let handler = self.handler!
+        let message = createMessage(
+            method: "getResourceIfNew",
+            params: ["name": "config", "version": "1.0.0"]
+        )
+
+        let versions = await withTaskGroup(of: String?.self) { group in
+            for _ in 0..<20 {
+                group.addTask {
+                    guard case .success(let response) = await handler.handleMessage(message) else { return nil }
+                    return (response as? [String: Any])?["version"] as? String
+                }
+            }
+            return await group.reduce(into: [String?]()) { $0.append($1) }
+        }
+
+        XCTAssertEqual(versions, Array(repeating: "2.0.0", count: 20))
+    }
+
     // MARK: - getCookiePopupPreference
 
     func testWhenGetCookiePopupPreferenceThenReturnsPreference() async {
@@ -913,6 +979,20 @@ final class AutoconsentWebExtensionMessageHandlerTests: XCTestCase {
     }
 
     // MARK: - Helper Methods
+
+    private func updatedConfigResponse(lastVersion: String) async throws -> (version: String, data: [String: Any]) {
+        let message = createMessage(
+            method: "getResourceIfNew",
+            params: ["name": "config", "version": lastVersion]
+        )
+        guard case .success(let response) = await handler.handleMessage(message) else {
+            struct ExpectedSuccessResult: Error {}
+            throw ExpectedSuccessResult()
+        }
+        let dict = try XCTUnwrap(response as? [String: Any])
+        XCTAssertEqual(dict["updated"] as? Bool, true)
+        return (try XCTUnwrap(dict["version"] as? String), try XCTUnwrap(dict["data"] as? [String: Any]))
+    }
 
     private func assertFeatureFlags(
         _ featureFlags: [String: Bool]?,

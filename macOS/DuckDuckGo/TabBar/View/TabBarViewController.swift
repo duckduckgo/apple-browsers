@@ -1901,7 +1901,7 @@ final class TabBarViewController: NSViewController, TabBarRemoteMessagePresentin
         updateDuckAIChromeSegmentedControlState()
     }
 
-    /// Opens the sidebar and force-attaches the current page regardless of the auto-send preference.
+    /// Opens the sidebar and force-attaches the current page even while automatic attachment is held back.
     func openDuckAISidebarWithPageAttachment(conversationSource: AIChatConversationSource = .askAboutPage,
                                              sidebarOpenSource: AIChatSidebarOpenSource = .askAboutPage) {
         guard let tab = tabCollectionViewModel.selectedTabViewModel?.tab else { return }

@@ -223,7 +223,7 @@ final class PageContextTabExtension {
                     return
                 }
                 if isEnabled {
-                    /// Proactively collect page context when page context setting was enabled
+                    /// Proactively collect page context when automatic page context becomes available
                     if let cachedPageContext, Self.shouldReuseCachedContext(cachedPageContext) {
                         Task { await self.handle(cachedPageContext) }
                     } else {
@@ -246,7 +246,7 @@ final class PageContextTabExtension {
 
     private func contentDidChange(from previousContent: Tab.TabContent, to tabContent: Tab.TabContent) {
         // Reset per-page suppression when navigating to a new URL so auto-collect resumes
-        // on the next page. A user's remove under `aiChatPageContextAutoAttach` outlasts this.
+        // on the next page. A user's remove of their own page outlasts this.
         // Also drop the previous page's cached context so a stale snapshot
         // can't be re-pushed to the sidebar before the new page is collected.
         if case .url(let newURL, _, _) = tabContent {
@@ -357,7 +357,7 @@ final class PageContextTabExtension {
                     return
                 }
                 self.cancelLinkedPage()
-                self.resumeAutoAttachAfterUserAttach()
+                self.autoAttachSuppression.userAttachedContext()
                 self.shouldForceContextCollection = true
                 self.isPendingUserReadFromBridge = true
                 self.collectPageContextIfNeeded(trigger: .userRequest)
@@ -379,7 +379,7 @@ final class PageContextTabExtension {
                 // never resets this flag. Left set, the user's next remove would read as the FE's
                 // post-submit auto-clear and be ignored.
                 self.hasContextBeenConsumedByChat = false
-                self.resumeAutoAttachAfterUserAttach()
+                self.autoAttachSuppression.userAttachedContext()
             }
             .store(in: &sidebarCancellables)
 
@@ -394,7 +394,7 @@ final class PageContextTabExtension {
                 // Removing a linked page is about that page, not about following the user's pages.
                 let isLinkedPage = self.isLinkedPageInSlot
                 self.cancelLinkedPage()
-                self.autoAttachSuppression.userRemovedContext(keepAcrossNavigation: self.isAutoAttachByDefaultEnabled && !isLinkedPage)
+                self.autoAttachSuppression.userRemovedContext(keepAcrossNavigation: !isLinkedPage)
                 self.cachedPageContext = nil
                 // Clear the stored pageContext too, so a later FE `getAIChatPageContext`
                 // returns nil and triggers a fresh collect instead of the stale snapshot.
@@ -513,9 +513,9 @@ final class PageContextTabExtension {
             Task { await self.handle(cachedPageContext) }
         } else {
             sendNonAttachableContextIfNeeded()
-            // With `aiChatPageContextAutoAttach` nothing is collected while the chat is closed, so
-            // the cache is usually empty here. "Ask About Page" may already have a collect running.
-            if isAutoAttachByDefaultEnabled, !didHandlePage, !isCollectInFlight {
+            // Nothing is collected while the chat is closed, so the cache is usually empty here.
+            // "Ask About Page" may already have a collect running.
+            if !didHandlePage, !isCollectInFlight {
                 collectPageContextIfNeeded(trigger: .auto)
             }
             requestSignalsOnlyCollectionIfNeeded()
@@ -654,9 +654,7 @@ final class PageContextTabExtension {
         guard case .url(let url, _, _) = content, isContextCollectionEnabled else {
             return
         }
-        guard Self.shouldCollect(trigger: trigger,
-                                 isChatOpen: isSidebarVisibleForTab,
-                                 collectsOnlyWhileChatOpen: isAutoAttachByDefaultEnabled) else {
+        guard Self.shouldCollect(trigger: trigger, isChatOpen: isSidebarVisibleForTab) else {
             return
         }
         // A document tab (PDF) is handed over as bytes: the page-context user script doesn't run
@@ -803,26 +801,19 @@ final class PageContextTabExtension {
         !AIChatTabMetadata.shouldExcludeFromTabPicker(url) && preventedAttachReason(for: url) == nil
     }
 
-    /// Forces page-context collection into the sidebar regardless of the auto-send preference — the
+    /// Forces page-context collection into the sidebar even while automatic attachment is held back — the
     /// native equivalent of the web app's "attach page content" request. Used by "Ask About Page".
     @MainActor
     func requestPageContextAttachment() {
         // Non-URL pages (NTP, settings, …) have nothing to attach. Bail without arming the force flag:
         // collectPageContextIfNeeded would bail too, leaving the flag set and leaking into the next
-        // navigation (auto-attaching that page even with auto-send off).
+        // navigation (attaching that page even after the user removed the context).
         guard case .url = content else { return }
         cancelLinkedPage()
-        resumeAutoAttachAfterUserAttach()
+        autoAttachSuppression.userAttachedContext()
         shouldForceContextCollection = true
         isPendingUserReadFromBridge = false
         collectPageContextIfNeeded(trigger: .userRequest)
-    }
-
-    /// With `aiChatPageContextAutoAttach`, attaching by hand undoes an earlier remove, so the context
-    /// follows the user again as they navigate.
-    private func resumeAutoAttachAfterUserAttach() {
-        guard isAutoAttachByDefaultEnabled else { return }
-        autoAttachSuppression.userAttachedContext()
     }
 
     /// Stamps the source page's base64-encoded favicon onto the selection (raw favicon URLs get
@@ -1007,18 +998,14 @@ final class PageContextTabExtension {
         }
     }
 
-    /// Context collection is allowed when it's set to automatic (the AI Features setting, or always
-    /// under `aiChatPageContextAutoAttach`) or when we allow one-time collection requested by the user.
+    /// Context collection is allowed when page context attaches automatically or when we allow
+    /// one-time collection requested by the user.
     /// Suppressed while the user's remove is in effect, or when a selection-based action (attach
     /// selection, summarize, translate) opened the sidebar on the current page.
     private var isContextCollectionEnabled: Bool {
         Self.isContextCollectionEnabled(shouldForceContextCollection: shouldForceContextCollection,
                                         isAutoPageContextSuppressed: autoAttachSuppression.suppressesAutoAttach,
                                         shouldAutomaticallySendPageContext: aiChatMenuConfiguration.shouldAutomaticallySendPageContext)
-    }
-
-    private var isAutoAttachByDefaultEnabled: Bool {
-        featureFlagger.isFeatureOn(.aiChatPageContextAutoAttach)
     }
 
     static func isContextCollectionEnabled(shouldForceContextCollection: Bool,
@@ -1035,10 +1022,10 @@ final class PageContextTabExtension {
         !isSidebarVisible
     }
 
-    /// When collects run only while the chat is open, tabs without Duck.ai never pay for page
+    /// Automatic collects run only while the chat is open, so tabs without Duck.ai never pay for page
     /// extraction. A user request always runs: it comes from an open chat or opens one.
-    static func shouldCollect(trigger: PageContextExtractionTrigger, isChatOpen: Bool, collectsOnlyWhileChatOpen: Bool) -> Bool {
-        trigger == .userRequest || isChatOpen || !collectsOnlyWhileChatOpen
+    static func shouldCollect(trigger: PageContextExtractionTrigger, isChatOpen: Bool) -> Bool {
+        trigger == .userRequest || isChatOpen
     }
 
     @MainActor private func replaceFaviconURLWithEncodedData(_ pageContext: AIChatPageContextData?) -> AIChatPageContextData? {
@@ -1076,7 +1063,7 @@ final class PageContextTabExtension {
                                                                       attachable: true,
                                                                       attached: false)
             // Pushed straight to the sidebar rather than through `handle`, which would cache it:
-            // a metadata-only payload in `cachedPageContext` is what the auto-attach toggle would
+            // a metadata-only payload in `cachedPageContext` is what resuming auto-attach would
             // then re-push instead of reading the document. Mirrors `handleSignalsOnly`.
             Task { @MainActor [weak self] in
                 self?.aiChatSessionStore.sessions[tabID]?.chatViewController?.setPageContext(metadata)
@@ -1120,8 +1107,8 @@ final class PageContextTabExtension {
     }
 }
 
-/// Why automatic page context is held back in a tab. Under `aiChatPageContextAutoAttach` a user's
-/// remove lasts across navigation; every other reason lasts only for the current page.
+/// Why automatic page context is held back in a tab. A user's remove of their own page lasts across
+/// navigation; every other reason, such as removing a linked page, lasts only for the current page.
 struct AutoPageContextSuppression {
     private(set) var isPausedByUser = false
     private(set) var isSuppressedForPage = false
@@ -1142,6 +1129,7 @@ struct AutoPageContextSuppression {
         isSuppressedForPage = true
     }
 
+    /// Attaching by hand undoes an earlier remove, so the context follows the user again as they navigate.
     mutating func userAttachedContext() {
         isPausedByUser = false
         isSuppressedForPage = false
@@ -1198,7 +1186,7 @@ protocol PageContextProtocol: AnyObject, NavigationResponder {
     @MainActor func suppressAutoPageContextForSelectionAction()
 
     /// Force-collects and attaches the current page's context to the sidebar, bypassing the
-    /// auto-send preference (used by the tab-bar "Ask About Page" action).
+    /// auto-attach suppression (used by the tab-bar "Ask About Page" action).
     @MainActor func requestPageContextAttachment()
 
     /// Whether the page at `url` may be sent to Duck.ai at all.

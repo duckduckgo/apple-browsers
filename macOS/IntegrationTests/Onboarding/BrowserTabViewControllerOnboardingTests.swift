@@ -92,7 +92,6 @@ class MockAIChatPreferencesStorage: AIChatPreferencesStorage {
     var showShortcutInAddressBar: Bool = true
     var showShortcutInAddressBarWhenTyping: Bool = true
     var openAIChatInSidebar: Bool = true
-    var shouldAutomaticallySendPageContext: Bool = true
     var showSearchAndDuckAIToggle: Bool = true
     var showSelectionTools: Bool = true
     var showSelectionToolsExpanded: Bool = true
@@ -110,7 +109,6 @@ class MockAIChatPreferencesStorage: AIChatPreferencesStorage {
     let showShortcutInAddressBarPublisher: AnyPublisher<Bool, Never> = Empty().eraseToAnyPublisher()
     let showShortcutInAddressBarWhenTypingPublisher: AnyPublisher<Bool, Never> = Empty().eraseToAnyPublisher()
     let openAIChatInSidebarPublisher: AnyPublisher<Bool, Never> = Empty().eraseToAnyPublisher()
-    let shouldAutomaticallySendPageContextPublisher: AnyPublisher<Bool, Never> = Empty().eraseToAnyPublisher()
     let showSearchAndDuckAITogglePublisher: AnyPublisher<Bool, Never> = Empty().eraseToAnyPublisher()
     let showSelectionToolsPublisher: AnyPublisher<Bool, Never> = Empty().eraseToAnyPublisher()
     let showSelectionToolsExpandedPublisher: AnyPublisher<Bool, Never> = Empty().eraseToAnyPublisher()
@@ -123,7 +121,6 @@ class MockAIChatPreferencesStorage: AIChatPreferencesStorage {
         showShortcutInAddressBarWhenTyping = true
         didDisplayAIChatAddressBarOnboarding = true
         openAIChatInSidebar = true
-        shouldAutomaticallySendPageContext = true
         showSearchAndDuckAIToggle = true
         showSelectionTools = true
         showSelectionToolsExpanded = true

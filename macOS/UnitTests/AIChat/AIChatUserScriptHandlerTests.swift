@@ -97,7 +97,6 @@ final class MockDuckAIPromptAtbRefresher: DuckAIPromptAtbRefreshing {
 
 // swiftlint:disable inclusive_language
 struct AIChatUserScriptHandlerTests {
-    private var storage = MockAIChatPreferencesStorage()
     private var messageHandler = MockAIChatMessageHandler()
     private var windowControllersManager: WindowControllersManagerMock
     private var notificationCenter = NotificationCenter()
@@ -116,7 +115,6 @@ struct AIChatUserScriptHandlerTests {
         featureDiscovery.setReturnValue(true, for: .duckAIPrompt)
 
         handler = AIChatUserScriptHandler(
-            storage: storage,
             messageHandling: messageHandler,
             windowControllersManager: windowControllersManager,
             pixelFiring: pixelFiring,
@@ -390,7 +388,6 @@ struct AIChatUserScriptHandlerTests {
     @MainActor
     private func makeHandler(screenshotProvider: AIChatScreenshotProviding) -> AIChatUserScriptHandler {
         AIChatUserScriptHandler(
-            storage: storage,
             messageHandling: messageHandler,
             windowControllersManager: windowControllersManager,
             pixelFiring: pixelFiring,
@@ -790,7 +787,6 @@ struct AIChatUserScriptHandlerTests {
                                            termsOfServiceStore: DuckAiTermsOfServiceStore,
                                            pixelFiring testPixelFiring: PixelKitMock = PixelKitMock()) -> AIChatUserScriptHandler {
         AIChatUserScriptHandler(
-            storage: storage,
             messageHandling: messageHandler,
             windowControllersManager: windowControllersManager,
             pixelFiring: testPixelFiring,
@@ -815,7 +811,6 @@ struct AIChatUserScriptHandlerTests {
         for metric in promptMetrics {
             let loader = MockDuckAIPromptAtbRefresher()
             let testHandler = AIChatUserScriptHandler(
-                storage: storage,
                 messageHandling: messageHandler,
                 windowControllersManager: windowControllersManager,
                 pixelFiring: pixelFiring,
@@ -846,7 +841,6 @@ struct AIChatUserScriptHandlerTests {
         for metric in otherMetrics {
             let loader = MockDuckAIPromptAtbRefresher()
             let testHandler = AIChatUserScriptHandler(
-                storage: storage,
                 messageHandling: messageHandler,
                 windowControllersManager: windowControllersManager,
                 pixelFiring: pixelFiring,
@@ -876,7 +870,6 @@ struct AIChatUserScriptHandlerTests {
         testPixelFiring.expectedFireCalls = [.init(pixel: AIChatPixel.aiChatMetricStartNewConversation(source: .unattributed, hasPageContext: false, surface: .duckAI, firstPromptNewInstall: false), frequency: .dailyAndStandard)]
 
         let testHandler = AIChatUserScriptHandler(
-            storage: storage,
             messageHandling: messageHandler,
             windowControllersManager: windowControllersManager,
             pixelFiring: testPixelFiring,
@@ -909,7 +902,6 @@ struct AIChatUserScriptHandlerTests {
         testPixelFiring.expectedFireCalls = [.init(pixel: AIChatPixel.aiChatMetricStartNewConversation(source: .tabBarButton, hasPageContext: false, surface: .duckAI, firstPromptNewInstall: false), frequency: .dailyAndStandard)]
 
         let testHandler = AIChatUserScriptHandler(
-            storage: storage,
             messageHandling: messageHandler,
             windowControllersManager: windowControllersManager,
             pixelFiring: testPixelFiring,
@@ -943,7 +935,6 @@ struct AIChatUserScriptHandlerTests {
         testPixelFiring.expectedFireCalls = [.init(pixel: AIChatPixel.aiChatMetricSentPromptOngoingChat(source: .unattributed, hasPageContext: false, surface: .duckAI, firstPromptNewInstall: false), frequency: .standard)]
 
         let testHandler = AIChatUserScriptHandler(
-            storage: storage,
             messageHandling: messageHandler,
             windowControllersManager: windowControllersManager,
             pixelFiring: testPixelFiring,
@@ -974,7 +965,6 @@ struct AIChatUserScriptHandlerTests {
     func testThatNewAIChatExperimentPixelsFireOnlyForFirstPrompt(metric: AIChatMetricName, expectedFireCount: Int) async throws {
         var firedCount = 0
         let testHandler = AIChatUserScriptHandler(
-            storage: storage,
             messageHandling: messageHandler,
             windowControllersManager: windowControllersManager,
             pixelFiring: PixelKitMock(),
@@ -1009,7 +999,6 @@ struct AIChatUserScriptHandlerTests {
 
         let testPixelFiring = PixelKitMock()
         let testHandler = AIChatUserScriptHandler(
-            storage: storage,
             messageHandling: messageHandler,
             windowControllersManager: windowControllersManager,
             pixelFiring: testPixelFiring,
@@ -1566,7 +1555,6 @@ struct AIChatUserScriptHandlerTests {
         let testPixelFiring = PixelKitMock()
 
         let testHandler = AIChatUserScriptHandler(
-            storage: storage,
             messageHandling: messageHandler,
             windowControllersManager: windowControllersManager,
             pixelFiring: testPixelFiring,
@@ -2093,7 +2081,6 @@ struct AIChatUserScriptHandlerTests {
     private func makeHandler(featureFlagger: FeatureFlagger,
                              syncServiceProvider: @escaping () -> DDGSyncing?) -> AIChatUserScriptHandler {
         AIChatUserScriptHandler(
-            storage: storage,
             messageHandling: messageHandler,
             windowControllersManager: windowControllersManager,
             pixelFiring: pixelFiring,
@@ -2113,7 +2100,6 @@ struct AIChatUserScriptHandlerTests {
                              pixelFiring: PixelKitMock,
                              featureDiscovery: FeatureDiscovery? = nil) -> AIChatUserScriptHandler {
         AIChatUserScriptHandler(
-            storage: storage,
             messageHandling: messageHandler,
             windowControllersManager: windowControllersManager,
             pixelFiring: pixelFiring,
@@ -2587,7 +2573,6 @@ struct AIChatUserScriptHandlerTests {
         let failureHandler = MockDuckAiVoiceChatFailureHandling()
         let featureFlagger = makeFeatureFlagger()
         let handler = AIChatUserScriptHandler(
-            storage: storage,
             messageHandling: messageHandler,
             windowControllersManager: windowControllersManager,
             pixelFiring: pixelFiring,
@@ -2874,7 +2859,6 @@ struct DuckAIFirstPromptNewInstallCohortTests {
 
 @Suite("AIChatUserScriptHandler - Bonus Offer Tests")
 struct AIChatUserScriptHandlerBonusOfferTests {
-    private let storage = MockAIChatPreferencesStorage()
     private let messageHandler = MockAIChatMessageHandler()
     private let windowControllersManager: WindowControllersManagerMock
     private let notificationCenter = NotificationCenter()
@@ -2892,7 +2876,6 @@ struct AIChatUserScriptHandlerBonusOfferTests {
     @MainActor
     private func makeBonusHandler(isBonusOfferEnabled: Bool, isSparkleBuild: Bool = true, bonusHandler: BonusHandlingSpy) -> AIChatUserScriptHandler {
         AIChatUserScriptHandler(
-            storage: storage,
             messageHandling: messageHandler,
             windowControllersManager: windowControllersManager,
             pixelFiring: pixelFiring,
@@ -3090,7 +3073,6 @@ struct AIChatUserScriptAskAboutPageTests {
     init() {
         menuConfig.shouldDisplayAskAboutSERPLinkMenuItem = true
         handler = AIChatUserScriptHandler(
-            storage: MockAIChatPreferencesStorage(),
             messageHandling: messageHandler,
             windowControllersManager: WindowControllersManagerMock(),
             pixelFiring: PixelKitMock(),

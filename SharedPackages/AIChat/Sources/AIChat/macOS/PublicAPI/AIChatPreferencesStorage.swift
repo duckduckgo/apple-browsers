@@ -39,9 +39,6 @@ public protocol AIChatPreferencesStorage: AIChatPageSummariesModelStoring {
     var openAIChatInSidebar: Bool { get set }
     var openAIChatInSidebarPublisher: AnyPublisher<Bool, Never> { get }
 
-    var shouldAutomaticallySendPageContext: Bool { get set }
-    var shouldAutomaticallySendPageContextPublisher: AnyPublisher<Bool, Never> { get }
-
     var showSearchAndDuckAIToggle: Bool { get set }
     var showSearchAndDuckAITogglePublisher: AnyPublisher<Bool, Never> { get }
 
@@ -86,10 +83,6 @@ public struct DefaultAIChatPreferencesStorage: AIChatPreferencesStorage {
 
     public var openAIChatInSidebarPublisher: AnyPublisher<Bool, Never> {
         userDefaults.openAIChatInSidebarPublisher
-    }
-
-    public var shouldAutomaticallySendPageContextPublisher: AnyPublisher<Bool, Never> {
-        userDefaults.shouldAutomaticallySendPageContextPublisher
     }
 
     public var showSearchAndDuckAITogglePublisher: AnyPublisher<Bool, Never> {
@@ -144,11 +137,6 @@ public struct DefaultAIChatPreferencesStorage: AIChatPreferencesStorage {
         set { userDefaults.openAIChatInSidebar = newValue }
     }
 
-    public var shouldAutomaticallySendPageContext: Bool {
-        get { userDefaults.shouldAutomaticallySendPageContext }
-        set { userDefaults.shouldAutomaticallySendPageContext = newValue }
-    }
-
     public var showSearchAndDuckAIToggle: Bool {
         get { userDefaults.showSearchAndDuckAIToggle }
         set { userDefaults.showSearchAndDuckAIToggle = newValue }
@@ -199,7 +187,6 @@ public struct DefaultAIChatPreferencesStorage: AIChatPreferencesStorage {
         userDefaults.showAIChatShortcutInAddressBar = UserDefaults.showAIChatShortcutInAddressBarDefaultValue
         userDefaults.showAIChatShortcutInAddressBarWhenTyping = UserDefaults.showAIChatShortcutInAddressBarWhenTypingDefaultValue
         userDefaults.openAIChatInSidebar = UserDefaults.openAIChatInSidebarDefaultValue
-        userDefaults.shouldAutomaticallySendPageContext = UserDefaults.shouldAutomaticallySendPageContextDefaultValue
         userDefaults.showSearchAndDuckAIToggle = UserDefaults.showSearchAndDuckAIToggleDefaultValue
         userDefaults.showAIChatSelectionTools = UserDefaults.showAIChatSelectionToolsDefaultValue
         userDefaults.showAIChatSelectionToolsExpanded = UserDefaults.showAIChatSelectionToolsExpandedDefaultValue
@@ -218,7 +205,6 @@ private extension UserDefaults {
         static let showAIChatShortcutInAddressBar = "aichat.showAIChatShortcutInAddressBar"
         static let showAIChatShortcutInAddressBarWhenTyping = "aichat.showAIChatShortcutInAddressBarWhenTyping"
         static let openAIChatInSidebar = "aichat.openAIChatInSidebar"
-        static let shouldAutomaticallySendPageContext = "aichat.sendPageContextAutomatically"
         static let showSearchAndDuckAIToggle = "aichat.showSearchAndDuckAIToggle"
         static let userDidSeeToggleOnboarding = "aichat.userDidSeeToggleOnboarding"
         static let lastUsedSidebarWidth = "aichat.sidebar.lastUsedWidth"
@@ -234,7 +220,6 @@ private extension UserDefaults {
     static let showAIChatShortcutInAddressBarDefaultValue = true
     static let showAIChatShortcutInAddressBarWhenTypingDefaultValue = true
     static let openAIChatInSidebarDefaultValue = true
-    static let shouldAutomaticallySendPageContextDefaultValue = false
     static let showSearchAndDuckAIToggleDefaultValue = true
     static let showAIChatSelectionToolsDefaultValue = true
     static let showAIChatSelectionToolsExpandedDefaultValue = true
@@ -305,17 +290,6 @@ private extension UserDefaults {
         }
     }
 
-    @objc dynamic var shouldAutomaticallySendPageContext: Bool {
-        get {
-            value(forKey: Keys.shouldAutomaticallySendPageContext) as? Bool ?? Self.shouldAutomaticallySendPageContextDefaultValue
-        }
-
-        set {
-            guard newValue != shouldAutomaticallySendPageContext else { return }
-            set(newValue, forKey: Keys.shouldAutomaticallySendPageContext)
-        }
-    }
-
     var isAIFeaturesEnabledPublisher: AnyPublisher<Bool, Never> {
         publisher(for: \.isAIFeaturesEnabled).eraseToAnyPublisher()
     }
@@ -338,10 +312,6 @@ private extension UserDefaults {
 
     var openAIChatInSidebarPublisher: AnyPublisher<Bool, Never> {
         publisher(for: \.openAIChatInSidebar).eraseToAnyPublisher()
-    }
-
-    var shouldAutomaticallySendPageContextPublisher: AnyPublisher<Bool, Never> {
-        publisher(for: \.shouldAutomaticallySendPageContext).eraseToAnyPublisher()
     }
 
     @objc dynamic var showSearchAndDuckAIToggle: Bool {

@@ -82,7 +82,6 @@ final class AIChatPreferences: ObservableObject {
         showShortcutInAddressBarWhenTyping = storage.showShortcutInAddressBarWhenTyping
         showShortcutInAddressBar = storage.showShortcutInAddressBar
         openAIChatInSidebar = storage.openAIChatInSidebar
-        shouldAutomaticallySendPageContext = storage.shouldAutomaticallySendPageContext
         showSearchAndDuckAIToggle = storage.showSearchAndDuckAIToggle
         showSelectionTools = storage.showSelectionTools
         showSelectionToolsExpanded = storage.showSelectionToolsExpanded
@@ -196,10 +195,6 @@ final class AIChatPreferences: ObservableObject {
         featureFlagger.isFeatureOn(.aiChatSelectionTools) && shouldShowAIFeatures
     }
 
-    var shouldShowPageContextToggle: Bool {
-        featureFlagger.isFeatureOn(.aiChatPageContext) && !featureFlagger.isFeatureOn(.aiChatPageContextAutoAttach)
-    }
-
     var shouldShowNewTabPageToggle: Bool {
         featureFlagger.isFeatureOn(.newTabPageOmnibar)
     }
@@ -279,17 +274,6 @@ final class AIChatPreferences: ObservableObject {
     /// The separate "Show sidebar button" option only applies to the two-part split control.
     var shouldShowSidebarButtonVisibilityOption: Bool {
         shouldShowTabBarButtonVisibilityOptions && !isMenuButtonLayout
-    }
-
-    var automaticallySendPageContentLabel: String {
-        isMenuButtonLayout ? UserText.aiChatAutomaticallySendPageContentWhenNavigatingToggle : UserText.aiChatAutomaticallySendPageContentToggle
-    }
-
-    var isPageContextToggleDisabled: Bool {
-        if shouldShowTabBarButtonVisibilityOptions {
-            return false
-        }
-        return !showShortcutInAddressBar || !openAIChatInSidebar
     }
 
     // Native SERP AI settings (Search Assist / Hide AI Images), backed by the shared SERP settings store.
@@ -418,10 +402,6 @@ final class AIChatPreferences: ObservableObject {
 
     @Published var openAIChatInSidebar: Bool {
         didSet { storage.openAIChatInSidebar = openAIChatInSidebar }
-    }
-
-    @Published var shouldAutomaticallySendPageContext: Bool {
-        didSet { storage.shouldAutomaticallySendPageContext = shouldAutomaticallySendPageContext }
     }
 
     @Published var pageSummariesModel: AIChatPageSummariesModel {

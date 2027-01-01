@@ -81,6 +81,14 @@ struct PromptSuggestionPoC: AIChatQuickActionType {
     let selection: NSRange?
     var icon: UIImage? { nil }
 
+    init?(pageSuggestion: ContextualSuggestedPrompt) {
+        guard case .submit(let prompt, nil) = pageSuggestion.action else { return nil }
+        id = pageSuggestion.id
+        title = pageSuggestion.label
+        text = prompt
+        selection = nil
+    }
+
     /// `[ ]` marks the fragment the user is meant to replace.
     init(_ id: String, _ title: String, _ template: String) {
         self.id = id

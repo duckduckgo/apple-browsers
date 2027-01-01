@@ -201,6 +201,8 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
     private(set) var promptSuggestionsPoC: [PromptSuggestionPoC] = []
     var onPromptSuggestionsPoCChanged: (([PromptSuggestionPoC]) -> Void)?
     var onContentInsetsPoC: (() -> CGFloat)?
+    private var tabPromptSuggestionsRequestPoC: TabPromptSuggestionsRequestPoC?
+    private var tabPromptSuggestionsTaskPoC: Task<Void, Never>?
     private let newChatHintsUsage: NewChatHintsUsage
 
     @Published private(set) var newChatState = NewChatState.none
@@ -1452,14 +1454,63 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
 
     // MARK: - P16 PoC
 
+    private struct TabPromptSuggestionsRequestPoC: Equatable {
+        let draftTabID: TabUID
+        let attachmentID: UUID
+        let sourceTabID: TabUID
+        let url: URL
+        let locale: String
+        let pageSignals: AIChatPageTypeSignals?
+        let isDocument: Bool
+    }
+
     private func refreshPromptSuggestionsPoC() {
         guard attachmentController != nil, viewController.isViewLoaded else { return }
         let set = PromptSuggestionPoC.triggerSet(attachments: viewController.currentAttachments,
                                                  isCreateImageOn: toolsController.selectedTool == .imageGeneration)
         updatePlaceholderPoC(for: set)
+        if let request = makeTabPromptSuggestionsRequestPoC() {
+            resolveTabPromptSuggestionsPoC(request)
+            return
+        }
+        tabPromptSuggestionsTaskPoC?.cancel()
+        tabPromptSuggestionsTaskPoC = nil
+        tabPromptSuggestionsRequestPoC = nil
         let isInputShown = isInputEditing || (host == .omnibar && isAITabState)
         let isVisible = isInputShown && inputMode == .aiChat && currentText.isEmpty && !viewController.isInputBlockedByUsageLimit
-        let suggestions = isVisible ? set?.suggestions ?? [] : []
+        setPromptSuggestionsPoC(isVisible ? set?.suggestions ?? [] : [])
+    }
+
+    private func makeTabPromptSuggestionsRequestPoC() -> TabPromptSuggestionsRequestPoC? {
+        let attachments = viewController.currentAttachments
+        guard isGuaranteedNewChat, !isApplyingState, inputMode == .aiChat,
+              let draftTabID = currentTabUID, boundUserScriptTabUID == draftTabID,
+              currentText.isEmpty, !viewController.isInputBlockedByUsageLimit,
+              toolsController.selectedTool != .imageGeneration,
+              attachments.count == 1, let attachment = attachments.first?.tabAttachment,
+              attachment.linkPreview == nil, attachment.tabId != draftTabID,
+              let preparation = tabAttachmentPreparations[attachment.id], preparation.canDeliverPreparedContext else { return nil }
+        let metadata = preparation.pageSuggestionMetadata
+        return TabPromptSuggestionsRequestPoC(draftTabID: draftTabID, attachmentID: attachment.id,
+                                               sourceTabID: attachment.tabId, url: attachment.url, locale: Locale.current.identifier,
+                                               pageSignals: metadata?.signals, isDocument: metadata?.isDocument ?? false)
+    }
+
+    private func resolveTabPromptSuggestionsPoC(_ request: TabPromptSuggestionsRequestPoC) {
+        guard request != tabPromptSuggestionsRequestPoC else { return }
+        tabPromptSuggestionsTaskPoC?.cancel()
+        tabPromptSuggestionsRequestPoC = request
+        setPromptSuggestionsPoC([])
+        let input = ResolvePageSuggestionsInput(pageTypeSignals: request.pageSignals, url: request.url.absoluteString,
+                                                uiLocale: request.locale, scope: .page, isDocument: request.isDocument)
+        tabPromptSuggestionsTaskPoC = Task { [weak self] in
+            let result = await DefaultContextualSuggestedPromptsProvider().resolveSuggestions(input)
+            guard !Task.isCancelled, let self, makeTabPromptSuggestionsRequestPoC() == request else { return }
+            setPromptSuggestionsPoC(result.suggestions.compactMap(PromptSuggestionPoC.init(pageSuggestion:)))
+        }
+    }
+
+    private func setPromptSuggestionsPoC(_ suggestions: [PromptSuggestionPoC]) {
         guard suggestions != promptSuggestionsPoC else { return }
         promptSuggestionsPoC = suggestions
         onPromptSuggestionsPoCChanged?(suggestions)
@@ -1481,6 +1532,8 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
 
     /// Fills the draft and selects the part the user is meant to replace. Never sends.
     func performPromptSuggestionPoC(_ suggestion: PromptSuggestionPoC) {
+        guard promptSuggestionsPoC.contains(suggestion),
+              tabPromptSuggestionsRequestPoC == nil || tabPromptSuggestionsRequestPoC == makeTabPromptSuggestionsRequestPoC() else { return }
         setText(suggestion.text)
         activateInput()
         viewController.selectTextPoC(in: suggestion.selection ?? NSRange(location: suggestion.text.utf16.count, length: 0))
@@ -2981,6 +3034,7 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
         if synchronizesDraft { synchronizeTabAttachmentPreparations() }
         updateImageButtonVisibility()
         footerController?.refreshMultiTabPromotion()
+        if host == .omnibar { refreshPromptSuggestionsPoC() }
     }
 
     func dismissTabMentions() {
@@ -3120,6 +3174,9 @@ final class UnifiedToggleInputCoordinator: NSObject, AIChatInputBoxHandling {
             tabAttachmentPreparations[attachment.id] = preparation
             if isAttachmentErrorFooterEnabled {
                 preparation?.onPreparationFinished = { [weak self] in self?.tabPreparationFinished(attachment.id, $0) }
+            }
+            if host == .omnibar, newChatHintsFeature.isSupported {
+                preparation?.observePageSuggestionMetadata { [weak self] in self?.refreshPromptSuggestionsPoC() }
             }
         }
     }
@@ -3728,6 +3785,7 @@ extension UnifiedToggleInputCoordinator: UnifiedToggleInputViewControllerDelegat
 
     func unifiedToggleInputVCDidChangeAttachments(_ vc: UnifiedToggleInputViewController) {
         synchronizeTabAttachmentPreparations()
+        if host == .omnibar { refreshPromptSuggestionsPoC() }
         attachmentsChangeSubject.send()
         updateImageButtonEnabledState()
         updateFloatingReturnKeyState()

@@ -25,6 +25,11 @@ import Foundation
 /// Owned by one draft attachment, then by its submitted message.
 @MainActor
 final class MultiTabAttachmentPreparation: TabObserver {
+    struct PageSuggestionMetadata: Equatable {
+        let signals: AIChatPageTypeSignals?
+        let isDocument: Bool
+    }
+
     let tab: Tab
     private(set) var attachment: UnifiedToggleInputTabAttachment
     private let source: MultiTabAttachmentSource
@@ -40,10 +45,19 @@ final class MultiTabAttachmentPreparation: TabObserver {
     private var page: MultiTabAttachmentPage?
     private var pageIdentity: MultiTabAttachmentPage.Identity?
     private var pageURL: URL?
-    private(set) var operationID = UUID()
+    private(set) var operationID = UUID() {
+        didSet { pageSuggestionMetadata = nil }
+    }
     private var task: Task<MultiTabAttachmentCollectionResult, Never>?
     private var isCancelled = false
     private var requiresProcessRecovery = false
+    private var onPageSuggestionMetadataChanged: (() -> Void)?
+    private(set) var pageSuggestionMetadata: PageSuggestionMetadata? {
+        didSet {
+            guard oldValue != pageSuggestionMetadata else { return }
+            onPageSuggestionMetadataChanged?()
+        }
+    }
 
     /// Each attach-time read's result, until Send takes over the preparation.
     var onPreparationFinished: ((MultiTabAttachmentCollectionResult) -> Void)? {
@@ -211,13 +225,24 @@ final class MultiTabAttachmentPreparation: TabObserver {
     }
 
     private func reportWhenTaskFinishes() {
-        guard onPreparationFinished != nil, let task else { return }
+        guard onPreparationFinished != nil || onPageSuggestionMetadataChanged != nil, let task else { return }
         let operation = operationID
         Task { @MainActor [weak self] in
             let result = await task.value
             guard let self, !isCancelled, operationID == operation else { return }
+            if onPageSuggestionMetadataChanged != nil, case .collected(let context) = result,
+               let context = validated(context) {
+                pageSuggestionMetadata = PageSuggestionMetadata(signals: context.pageTypeSignals,
+                                                                isDocument: context.mimeType == AIChatPageContextData.pdfMIMEType)
+            }
             onPreparationFinished?(result)
         }
+    }
+
+    /// Observes attach-time metadata without consuming the context that Send owns.
+    func observePageSuggestionMetadata(_ onChange: @escaping () -> Void) {
+        onPageSuggestionMetadataChanged = onChange
+        if onPreparationFinished == nil { reportWhenTaskFinishes() }
     }
 
     private func startCollection() {
@@ -269,6 +294,7 @@ final class MultiTabAttachmentPreparation: TabObserver {
 
     /// Extraction failures and process recovery share one retry at Send.
     func value() async -> AIChatPageContextData? {
+        onPageSuggestionMetadataChanged = nil
         onPreparationFinished = nil
         var retried = false
         while !Task.isCancelled && !isCancelled && isEnabled() {

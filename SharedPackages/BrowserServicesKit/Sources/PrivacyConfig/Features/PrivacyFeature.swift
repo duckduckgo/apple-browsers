@@ -753,9 +753,6 @@ public enum HtmlNewTabPageSubfeature: String, Equatable, PrivacySubfeature {
     /// Global switch to disable New Tab Page search box
     case omnibar
 
-    /// Global switch to control managing state of NTP in frontend using tab IDs
-    case newTabPageTabIDs
-
     /// Enables deleting history-based search suggestions from the New Tab Page omnibar
     case searchSuggestionsDeletion
 }

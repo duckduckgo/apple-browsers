@@ -26,39 +26,28 @@ import os.log
 import PixelKit
 import Combine
 import WebKit
-import PrivacyConfig
 
 final class NewTabPageStateProvider: NewTabPageStateProviding {
 
     var stateChangedPublisher: AnyPublisher<Void, Never>
 
     private let windowControllersManager: WindowControllersManagerProtocol
-    private let featureFlagger: FeatureFlagger
 
     private var cancellables = Set<AnyCancellable>()
 
     @MainActor
-    init(windowControllersManager: WindowControllersManagerProtocol,
-         featureFlagger: FeatureFlagger) {
+    init(windowControllersManager: WindowControllersManagerProtocol) {
         self.windowControllersManager = windowControllersManager
-        self.featureFlagger = featureFlagger
 
         stateChangedPublisher = windowControllersManager
             .tabsChanged
             .receive(on: DispatchQueue.main)
-            .filter { _ in
-                featureFlagger.isFeatureOn(.newTabPageTabIDs)
-            }
             .eraseToAnyPublisher()
     }
 
     @MainActor
     func getState() -> [NewTabPage.WindowNewTabPageStateData]? {
-        guard featureFlagger.isFeatureOn(.newTabPageTabIDs) else {
-            return nil
-        }
-
-        return windowControllersManager.mainWindowControllers.compactMap { controller in
+        windowControllersManager.mainWindowControllers.compactMap { controller in
             let webView = controller.mainViewController.browserTabViewController.newTabPageWebViewModel.webView
             let tabs = NewTabPageDataModel.Tabs(from: controller)
             return NewTabPage.WindowNewTabPageStateData(tabs: tabs, webView: webView)

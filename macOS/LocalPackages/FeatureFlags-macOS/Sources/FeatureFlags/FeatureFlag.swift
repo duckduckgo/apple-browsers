@@ -246,10 +246,6 @@ public enum FeatureFlag: String, CaseIterable {
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1211866476860577
     case newTabPageOmnibar
 
-    /// Managing state of New Tab Page using tab IDs in frontend
-    /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1211866719908836
-    case newTabPageTabIDs
-
     /// Enables deleting history-based search suggestions from the New Tab Page omnibar
     /// https://app.asana.com/1/137249556945/project/1211834678943996/task/1216469223737804
     case ntpSearchSuggestionsDeletion
@@ -913,8 +909,6 @@ extension FeatureFlag: FeatureFlagDescribing {
             Config(source: .remoteReleasable(MacOSBrowserConfigSubfeature.hangReporting))
         case .newTabPageOmnibar:
             Config(source: .remoteReleasable(HtmlNewTabPageSubfeature.omnibar))
-        case .newTabPageTabIDs:
-            Config(source: .remoteReleasable(HtmlNewTabPageSubfeature.newTabPageTabIDs))
         case .ntpSearchSuggestionsDeletion:
             Config(defaultValue: .internalOnly, source: .remoteReleasable(HtmlNewTabPageSubfeature.searchSuggestionsDeletion))
         case .supportsAlternateStripePaymentFlow:

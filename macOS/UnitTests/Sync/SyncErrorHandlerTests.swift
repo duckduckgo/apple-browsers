@@ -21,6 +21,8 @@ import DDGSync
 import Combine
 import Common
 import FoundationExtensions
+import Networking
+@_spi(Testing) import PixelKit
 @testable import DuckDuckGo_Privacy_Browser
 
 final class SyncErrorHandlerTests: XCTestCase {
@@ -933,6 +935,35 @@ final class SyncErrorHandlerTests: XCTestCase {
         XCTAssertFalse(userDefaults.bool(forKey: UserDefaultsWrapper<Bool>.Key.syncIdentitiesPausedErrorDisplayed.rawValue))
         XCTAssertNil(userDefaults.value(forKey: UserDefaultsWrapper<Date>.Key.syncLastErrorNotificationTime.rawValue))
         XCTAssertEqual(userDefaults.integer(forKey: UserDefaultsWrapper<Int>.Key.syncLastNonActionableErrorCount.rawValue), 0)
+    }
+
+    // MARK: - Sync failed pixel
+
+    func test_WhenCredentialsSyncFailsWithNetworkError_ThenSyncFailedPixelFiresDailyAndStandardWithURLErrorAsCause() {
+        let pixelKit = PixelKitMock()
+        let handler = SyncErrorHandler(alertPresenter: CapturingAlertPresenter(), pixelFiring: pixelKit)
+        let urlError = URLError(.cannotFindHost)
+
+        handler.handleCredentialError(APIRequest.Error.urlSession(urlError))
+
+        XCTAssertEqual(pixelKit.actualFireCalls.count, 1)
+        let fireCall = pixelKit.actualFireCalls.first
+        XCTAssertEqual(fireCall?.pixel.name, DebugEvent(GeneralPixel.syncCredentialsFailed).name)
+        XCTAssertEqual(fireCall?.frequency, .dailyAndStandard)
+        XCTAssertEqual(fireCall?.pixel.error?.domain, "Networking.APIRequest.Error")
+        let cause = fireCall?.pixel.error?.userInfo[NSUnderlyingErrorKey] as? NSError
+        XCTAssertEqual(cause?.domain, NSURLErrorDomain)
+        XCTAssertEqual(cause?.code, URLError.cannotFindHost.rawValue)
+    }
+
+    func test_WhenCredentialsSyncFailsWithServerError_ThenSyncFailedPixelFiresDailyAndStandard() {
+        let pixelKit = PixelKitMock()
+        let handler = SyncErrorHandler(alertPresenter: CapturingAlertPresenter(), pixelFiring: pixelKit)
+
+        handler.handleCredentialError(SyncError.unexpectedStatusCode(500))
+
+        XCTAssertEqual(pixelKit.actualFireCalls.map(\.pixel.name), [DebugEvent(GeneralPixel.syncCredentialsFailed).name])
+        XCTAssertEqual(pixelKit.actualFireCalls.map(\.frequency), [.dailyAndStandard])
     }
 }
 

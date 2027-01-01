@@ -235,4 +235,28 @@ final class APIRequestTests: XCTestCase {
         }
     }
 
+    func testWhenURLSessionErrorIsBridgedToNSErrorThenUnderlyingErrorChainIsKept() {
+        let cfNetworkError = NSError(domain: "kCFErrorDomainCFNetwork", code: -72000)
+        let urlError = URLError(.cannotFindHost, userInfo: [NSUnderlyingErrorKey: cfNetworkError])
+
+        let nsError = APIRequest.Error.urlSession(urlError) as NSError
+
+        XCTAssertEqual(nsError.domain, "Networking.APIRequest.Error")
+        XCTAssertEqual(nsError.code, 0)
+        let underlying = nsError.userInfo[NSUnderlyingErrorKey] as? NSError
+        XCTAssertEqual(underlying?.domain, NSURLErrorDomain)
+        XCTAssertEqual(underlying?.code, URLError.cannotFindHost.rawValue)
+        let root = underlying?.userInfo[NSUnderlyingErrorKey] as? NSError
+        XCTAssertEqual(root?.domain, "kCFErrorDomainCFNetwork")
+        XCTAssertEqual(root?.code, -72000)
+    }
+
+    func testWhenErrorWithoutCauseIsBridgedToNSErrorThenDomainCodeAndDescriptionAreUnchanged() {
+        let nsError = APIRequest.Error.emptyData as NSError
+
+        XCTAssertEqual(nsError.domain, "Networking.APIRequest.Error")
+        XCTAssertEqual(nsError.code, 4)
+        XCTAssertNil(nsError.userInfo[NSUnderlyingErrorKey])
+        XCTAssertEqual(nsError.localizedDescription, "Empty data received in response.")
+    }
 }

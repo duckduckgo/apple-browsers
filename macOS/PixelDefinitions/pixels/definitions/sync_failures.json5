@@ -1,0 +1,290 @@
+{
+    "m_mac_debug_sync_bookmarks_failed": {
+        "description": "Fired when a Sync cycle for bookmarks fails with a Sync, network or storage error. Fires on every failure, plus once a day with the _daily suffix to count affected users; the daily leg carries the parameters of the first failure that day. Network failures report errorDomain Networking.APIRequest.Error with errorCode 0, and the URL error as underlyingErrorDomain/underlyingErrorCode (e.g. NSURLErrorDomain -1003); deeper causes use ud2/ue2. HTTP failures report errorDomain DDGSync.SyncError with errorCode 1, and the HTTP status as underlyingErrorDomain HTTPStatusCode with underlyingErrorCode set to the status (e.g. 503).",
+        "owners": ["amddg44"],
+        "triggers": ["exception"],
+        "suffixes": ["daily_standard"],
+        "parameters": [
+            "appVersion",
+            "errorDomain",
+            "errorCode",
+            "underlyingErrorDomain",
+            "underlyingErrorCode",
+            {
+                "key": "errorCount",
+                "type": "integer",
+                "description": "Number of Core Data errors found in the failure, when the error is not a Sync or network error."
+            },
+            {
+                "key": "coreDataCode",
+                "type": "integer",
+                "description": "Code of the first Core Data error found in the failure, when the error is not a Sync or network error."
+            },
+            {
+                "key": "coreDataDomain",
+                "type": "string",
+                "description": "Domain of the first Core Data error found in the failure."
+            },
+            {
+                "key": "coreDataEntity",
+                "type": "string",
+                "description": "Core Data entity of the first error, or 'empty'."
+            },
+            {
+                "key": "coreDataAttribute",
+                "type": "string",
+                "description": "Core Data attribute of the first error, or 'empty'."
+            },
+            {
+                "key": "sqlrc",
+                "type": "integer",
+                "description": "SQLite result code, when a Core Data failure carries one."
+            },
+            {
+                "key": "sqlerc",
+                "type": "integer",
+                "description": "SQLite extended result code, when a Core Data failure carries one."
+            }
+        ]
+    },
+    "m_mac_debug_sync_credentials_failed": {
+        "description": "Fired when a Sync cycle for passwords fails with a Sync, network or storage error. Fires on every failure, plus once a day with the _daily suffix to count affected users; the daily leg carries the parameters of the first failure that day. Network failures report errorDomain Networking.APIRequest.Error with errorCode 0, and the URL error as underlyingErrorDomain/underlyingErrorCode (e.g. NSURLErrorDomain -1003); deeper causes use ud2/ue2. HTTP failures report errorDomain DDGSync.SyncError with errorCode 1, and the HTTP status as underlyingErrorDomain HTTPStatusCode with underlyingErrorCode set to the status (e.g. 503).",
+        "owners": ["amddg44"],
+        "triggers": ["exception"],
+        "suffixes": ["daily_standard"],
+        "parameters": [
+            "appVersion",
+            "errorDomain",
+            "errorCode",
+            "underlyingErrorDomain",
+            "underlyingErrorCode",
+            {
+                "key": "errorCount",
+                "type": "integer",
+                "description": "Number of Core Data errors found in the failure, when the error is not a Sync or network error."
+            },
+            {
+                "key": "coreDataCode",
+                "type": "integer",
+                "description": "Code of the first Core Data error found in the failure, when the error is not a Sync or network error."
+            },
+            {
+                "key": "coreDataDomain",
+                "type": "string",
+                "description": "Domain of the first Core Data error found in the failure."
+            },
+            {
+                "key": "coreDataEntity",
+                "type": "string",
+                "description": "Core Data entity of the first error, or 'empty'."
+            },
+            {
+                "key": "coreDataAttribute",
+                "type": "string",
+                "description": "Core Data attribute of the first error, or 'empty'."
+            },
+            {
+                "key": "sqlrc",
+                "type": "integer",
+                "description": "SQLite result code, when a Core Data failure carries one."
+            },
+            {
+                "key": "sqlerc",
+                "type": "integer",
+                "description": "SQLite extended result code, when a Core Data failure carries one."
+            }
+        ]
+    },
+    "m_mac_debug_sync_credit_cards_failed": {
+        "description": "Fired when a Sync cycle for credit cards fails with a Sync, network or storage error. Fires on every failure, plus once a day with the _daily suffix to count affected users; the daily leg carries the parameters of the first failure that day. Network failures report errorDomain Networking.APIRequest.Error with errorCode 0, and the URL error as underlyingErrorDomain/underlyingErrorCode (e.g. NSURLErrorDomain -1003); deeper causes use ud2/ue2. HTTP failures report errorDomain DDGSync.SyncError with errorCode 1, and the HTTP status as underlyingErrorDomain HTTPStatusCode with underlyingErrorCode set to the status (e.g. 503).",
+        "owners": ["amddg44"],
+        "triggers": ["exception"],
+        "suffixes": ["daily_standard"],
+        "parameters": [
+            "appVersion",
+            "errorDomain",
+            "errorCode",
+            "underlyingErrorDomain",
+            "underlyingErrorCode",
+            {
+                "key": "errorCount",
+                "type": "integer",
+                "description": "Number of Core Data errors found in the failure, when the error is not a Sync or network error."
+            },
+            {
+                "key": "coreDataCode",
+                "type": "integer",
+                "description": "Code of the first Core Data error found in the failure, when the error is not a Sync or network error."
+            },
+            {
+                "key": "coreDataDomain",
+                "type": "string",
+                "description": "Domain of the first Core Data error found in the failure."
+            },
+            {
+                "key": "coreDataEntity",
+                "type": "string",
+                "description": "Core Data entity of the first error, or 'empty'."
+            },
+            {
+                "key": "coreDataAttribute",
+                "type": "string",
+                "description": "Core Data attribute of the first error, or 'empty'."
+            },
+            {
+                "key": "sqlrc",
+                "type": "integer",
+                "description": "SQLite result code, when a Core Data failure carries one."
+            },
+            {
+                "key": "sqlerc",
+                "type": "integer",
+                "description": "SQLite extended result code, when a Core Data failure carries one."
+            }
+        ]
+    },
+    "m_mac_debug_sync_identities_failed": {
+        "description": "Fired when a Sync cycle for identities fails with a Sync, network or storage error. Fires on every failure, plus once a day with the _daily suffix to count affected users; the daily leg carries the parameters of the first failure that day. Network failures report errorDomain Networking.APIRequest.Error with errorCode 0, and the URL error as underlyingErrorDomain/underlyingErrorCode (e.g. NSURLErrorDomain -1003); deeper causes use ud2/ue2. HTTP failures report errorDomain DDGSync.SyncError with errorCode 1, and the HTTP status as underlyingErrorDomain HTTPStatusCode with underlyingErrorCode set to the status (e.g. 503).",
+        "owners": ["amddg44"],
+        "triggers": ["exception"],
+        "suffixes": ["daily_standard"],
+        "parameters": [
+            "appVersion",
+            "errorDomain",
+            "errorCode",
+            "underlyingErrorDomain",
+            "underlyingErrorCode",
+            {
+                "key": "errorCount",
+                "type": "integer",
+                "description": "Number of Core Data errors found in the failure, when the error is not a Sync or network error."
+            },
+            {
+                "key": "coreDataCode",
+                "type": "integer",
+                "description": "Code of the first Core Data error found in the failure, when the error is not a Sync or network error."
+            },
+            {
+                "key": "coreDataDomain",
+                "type": "string",
+                "description": "Domain of the first Core Data error found in the failure."
+            },
+            {
+                "key": "coreDataEntity",
+                "type": "string",
+                "description": "Core Data entity of the first error, or 'empty'."
+            },
+            {
+                "key": "coreDataAttribute",
+                "type": "string",
+                "description": "Core Data attribute of the first error, or 'empty'."
+            },
+            {
+                "key": "sqlrc",
+                "type": "integer",
+                "description": "SQLite result code, when a Core Data failure carries one."
+            },
+            {
+                "key": "sqlerc",
+                "type": "integer",
+                "description": "SQLite extended result code, when a Core Data failure carries one."
+            }
+        ]
+    },
+    "m_mac_debug_sync_settings_failed": {
+        "description": "Fired when a Sync cycle for settings fails with a Sync, network or storage error. Fires on every failure, plus once a day with the _daily suffix to count affected users; the daily leg carries the parameters of the first failure that day. Network failures report errorDomain Networking.APIRequest.Error with errorCode 0, and the URL error as underlyingErrorDomain/underlyingErrorCode (e.g. NSURLErrorDomain -1003); deeper causes use ud2/ue2. HTTP failures report errorDomain DDGSync.SyncError with errorCode 1, and the HTTP status as underlyingErrorDomain HTTPStatusCode with underlyingErrorCode set to the status (e.g. 503).",
+        "owners": ["amddg44"],
+        "triggers": ["exception"],
+        "suffixes": ["daily_standard"],
+        "parameters": [
+            "appVersion",
+            "errorDomain",
+            "errorCode",
+            "underlyingErrorDomain",
+            "underlyingErrorCode",
+            {
+                "key": "errorCount",
+                "type": "integer",
+                "description": "Number of Core Data errors found in the failure, when the error is not a Sync or network error."
+            },
+            {
+                "key": "coreDataCode",
+                "type": "integer",
+                "description": "Code of the first Core Data error found in the failure, when the error is not a Sync or network error."
+            },
+            {
+                "key": "coreDataDomain",
+                "type": "string",
+                "description": "Domain of the first Core Data error found in the failure."
+            },
+            {
+                "key": "coreDataEntity",
+                "type": "string",
+                "description": "Core Data entity of the first error, or 'empty'."
+            },
+            {
+                "key": "coreDataAttribute",
+                "type": "string",
+                "description": "Core Data attribute of the first error, or 'empty'."
+            },
+            {
+                "key": "sqlrc",
+                "type": "integer",
+                "description": "SQLite result code, when a Core Data failure carries one."
+            },
+            {
+                "key": "sqlerc",
+                "type": "integer",
+                "description": "SQLite extended result code, when a Core Data failure carries one."
+            }
+        ]
+    },
+    "m_mac_debug_sync_ai_chats_failed": {
+        "description": "Fired when a Sync cycle for Duck.ai chats fails with a Sync, network or storage error. Fires on every failure, plus once a day with the _daily suffix to count affected users; the daily leg carries the parameters of the first failure that day. Network failures report errorDomain Networking.APIRequest.Error with errorCode 0, and the URL error as underlyingErrorDomain/underlyingErrorCode (e.g. NSURLErrorDomain -1003); deeper causes use ud2/ue2. HTTP failures report errorDomain DDGSync.SyncError with errorCode 1, and the HTTP status as underlyingErrorDomain HTTPStatusCode with underlyingErrorCode set to the status (e.g. 503).",
+        "owners": ["amddg44"],
+        "triggers": ["exception"],
+        "suffixes": ["daily_standard"],
+        "parameters": [
+            "appVersion",
+            "errorDomain",
+            "errorCode",
+            "underlyingErrorDomain",
+            "underlyingErrorCode",
+            {
+                "key": "errorCount",
+                "type": "integer",
+                "description": "Number of Core Data errors found in the failure, when the error is not a Sync or network error."
+            },
+            {
+                "key": "coreDataCode",
+                "type": "integer",
+                "description": "Code of the first Core Data error found in the failure, when the error is not a Sync or network error."
+            },
+            {
+                "key": "coreDataDomain",
+                "type": "string",
+                "description": "Domain of the first Core Data error found in the failure."
+            },
+            {
+                "key": "coreDataEntity",
+                "type": "string",
+                "description": "Core Data entity of the first error, or 'empty'."
+            },
+            {
+                "key": "coreDataAttribute",
+                "type": "string",
+                "description": "Core Data attribute of the first error, or 'empty'."
+            },
+            {
+                "key": "sqlrc",
+                "type": "integer",
+                "description": "SQLite result code, when a Core Data failure carries one."
+            },
+            {
+                "key": "sqlerc",
+                "type": "integer",
+                "description": "SQLite extended result code, when a Core Data failure carries one."
+            }
+        ]
+    }
+}

@@ -119,6 +119,9 @@ public class SyncErrorHandler: EventMapping<SyncError>, ObservableObject {
     var isSyncPausedChangedPublisher = PassthroughSubject<Void, Never>()
 
     let alertPresenter: SyncAlertsPresenting
+    /// `nil` resolves `PixelKit.shared` at fire time, because this handler can be created before PixelKit is set up.
+    private let injectedPixelFiring: PixelFiring?
+    private var pixelFiring: PixelFiring? { injectedPixelFiring ?? PixelKit.shared }
 
     static var errorHandlerMapping: Mapping {
         return { event, _, _, _ in
@@ -141,8 +144,9 @@ public class SyncErrorHandler: EventMapping<SyncError>, ObservableObject {
         }
     }
 
-    public init(alertPresenter: SyncAlertsPresenting = SyncAlertsPresenter()) {
+    public init(alertPresenter: SyncAlertsPresenting = SyncAlertsPresenter(), pixelFiring: PixelFiring? = nil) {
         self.alertPresenter = alertPresenter
+        self.injectedPixelFiring = pixelFiring
         super.init(mapping: Self.errorHandlerMapping)
     }
 
@@ -352,7 +356,7 @@ extension SyncErrorHandler: SyncErrorHandling {
             PixelKit.fire(DebugEvent(modelType.patchPayloadCompressionFailedPixel), withAdditionalParameters: ["error": "\(errorCode)"])
         case let syncError as SyncError:
             handleSyncError(syncError, modelType: modelType)
-            PixelKit.fire(DebugEvent(modelType.syncFailedPixel, error: syncError))
+            pixelFiring?.fire(DebugEvent(modelType.syncFailedPixel, error: syncError), frequency: .dailyAndStandard)
         case let settingsMetadataError as SettingsSyncMetadataSaveError:
             let underlyingError = settingsMetadataError.underlyingError
             let processedErrors = CoreDataErrorsParser.parse(error: underlyingError as NSError)
@@ -363,7 +367,7 @@ extension SyncErrorHandler: SyncErrorHandling {
             if nsError.domain != NSURLErrorDomain {
                 let processedErrors = CoreDataErrorsParser.parse(error: error as NSError)
                 let params = processedErrors.errorPixelParameters
-                PixelKit.fire(DebugEvent(modelType.syncFailedPixel, error: error), withAdditionalParameters: params)
+                pixelFiring?.fire(DebugEvent(modelType.syncFailedPixel, error: error), frequency: .dailyAndStandard, options: .parameters(params))
             }
             let modelTypeString = modelType.rawValue.capitalized
             Logger.sync.error("\(modelTypeString, privacy: .public) Sync error: \(String(reflecting: error), privacy: .public)")

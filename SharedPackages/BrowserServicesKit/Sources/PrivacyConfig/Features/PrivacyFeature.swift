@@ -513,9 +513,6 @@ public enum AIChatSubfeature: String, Equatable, PrivacySubfeature {
     /// https://app.asana.com/1/137249556945/project/1203972458584429/task/1221413723017415
     case pageContextErrors
 
-    /// Enables attaching content from multiple open tabs to the Duck.ai omnibar (address bar) chat.
-    case omnibarAttachMoreTabs
-
     /// Enables attaching content from multiple open tabs to the New Tab Page omnibar Duck.ai chat.
     case ntpAttachMoreTabs
 

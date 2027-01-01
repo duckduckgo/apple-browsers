@@ -2338,8 +2338,8 @@ final class AIChatOmnibarContainerViewController: NSViewController {
 
     /// Routes the attach-button click. When the omnibar tab picker is enabled, opens a menu
     /// (Attach Image or File / Attach Page Content). Otherwise behaves as before — opens the
-    /// image-and-file picker directly. Keeps the legacy file-picker path 1-to-1 for users with
-    /// the new flag off.
+    /// image-and-file picker directly. Keeps the legacy file-picker path 1-to-1 when both
+    /// the tab picker and screenshots are off.
     @objc private func attachButtonClicked() {
         if omnibarController.isOmnibarTabPickerEnabled || omnibarController.isOmnibarScreenshotEnabled {
             let menu = buildAttachMenu()

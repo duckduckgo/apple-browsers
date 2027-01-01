@@ -347,12 +347,10 @@ final class AIChatOmnibarController {
     }
 
     /// Whether the omnibar's tab picker (Attach Page Content) is available.
-    /// Requires both `aiChatPageContext` (the underlying extraction pipeline) and
-    /// `aiChatOmnibarAttachMoreTabs` (the omnibar surface gate).
+    /// Requires a surface that supports page context and `aiChatPageContext` (the underlying
+    /// extraction pipeline).
     var isOmnibarTabPickerEnabled: Bool {
-        surface.supportsPageContext
-            && featureFlagger.isFeatureOn(.aiChatPageContext)
-            && featureFlagger.isFeatureOn(.aiChatOmnibarAttachMoreTabs)
+        surface.supportsPageContext && featureFlagger.isFeatureOn(.aiChatPageContext)
     }
 
     /// "Add Screenshot" in the attach menu.

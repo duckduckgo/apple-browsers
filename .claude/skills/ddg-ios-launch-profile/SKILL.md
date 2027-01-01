@@ -5,12 +5,12 @@ description: Use when starting the iOS app on a simulator in a set state (flags,
 
 # iOS launch profile
 
-Start the app in a known state with one JSON value instead of tapping through Settings and the Debug menu.
+Set app state with one JSON value instead of tapping through Settings and the Debug menu.
 Works in Debug and Alpha builds only.
 
 ## Launch
 
-Launch with the skill's `launch` script. It boots this worktree's own simulator, installs the app, launches it with
+The skill's `launch` script boots this worktree's own simulator, installs the app, launches it with
 the profile and prints the result line:
 
 ```bash
@@ -27,7 +27,7 @@ the profile and prints the result line:
   it out.
 - Leave out `--app` to relaunch the installed build. `--device ipad` uses an iPad. `--udid` picks another simulator.
 - Exit 0: applied. 1: the app rejected the profile. 2: anything else.
-- Don't launch the app with `xcrun simctl` yourself. The script refuses `verify-ios-*` simulators; on one of them, a
+- Don't launch the app with `xcrun simctl`. The script refuses `verify-ios-*` simulators; there, a
   running proof would check your app instead of its own.
 
 The profile is inline JSON or an absolute path to a `.json` file. In XCUITest, which can't reinstall between tests,
@@ -47,7 +47,7 @@ Keys marked * need `"internalUser": true` in the same profile (flags, experiment
 | `privacyConfigURL` * | http(s) URL | One launch | Privacy configuration from this URL |
 | `privacyConfig.features` * | `{"<feature>": "<state>"}` | One launch | Bundled privacy config with these features' states, such as `{"toggleReports": "disabled"}`; states are `enabled`, `disabled` or `internal`; stored and downloaded configs are ignored. Give all features in one object. Don't combine with `privacyConfigURL`: it's ignored and logs no `CONFIG_OVERRIDE_*` line |
 | `tabs` | [http(s) URL] | Saved | Replaces the open tabs and closes Fire tabs; the last one is selected |
-| `settings.addressBarPosition` | `top`, `bottom` | Saved | Address bar position (iPad is always top) |
+| `settings.addressBarPosition` | `top`, `bottom` | Saved | iPad is always top |
 | `settings.theme` | `systemDefault`, `light`, `dark` | Saved | App theme |
 | `settings.textZoom` | 50, 60, … 170 | Saved | Website text size in percent |
 | `settings.fireAnimation` | `fireRising`, `fireRisingLegacy`, `waterSwirl`, `airstream`, `none` | Saved | Fire button animation; `none` speeds up Fire repros |
@@ -57,7 +57,7 @@ Keys marked * need `"internalUser": true` in the same profile (flags, experiment
 | `settings.segmentSkip` | `always`, `askToSkip`, `off` | Saved | Skip Sponsored Content (needs the `segmentSkip` flag to show in Settings) |
 | `settings.askToTranslatePages` | Bool | Saved | Translation banner on or off; the browser menu still offers translation |
 | `settings.showHomeButtonOnIPad` | Bool | Saved | Home button in the iPad address bar (needs the `iPadHomeButton` flag) |
-| `settings.syncNotifications.enabled` | Bool | Saved | Sets the Sync notification preference. False opts out. Delivery requires system permission. |
+| `settings.syncNotifications.enabled` | Bool | Saved | False opts out. Delivery requires system permission. |
 | `settings.syncNotifications.permissionCardDismissed` | Bool | Saved | Sets the saved dismissal flag. TipKit remembers previously closed tips even when this is false. |
 | `duckAI.enabled` | Bool | Saved | Duck.ai on or off everywhere |
 | `duckAI.addressBar`, `.searchInput`, `.browsingMenu`, `.voiceSearch`, `.tabSwitcher` | Bool | Saved | Duck.ai entry points; `searchInput` is the search and Duck.ai toggle in the address bar |
@@ -102,7 +102,7 @@ The app logs one line, which the `launch` script prints. In XCUITest, read it wi
 | `LAUNCH_PROFILE_FAILED applied=internalUser,tabs <problem>` | A write failed after the listed keys were written. Reinstall and launch again |
 | No line | A Release build, or the argument didn't reach the app |
 
-The whole profile is checked before anything is written: one unknown key (an empty object `{}` counts as one),
+The profile is checked before anything is written: one unknown key (an empty object `{}` counts as one),
 wrong type or missing `"internalUser": true` and nothing changes.
 
 ## Relaunching
@@ -112,7 +112,7 @@ same profile without `tabs`, so the open tabs stay. XCUITest sends `launchArgume
 
 ## Rules
 
-- State in your result which profile you launched with.
+- State the launched profile in your result.
 - If the profile fails, a key's meaning is unclear, or a PR's summary and JSON disagree: when the intent is clear,
   fix it, carry on and flag what you changed in your result; when it isn't, stop and ask. Quote the
   `LAUNCH_PROFILE_FAILED` line either way.

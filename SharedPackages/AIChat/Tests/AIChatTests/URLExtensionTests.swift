@@ -200,6 +200,59 @@ final class URLExtensionTests: XCTestCase {
         }
     }
 
+    // MARK: - Host Matching Tests
+
+    func testIsDuckAIURLAcceptsDuckAIHostWithAnyPathOrQuery() {
+        XCTAssertTrue(URL(string: "https://duck.ai")!.isDuckAIURL)
+        XCTAssertTrue(URL(string: "https://duck.ai/chat?q=hello")!.isDuckAIURL)
+    }
+
+    func testIsDuckAIURLRejectsDuckAISubdomain() {
+        XCTAssertFalse(URL(string: "https://alice.duck.ai/?ia=chat")!.isDuckAIURL)
+    }
+
+    func testIsDuckAIURLAcceptsBangOnDuckDuckGoHost() {
+        XCTAssertTrue(URL(string: "https://duckduckgo.com/?q=!duckai+hello")!.isDuckAIURL)
+        XCTAssertTrue(URL(string: "https://duckduckgo.com/?q=aichat!+hello")!.isDuckAIURL)
+        XCTAssertTrue(URL(string: "https://help.duckduckgo.com/?q=!ai+hello")!.isDuckAIURL)
+    }
+
+    func testIsDuckAIURLRejectsUnsupportedBangOrEmptyQuery() {
+        XCTAssertFalse(URL(string: "https://duckduckgo.com/?q=!w+hello")!.isDuckAIURL)
+        XCTAssertFalse(URL(string: "https://duckduckgo.com/?q=hello+!ai")!.isDuckAIURL)
+        XCTAssertFalse(URL(string: "https://duckduckgo.com/?q")!.isDuckAIURL)
+        XCTAssertFalse(URL(string: "https://duckduckgo.com/?ia")!.isDuckAIURL)
+    }
+
+    func testIsDuckAIURLAcceptsRevokeAccessPathOnlyOnDuckDuckGoHost() {
+        XCTAssertTrue(URL(string: "https://duckduckgo.com/revoke-duckai-access")!.isDuckAIURL)
+        XCTAssertTrue(URL(string: "https://help.duckduckgo.com/revoke-duckai-access")!.isDuckAIURL)
+        XCTAssertFalse(URL(string: "https://example.com/revoke-duckai-access")!.isDuckAIURL)
+    }
+
+    func testIsDuckAIURLRejectsLookalikeHosts() {
+        XCTAssertFalse(URL(string: "https://duckduckgo.com.example.com/?ia=chat")!.isDuckAIURL)
+        XCTAssertFalse(URL(string: "https://duck.ai.example.com/")!.isDuckAIURL)
+        XCTAssertFalse(URL(string: "https://example.com/?ia=chat&q=!ai")!.isDuckAIURL)
+    }
+
+    func testIsDuckAIURLMatchesHostRegardlessOfScheme() {
+        XCTAssertTrue(URL(string: "http://duckduckgo.com/?ia=chat")!.isDuckAIURL)
+        XCTAssertTrue(URL(string: "ftp://duck.ai/")!.isDuckAIURL)
+    }
+
+    func testIsDuckAIURLRejectsURLsWithoutHost() {
+        XCTAssertFalse(URL(string: "about:blank")!.isDuckAIURL)
+        XCTAssertFalse(URL(string: "file:///tmp/duck.ai")!.isDuckAIURL)
+        XCTAssertFalse(URL(string: "duckduckgo.com/?ia=chat")!.isDuckAIURL)
+        XCTAssertFalse(URL(string: "/revoke-duckai-access")!.isDuckAIURL)
+    }
+
+    func testIsDuckAIBangRejectsURLsWithoutHost() {
+        XCTAssertFalse(URL(string: "about:blank")!.isDuckAIBang)
+        XCTAssertFalse(URL(string: "/?q=!ai")!.isDuckAIBang)
+    }
+
     // MARK: - Voice Mode Tests
 
     func testIsDuckAIVoiceModeWithVoiceURL() {

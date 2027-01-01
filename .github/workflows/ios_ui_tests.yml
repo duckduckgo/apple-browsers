@@ -15,7 +15,7 @@ on:
   workflow_dispatch:
     inputs:
       scale:
-        description: "pilot = 1 attempt per cell. full = the whole comparison. passwords = 40 production attempts per arm. passcode-start = the fixed tests with the passcode screen left running or closed. passcode-background = left running, behind the home screen or in front."
+        description: "pilot = 1 attempt per cell. full = the whole comparison. passwords = 40 production attempts per arm. passcode-start = the fixed tests with the passcode screen left running or closed. passcode-background = left running, behind the home screen or in front. suggestion-limit = the saved-password suggestion limit raised or normal."
         type: choice
         default: pilot
         options:
@@ -24,6 +24,7 @@ on:
         - passwords
         - passcode-start
         - passcode-background
+        - suggestion-limit
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}-ios-ui-tests
@@ -70,6 +71,9 @@ jobs:
           if os.environ["SCALE"] == "passcode-background":
               cells = [("autofill", autofill, "iphone", "production", 40, 40)]
               arms = ("background", "fixed")
+          if os.environ["SCALE"] == "suggestion-limit":
+              cells = [("autofill", autofill, "iphone", "production", 40, 40)]
+              arms = ("raised", "fixed")
           attempts = []
           for name, selector, device, mode, original, fixed in cells:
               for arm, count in zip(arms, (original, fixed)):
@@ -230,6 +234,13 @@ jobs:
       run: |
         mkdir -p DerivedData "out/$LABEL"
         tar -xzf build-artifact/build-products.tar.gz -C DerivedData
+        scripts=(DerivedData/Build/Products/Debug-iphonesimulator/DuckDuckGo.app/Autofill_AutofillResources.bundle/autofill*.js)
+        if [[ "$ARM" == raised ]]; then
+          # Diagnostic only. The script offers a saved password by itself for 1.5 s after it starts. Allow 10 s instead.
+          sed -i '' 's/this\.initTimeStamp <= 1500;/this.initTimeStamp <= 10000;/' "${scripts[@]}"
+          [[ $(grep -l 'this.initTimeStamp <= 10000;' "${scripts[@]}" | wc -l) -eq ${#scripts[@]} ]]
+        fi
+        limit=$(grep -hoE 'this\.initTimeStamp <= [0-9]+' "${scripts[@]}" | grep -oE '[0-9]+$' | sort -u | paste -sd, -)
         plan='UI Tests'
         if [[ "$DEVICE" == ipad ]]; then plan='iPad UI Tests'; fi
         xctestrun=$(find DerivedData/Build/Products -type f -name "iOS UI Tests_${plan}_*.xctestrun" -print -quit)
@@ -250,9 +261,9 @@ jobs:
         # Only a test that ran and finished counts. Anything else is an invalid attempt, not a test failure.
         outcome=invalid
         if [[ "$code" == 0 && "$passed" == 1 && "$failed" == 0 ]]; then outcome=pass; elif [[ "$code" == 65 && "$passed" == 0 && "$failed" -ge 1 ]]; then outcome=fail; fi
-        jq -n --arg label "$LABEL" --arg outcome "$outcome" --argjson code "$code" --argjson warm "$warm" --argjson auth "$auth" \
+        jq -n --arg label "$LABEL" --arg outcome "$outcome" --argjson code "$code" --argjson warm "$warm" --argjson auth "$auth" --arg limit "$limit" \
           --arg runner "$RUNNER_NAME" --arg error "$error" \
-          '{label: $label, outcome: $outcome, exit: $code, warmBeforeTest: $warm, authTimeouts: $auth, runner: $runner, error: $error}' | tee "results/$LABEL.json"
+          '{label: $label, outcome: $outcome, exit: $code, warmBeforeTest: $warm, authTimeouts: $auth, suggestionLimit: $limit, runner: $runner, error: $error}' | tee "results/$LABEL.json"
 
     - name: Upload result
       if: always()

@@ -106,6 +106,7 @@ private struct PickerOption<ImageContent: View>: View {
     }
 
     @Environment(\.onboardingTheme) private var onboardingTheme
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
         Button(action: action) {
@@ -117,7 +118,8 @@ private struct PickerOption<ImageContent: View>: View {
                         .font(onboardingTheme.typography.small)
                         .foregroundColor(onboardingTheme.colorPalette.textPrimary)
                         .multilineTextAlignment(.center)
-                        .lineLimit(2)
+                        // Two lines fit the standard sizes; accessibility sizes wrap rather than truncate.
+                        .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 2)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 // Equalize title block height between the two options.

@@ -31,6 +31,8 @@ protocol SubscriptionPromoPresenting: AnyObject {
 
 final class SubscriptionPromoPresenter: NSObject, SubscriptionPromoPresenting {
     private let coordinator: SubscriptionPromoCoordinating
+    /// Above Extra Large: the height the prompt needs without scrolling, as its view measured it.
+    private var fittingHeight: CGFloat?
 
     init(coordinator: SubscriptionPromoCoordinating) {
         self.coordinator = coordinator
@@ -50,6 +52,9 @@ final class SubscriptionPromoPresenter: NSObject, SubscriptionPromoPresenting {
             ctaAction: { [weak hostingController, weak coordinator] in
                 coordinator?.handleCTAAction()
                 hostingController?.dismiss(animated: true)
+            },
+            onFittingHeightChange: { [weak self, weak hostingController] height in
+                self?.updateFittingHeight(height, sheet: hostingController?.sheetPresentationController)
             }
         )
 
@@ -97,10 +102,20 @@ private extension SubscriptionPromoPresenter {
 
     @available(iOS 16.0, *)
     func customDetentsHeightFor(context: UISheetPresentationControllerDetentResolutionContext) -> CGFloat? {
+        // Above Extra Large the content outgrows the usual height: fit it, up to the screen.
+        if context.containerTraitCollection.preferredContentSizeCategory > .extraLarge, let fittingHeight {
+            return min(fittingHeight, context.maximumDetentValue)
+        }
         if context.containerTraitCollection.userInterfaceIdiom == .phone {
             return 470
         } else {
             return 428
         }
+    }
+
+    func updateFittingHeight(_ height: CGFloat, sheet: UISheetPresentationController?) {
+        guard #available(iOS 16.0, *), height != fittingHeight else { return }
+        fittingHeight = height
+        sheet?.invalidateDetents()
     }
 }

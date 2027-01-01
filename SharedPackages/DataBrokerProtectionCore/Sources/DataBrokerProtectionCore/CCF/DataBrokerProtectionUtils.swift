@@ -258,23 +258,77 @@ private class PrivacyConfigurationDataBrokerProtectionConfigOverride: PrivacyCon
         internalUserDecider = manager.internalUserDecider
     }
 
+    /// Each broker web view builds its own override, so the patched config is remembered across instances.
+    private static let configPatcher = DataBrokerProtectionConfigPatcher()
+
     private func updateConfigWithBrokerProtection() -> Data {
-        let jsonOverride = getJsonOverride()
+        Self.configPatcher.patchedConfig(base: base, visualizeActions: visualizeActions)
+    }
+}
+
+/// Adds the Data Broker Protection feature to a privacy configuration.
+///
+/// Patching parses and re-encodes the whole configuration, and every broker web view needs the result, so the last
+/// result is kept and reused until the configuration or the settings change.
+final class DataBrokerProtectionConfigPatcher: @unchecked Sendable {
+
+    private struct Entry {
+        let base: Data
+        let visualizeActions: Bool
+        let patched: Data
+    }
+
+    private let patch: (Data, Bool) -> Data?
+    private let lock = NSLock()
+    private var lastEntry: Entry?
+
+    /// - Parameter patch: Returns the patched configuration, or `nil` when the configuration can't be patched.
+    init(patch: @escaping (Data, Bool) -> Data? = DataBrokerProtectionConfigPatcher.addBrokerProtection(to:visualizeActions:)) {
+        self.patch = patch
+    }
+
+    /// Returns `base` with the Data Broker Protection feature added, or `base` unchanged when it can't be patched.
+    func patchedConfig(base: Data, visualizeActions: Bool) -> Data {
+        if let cached = cachedConfig(base: base, visualizeActions: visualizeActions) {
+            return cached
+        }
+
+        guard let patched = autoreleasepool(invoking: { patch(base, visualizeActions) }) else {
+            return base
+        }
+
+        lock.lock()
+        lastEntry = Entry(base: base, visualizeActions: visualizeActions, patched: patched)
+        lock.unlock()
+        return patched
+    }
+
+    private func cachedConfig(base: Data, visualizeActions: Bool) -> Data? {
+        lock.lock()
+        defer { lock.unlock() }
+        guard let lastEntry, lastEntry.visualizeActions == visualizeActions, lastEntry.base == base else {
+            return nil
+        }
+        return lastEntry.patched
+    }
+
+    static func addBrokerProtection(to base: Data, visualizeActions: Bool) -> Data? {
+        let jsonOverride = jsonOverride(visualizeActions: visualizeActions)
 
         guard var original = try? JSONSerialization.jsonObject(with: base, options: []) as? [String: Any],
               let override = try? JSONSerialization.jsonObject(with: jsonOverride, options: []) as? [String: Any],
               var features = original["features"] as? [String: Any] else {
             print("Couldn't deserialize the config")
-            return base
+            return nil
         }
 
         features["brokerProtection"] = override
         original["features"] = features
 
-        return (try? JSONSerialization.data(withJSONObject: original, options: [])) ?? base
+        return try? JSONSerialization.data(withJSONObject: original, options: [])
     }
 
-    private func getJsonOverride() -> Data {
+    private static func jsonOverride(visualizeActions: Bool) -> Data {
         let settings = visualizeActions ? #"{ "visualizeActions": "enabled" }"# : "{}"
         return """
         {

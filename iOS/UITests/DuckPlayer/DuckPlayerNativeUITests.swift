@@ -409,17 +409,28 @@ final class DuckPlayerNativeUITests: UITestCase {
 
         // A result counts only if its lookup finishes in time. Keep that answer, because looking it up again could finish too late.
         func findsVideoInTime() -> Bool { resultURL.exists && remaining > 0 }
+        // `isHittable` can fail the test if the link has an empty or off-screen frame, so check its frame first.
+        // The link or window can disappear at any moment. Reading a frame directly would then fail the test, but a snapshot only throws.
+        func canRetry() -> Bool {
+            func isValid(_ frame: CGRect) -> Bool {
+                !frame.isEmpty && [frame.minX, frame.minY, frame.width, frame.height].allSatisfy(\.isFinite)
+            }
+            guard retryLink.exists,
+                  let window = try? app.windows.firstMatch.snapshot(), isValid(window.frame),
+                  let link = try? retryLink.snapshot(), link.isEnabled, isValid(link.frame),
+                  window.frame.intersects(link.frame) else { return false }
+            return retryLink.isHittable
+        }
         var listsVideo = findsVideoInTime()
         var hasRetried = false
         while !listsVideo, remaining > 0 {
             // Search sometimes finishes with no results for this query. Follow that page's own retry link once, within the same time limit.
-            // The link can disappear at any moment. `isHittable` is then false, but reading its frame would fail the test.
-            if !hasRetried, retryLink.isHittable {
+            if !hasRetried, canRetry() {
                 let noResultsPage = app.screenshot()
                 // The page can change during the screenshot, so check again right before tapping.
                 listsVideo = findsVideoInTime()
                 if listsVideo { break }
-                if retryLink.isHittable, remaining > 0 {
+                if canRetry(), remaining > 0 {
                     retryLink.tap()
                     hasRetried = true
                     recordObservation("OBSERVED: Retrying the No results found search once without quotes", screenshot: noResultsPage)

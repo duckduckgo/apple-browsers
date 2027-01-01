@@ -141,7 +141,7 @@ final class DuckAIUITests: UITestCase {
     }
 
     func testIPhoneKeepsItsOwnDuckAIControlsWithTheIPadMenuEnabled() throws {
-        mergeLaunchProfile(["featureFlags.aiChatChromeMenuButtonIPad": true])
+        mergeLaunchProfile(["featureFlags.aiChatChromeMenuButtonIPad": true, "featureFlags.aiChatOmnibarDefaultPosition": true])
         app.launch()
         app.dismissAddressBarEditing()
         let buttons = app.browserWindow.buttons
@@ -199,7 +199,11 @@ final class DuckAIUITests: UITestCase {
 final class IPadDuckAIReleaseUITests: UITestCase {
 
     override var additionalLaunchProfile: [String: Any] {
-        ["settings.keyboard.onNewTab": false, "debug.duckAI.useDefaultBrowserPreferences": true]
+        [
+            "settings.keyboard.onNewTab": false,
+            "debug.duckAI.useDefaultBrowserPreferences": true,
+            "featureFlags.aiChatOmnibarDefaultPosition": true,
+        ]
     }
 
     func testIPadModeControlsFollowAISettings() throws {
@@ -303,7 +307,32 @@ private extension XCUIApplication {
         } else {
             list.swipeUpToReveal(option, timeout: UITestTimeouts.navigation, file: file, line: line)
         }
+        scrollFullyIntoView(option, in: list, file: file, line: line)
+
+        // The app shows this row only while Search & Duck.ai is selected.
+        let togglePosition = list.descendants(matching: .any)
+            .matching(identifier: "Settings.AIFeatures.TogglePosition").firstMatch
+        // A fresh launch selects Search Only, so each change starts from the other mode.
+        XCTAssertEqual(togglePosition.exists, !enabled, "The other address bar mode was not selected before the tap.",
+                       file: file, line: line)
         option.tapWhenHittable(in: self, file: file, line: line)
+        let selectionChanged = enabled
+            ? togglePosition.waitForExistence(timeout: UITestTimeouts.elementExistence)
+            : togglePosition.waitForNonExistence(timeout: UITestTimeouts.elementExistence)
+        XCTAssertTrue(selectionChanged, "The address bar mode did not change after the tap.", file: file, line: line)
+    }
+
+    /// `isHittable` is true for an option that is mostly under the navigation bar. A tap there can land on blank space.
+    func scrollFullyIntoView(_ option: XCUIElement, in list: XCUIElement,
+                             file: StaticString = #filePath, line: UInt = #line) {
+        let top = navigationBars.firstMatch.frame.maxY
+        let visible = CGRect(x: list.frame.minX, y: top, width: list.frame.width, height: list.frame.maxY - top)
+        if !visible.contains(option.frame) {
+            let center = list.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            let target = center.withOffset(CGVector(dx: 0, dy: visible.midY - option.frame.midY))
+            center.press(forDuration: 0.1, thenDragTo: target, withVelocity: .slow, thenHoldForDuration: 0.1)
+        }
+        XCTAssertTrue(visible.contains(option.frame), "The option is not fully visible.", file: file, line: line)
     }
 
     func assertDuckAIShortcutSetting(in list: XCUIElement, onIPad: Bool,

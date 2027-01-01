@@ -33,6 +33,8 @@ public final class LaunchOptionsHandler {
     public static let isOnboardingCompleted = "isOnboardingCompleted"
     /// Set for one launch by `debug.disableAnimations` in a launch profile. Read only in UI test mode.
     public static let disableAnimations = "disableAnimations"
+    /// Set for one launch by `debug.disableToolbarRevealTip` in a launch profile. Read only in UI test mode.
+    public static let disableToolbarRevealTip = "disableToolbarRevealTip"
 
     private static let appVariantName = "currentAppVariant"
     private static let automationPort = "automationPort"
@@ -125,6 +127,12 @@ public final class LaunchOptionsHandler {
         environment["UITEST_MODE_ONBOARDING"] == "1" ||
         arguments.contains("isRunningUITests") ||
         userDefaults.string(forKey: "isRunningUITests") == "true"
+    }
+
+    /// Whether the "Hide the toolbars" tip on the menu button stays hidden for this launch. A saved value is ignored.
+    public var isToolbarMenuButtonTipDisabled: Bool {
+        isUITesting &&
+        userDefaults.volatileDomain(forName: UserDefaults.argumentDomain)[Self.disableToolbarRevealTip] as? String == "true"
     }
 
     public func overrideOnboardingCompleted() {

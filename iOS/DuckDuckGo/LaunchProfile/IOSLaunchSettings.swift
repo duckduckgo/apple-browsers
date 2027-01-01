@@ -67,7 +67,8 @@ enum IOSLaunchSettings {
         return LaunchSettings(
             [internalUser(store: dependencies.internalUserStore),
              onboardingCompleted(setLaunchArgument: dependencies.setLaunchArgument),
-             disableAnimations(setLaunchArgument: dependencies.setLaunchArgument)]
+             disableAnimations(setLaunchArgument: dependencies.setLaunchArgument),
+             disableToolbarRevealTip(setLaunchArgument: dependencies.setLaunchArgument)]
             + featureFlags(setLaunchArgument: dependencies.setLaunchArgument, requires: flagRequirements)
             + experiments(setLaunchArgument: dependencies.setLaunchArgument, requires: flagRequirements)
             + [privacyConfigURL(setLaunchArgument: dependencies.setLaunchArgument),
@@ -110,6 +111,14 @@ enum IOSLaunchSettings {
         LaunchSetting("debug.disableAnimations",
                       summary: "true turns off UIKit animations for this launch. Applies in UI test mode only.") { (isDisabled: Bool) in
             setLaunchArgument(String(isDisabled), LaunchOptionsHandler.disableAnimations)
+        }
+    }
+
+    /// For this launch only, like a launch argument. The tip's saved history and the other toolbar tips are unaffected.
+    static func disableToolbarRevealTip(setLaunchArgument: @escaping SetLaunchArgument) -> LaunchSetting {
+        LaunchSetting("debug.disableToolbarRevealTip",
+                      summary: "true hides the menu button's \"Hide the toolbars\" tip for this launch. Applies in UI test mode only.") { (isDisabled: Bool) in
+            setLaunchArgument(String(isDisabled), LaunchOptionsHandler.disableToolbarRevealTip)
         }
     }
 

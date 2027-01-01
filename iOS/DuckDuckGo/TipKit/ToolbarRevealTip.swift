@@ -151,6 +151,7 @@ final class ToolbarRevealTipPresenter {
 
     private static let resetKey = "resetToolbarRevealTip"
     private let history = ToolbarRevealTipHistory(defaults: .app)
+    private let isMenuButtonTipDisabled: Bool
     private let hasCompletedOnboarding: () -> Bool
     private var presentationTask: Task<Void, Never>?
     private var presentingKind: Kind?
@@ -161,7 +162,8 @@ final class ToolbarRevealTipPresenter {
 
     var isMenuButtonTipPresented: Bool { presentingKind == .menuButton && popover != nil }
 
-    init(hasCompletedOnboarding: @escaping () -> Bool) {
+    init(isMenuButtonTipDisabled: Bool, hasCompletedOnboarding: @escaping () -> Bool) {
+        self.isMenuButtonTipDisabled = isMenuButtonTipDisabled
         self.hasCompletedOnboarding = hasCompletedOnboarding
     }
 
@@ -189,6 +191,7 @@ final class ToolbarRevealTipPresenter {
 
     func show(_ kind: Kind, from presenter: UIViewController, passthroughView: UIView? = nil, delayMilliseconds: Int = 0,
               anchoredTo anchor: @escaping () -> UIView?, onPresented: (() -> Void)? = nil) {
+        if kind == .menuButton, isMenuButtonTipDisabled { return }
         guard #available(iOS 26.0, *), presentingKind != kind, hasCompletedOnboarding(), presenter.presentedViewController == nil,
               let source = anchor(), !source.isHidden, source.window != nil else { return }
 

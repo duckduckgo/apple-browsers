@@ -303,6 +303,15 @@ final class IOSLaunchSettingsTests {
     }
 
     @available(iOS 16, macOS 13, *)
+    @Test(.timeLimit(.minutes(1)), arguments: [true, false])
+    func disableToolbarRevealTipIsALaunchArgumentForOneLaunch(isDisabled: Bool) throws {
+        let outcome = try apply(#"{"debug.disableToolbarRevealTip": \#(isDisabled)}"#)
+
+        #expect(outcome.isSuccess)
+        #expect(launchArguments == [LaunchOptionsHandler.disableToolbarRevealTip: String(isDisabled)])
+    }
+
+    @available(iOS 16, macOS 13, *)
     @Test(.timeLimit(.minutes(1)))
     func duckAISettingsAreReadBackByAIChatSettings() throws {
         let outcome = try apply(#"""

@@ -2489,6 +2489,19 @@ struct AIChatUserScriptHandlerTests {
     }
 
     @available(iOS 16, macOS 13, *)
+    @Test("The tab picker is supported exactly when aiChatPageContext is enabled", .timeLimit(.minutes(1)), arguments: [true, false])
+    func testSupportsTabPickerFollowsPageContextFlag(isPageContextEnabled: Bool) {
+        let featureFlagger = makeFeatureFlagger()
+        featureFlagger.featuresStub[FeatureFlag.aiChatPageContext.rawValue] = isPageContextEnabled
+        let handler = AIChatMessageHandler(featureFlagger: featureFlagger,
+                                           promptHandler: AIChatPromptHandler.shared,
+                                           installDateProvider: { nil },
+                                           installTypeProvider: { .new })
+
+        #expect(handler.getNativeConfigValues(isFireWindow: false).supportsTabPicker == isPageContextEnabled)
+    }
+
+    @available(iOS 16, macOS 13, *)
     @Test("Legacy MCP browser tools are not advertised", .timeLimit(.minutes(1)))
     func testLegacyBrowserToolsAreNotAdvertised() {
         let featureFlagger = makeFeatureFlagger()

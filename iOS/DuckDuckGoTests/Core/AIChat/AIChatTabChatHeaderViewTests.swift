@@ -98,20 +98,29 @@ final class AIChatTabChatHeaderViewTests: XCTestCase {
     }
 
     func testNewTabActionsLayout_hasNoCloseButton() {
-        let header = AIChatTabChatHeaderView(isFireModeEnabled: true, shouldShowImageGeneration: true, layout: .newTabActions)
+        let header = AIChatTabChatHeaderView(isFireModeEnabled: true, layout: .newTabActions)
 
         XCTAssertNil(header.leadingButtonPill.superview)
         XCTAssertNotNil(header.chatListButtonPill.superview)
     }
 
     func testStandardLayout_keepsCloseButton() {
-        let header = AIChatTabChatHeaderView(isFireModeEnabled: true, shouldShowImageGeneration: true, layout: .standard)
+        let header = AIChatTabChatHeaderView(isFireModeEnabled: true, layout: .standard)
 
         XCTAssertNotNil(header.leadingButtonPill.superview)
     }
 
+    func testStandardLayout_plusMenuOffersNewImageInTab() throws {
+        let header = AIChatTabChatHeaderView(isFireModeEnabled: true, layout: .standard)
+
+        let sections = try XCTUnwrap(header.plusMenu?.children as? [UIMenu])
+
+        XCTAssertEqual(sections.first?.children.compactMap { ($0 as? UIAction)?.title },
+                       [UserText.actionNewAIChat, UserText.aiChatHeaderNewVoiceChatTitle, UserText.aiChatHeaderNewImageTitle])
+    }
+
     func testNewTabActionsLayout_plusMenuListsNewTabSectionThenSearch() throws {
-        let header = AIChatTabChatHeaderView(isFireModeEnabled: true, shouldShowImageGeneration: true, layout: .newTabActions)
+        let header = AIChatTabChatHeaderView(isFireModeEnabled: true, layout: .newTabActions)
 
         let sections = try XCTUnwrap(header.plusMenu?.children as? [UIMenu])
 
@@ -120,15 +129,6 @@ final class AIChatTabChatHeaderViewTests: XCTestCase {
             [UserText.aiChatHeaderNewTabChatTitle, UserText.aiChatHeaderNewTabVoiceChatTitle, UserText.aiChatHeaderNewTabImageTitle],
             [UserText.aiChatHeaderNewTabSearchTitle],
         ])
-    }
-
-    func testNewTabActionsLayout_plusMenuOmitsImageWhenImageGenerationIsHidden() throws {
-        let header = AIChatTabChatHeaderView(isFireModeEnabled: true, shouldShowImageGeneration: false, layout: .newTabActions)
-
-        let sections = try XCTUnwrap(header.plusMenu?.children as? [UIMenu])
-
-        XCTAssertEqual(sections.first?.children.compactMap { ($0 as? UIAction)?.title },
-                       [UserText.aiChatHeaderNewTabChatTitle, UserText.aiChatHeaderNewTabVoiceChatTitle])
     }
 
     func testFreeIneligibleHeaderShowsNeutralTitleWithoutUpgradeImpressionOrAction() throws {
@@ -392,7 +392,7 @@ struct AIChatTabChatHeaderViewHomeButtonTests {
     @available(iOS 16, macOS 13, *)
     @Test("Home layout shows a home button in the left pill, next to chat history", .timeLimit(.minutes(1)))
     func homeLayoutShowsHomeButton() throws {
-        let header = AIChatTabChatHeaderView(isFireModeEnabled: true, shouldShowImageGeneration: true, layout: .newTabActionsWithHomeButton)
+        let header = AIChatTabChatHeaderView(isFireModeEnabled: true, layout: .newTabActionsWithHomeButton)
 
         let homeButton = try #require(Self.leadingButton(in: header))
         #expect(homeButton.accessibilityLabel == UserText.homeTabTitle)
@@ -403,8 +403,8 @@ struct AIChatTabChatHeaderViewHomeButtonTests {
     @available(iOS 16, macOS 13, *)
     @Test("Home layout keeps the new-tab Plus menu", .timeLimit(.minutes(1)))
     func homeLayoutKeepsPlusMenu() {
-        let home = AIChatTabChatHeaderView(isFireModeEnabled: true, shouldShowImageGeneration: true, layout: .newTabActionsWithHomeButton)
-        let newTabActions = AIChatTabChatHeaderView(isFireModeEnabled: true, shouldShowImageGeneration: true, layout: .newTabActions)
+        let home = AIChatTabChatHeaderView(isFireModeEnabled: true, layout: .newTabActionsWithHomeButton)
+        let newTabActions = AIChatTabChatHeaderView(isFireModeEnabled: true, layout: .newTabActions)
 
         #expect(Self.titles(of: home.plusMenu) == Self.titles(of: newTabActions.plusMenu))
     }
@@ -412,7 +412,7 @@ struct AIChatTabChatHeaderViewHomeButtonTests {
     @available(iOS 16, macOS 13, *)
     @Test("Tapping home tells the delegate", .timeLimit(.minutes(1)))
     func tappingHomeCallsDelegate() throws {
-        let header = AIChatTabChatHeaderView(isFireModeEnabled: true, shouldShowImageGeneration: true, layout: .newTabActionsWithHomeButton)
+        let header = AIChatTabChatHeaderView(isFireModeEnabled: true, layout: .newTabActionsWithHomeButton)
         let delegate = SpyAIChatTabChatHeaderViewDelegate()
         header.delegate = delegate
 

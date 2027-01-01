@@ -69,7 +69,25 @@ final class OverlayWindowPresenterTests {
 
         presenter.revealAuthenticationWindow(overlayWindow, mode: .interactive)
 
-        #expect(overlayWindow.makeKeyAndVisibleCallCount == 1)
+        #expect(!overlayWindow.isHidden)
+        #expect(overlayWindow.makeKeyCallCount == 1)
+        #expect(mainWindow.isHidden)
+    }
+
+    @available(iOS 16.0, *)
+    @Test("A visible lock cover becomes interactive without being shown again", .timeLimit(.minutes(1)))
+    func visibleCoverBecomesInteractive() {
+        let mainWindow = WindowSpy()
+        mainWindow.isHidden = false
+        let coverWindow = WindowSpy()
+        let presenter = OverlayWindowPresenter(mainWindow: mainWindow)
+        presenter.revealAuthenticationWindow(coverWindow, mode: .locked)
+
+        presenter.revealAuthenticationWindow(coverWindow, mode: .interactive)
+
+        #expect(!coverWindow.isHidden)
+        #expect(coverWindow.makeKeyCallCount == 1)
+        #expect(coverWindow.makeKeyAndVisibleCallCount == 0)
         #expect(mainWindow.isHidden)
     }
 
@@ -148,7 +166,12 @@ final class OverlayWindowPresenterTests {
 
 private final class WindowSpy: UIWindow {
 
+    private(set) var makeKeyCallCount = 0
     private(set) var makeKeyAndVisibleCallCount = 0
+
+    override func makeKey() {
+        makeKeyCallCount += 1
+    }
 
     override func makeKeyAndVisible() {
         makeKeyAndVisibleCallCount += 1

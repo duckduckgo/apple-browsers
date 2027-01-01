@@ -132,6 +132,8 @@ final class AIChatTranslator: AIChatTranslating {
             return
         }
 
+        // The source is how the page is marked, which can be wrong. Sending the target language as the source would ask for no translation.
+        let isMarkedWithTarget = SelectionActionRanking.primaryLanguage(request.sourceLanguage) == SelectionActionRanking.primaryLanguage(targetLanguage)
         // As on Windows, the flag decides the payload here, so every entry point switches together.
         let prompt = featureFlagger.isFeatureOn(.aiChatSidebarSkills)
             ? AIChatNativePrompt.selectionQueryPrompt(translatePrompt(targetLanguage), text: request.text, url: request.websiteURL,
@@ -140,7 +142,7 @@ final class AIChatTranslator: AIChatTranslating {
                                                    url: request.websiteURL,
                                                    title: request.websiteTitle,
                                                    sourceTLD: request.websiteTLD,
-                                                   sourceLanguage: request.sourceLanguage,
+                                                   sourceLanguage: isMarkedWithTarget ? nil : request.sourceLanguage,
                                                    targetLanguage: targetLanguage)
         pixelFiring?.fire(AIChatPixel.aiChatTranslateText(source: .init(request.source)), frequency: .dailyAndStandard)
         revealTranslation(prompt)
@@ -175,11 +177,7 @@ final class AIChatTranslator: AIChatTranslating {
 
     /// Sent to the model rather than shown in the UI, so it stays in English.
     static func pageTranslationQuery(targetLanguage: String) -> String {
-        // Unlike Locale.Language, this exists before macOS 13 and keeps only the parts the identifier spells out, so no script is inferred.
-        let components = Locale.components(fromIdentifier: targetLanguage.replacingOccurrences(of: "-", with: "_"))
-        let withoutRegion = [components[NSLocale.Key.languageCode.rawValue], components[NSLocale.Key.scriptCode.rawValue]]
-            .compactMap { $0 }
-            .joined(separator: "-")
+        let withoutRegion = AIChatSkillTemplate.languageAndScript(of: targetLanguage)
         let languageName = Locale(identifier: "en").localizedString(forIdentifier: withoutRegion) ?? targetLanguage
         return "Translate this page into \(languageName) and summarize it."
     }

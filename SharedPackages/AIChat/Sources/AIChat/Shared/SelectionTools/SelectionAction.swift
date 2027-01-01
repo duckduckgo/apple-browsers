@@ -89,7 +89,7 @@ public struct SelectionSkillParameter: Equatable, Sendable {
         let namingLocale = Locale(identifier: userLanguage)
         let tags = [userLanguage] + languageTags.filter { $0 != userPrimary }
         return SelectionSkillParameter(kind: .language, options: tags.map {
-            Option(value: $0, label: namingLocale.localizedString(forIdentifier: $0) ?? $0)
+            Option(value: $0, label: namingLocale.localizedString(forIdentifier: AIChatSkillTemplate.languageAndScript(of: $0)) ?? $0)
         })
     }
 

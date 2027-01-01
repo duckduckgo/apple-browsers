@@ -44,15 +44,21 @@ public enum AIChatSkillTemplate {
     }
 
     private static func nativeName(of languageTag: String) -> String {
-        let identifier = languageTag.trimmingCharacters(in: .whitespaces).replacingOccurrences(of: "-", with: "_")
-        // The script stays because it picks the writing system, such as Traditional over Simplified Chinese; the region
-        // goes because it rarely changes the language. Unlike Locale.Language, this doesn't infer a script the tag lacks.
-        let components = Locale.components(fromIdentifier: identifier)
-        let languageAndScript = [components[NSLocale.Key.languageCode.rawValue], components[NSLocale.Key.scriptCode.rawValue]]
-            .compactMap { $0 }
-            .joined(separator: "-")
+        let languageAndScript = languageAndScript(of: languageTag)
         guard !languageAndScript.isEmpty else { return languageAndScript }
         // Falls back to the tag so the prompt still reads when Foundation doesn't know the language.
         return Locale(identifier: languageAndScript).localizedString(forIdentifier: languageAndScript) ?? languageAndScript
+    }
+
+    /// The part of a tag to name a language by: "en" for `en-PL`, "zh-Hant" for `zh-Hant-TW`.
+    public static func languageAndScript(of languageTag: String) -> String {
+        let identifier = languageTag.trimmingCharacters(in: .whitespaces).replacingOccurrences(of: "-", with: "_")
+        // The script stays because it picks the writing system, such as Traditional over Simplified Chinese; the region
+        // goes because it rarely changes the language. Unlike Locale.Language, this exists before macOS 13 and doesn't
+        // infer a script the tag lacks.
+        let components = Locale.components(fromIdentifier: identifier)
+        return [components[NSLocale.Key.languageCode.rawValue], components[NSLocale.Key.scriptCode.rawValue]]
+            .compactMap { $0 }
+            .joined(separator: "-")
     }
 }

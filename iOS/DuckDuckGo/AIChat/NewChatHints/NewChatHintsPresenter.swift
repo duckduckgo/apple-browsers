@@ -19,6 +19,7 @@
 
 import AIChat
 import Combine
+import DesignResourcesKitIcons
 import UIKit
 
 /// Puts the coordinator's new chat hints above the full-tab Duck.ai input card, moving with it as the keyboard does.
@@ -79,7 +80,7 @@ struct PromptSuggestionPoC: AIChatQuickActionType {
     let title: String
     let text: String
     let selection: NSRange?
-    var icon: UIImage? { nil }
+    var icon: UIImage? { DesignSystemImages.Glyphs.Size16.idea }
 
     init?(pageSuggestion: ContextualSuggestedPrompt) {
         guard case .submit(let prompt, nil) = pageSuggestion.action else { return nil }
@@ -185,6 +186,7 @@ final class PromptSuggestionsPoCPresenter {
         stack.arrangedSubviews.forEach { $0.removeFromSuperview() }
         for suggestion in suggestions {
             let chip = AIChatQuickActionChipView()
+            chip.trailingPadding = 16
             chip.backgroundStyle = .outlinedGlass
             chip.configure(with: suggestion)
             chip.onTap = { [weak coordinator] in coordinator?.performPromptSuggestionPoC(suggestion) }

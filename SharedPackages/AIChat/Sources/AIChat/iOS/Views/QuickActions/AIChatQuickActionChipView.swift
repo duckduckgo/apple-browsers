@@ -74,6 +74,11 @@ public final class AIChatQuickActionChipView: UIView {
         didSet { applyBackgroundStyle() }
     }
 
+    /// Overrides the spacing between the title and the chip's trailing edge.
+    public var trailingPadding: CGFloat? {
+        didSet { applyBackgroundStyle() }
+    }
+
     private var heightConstraint: NSLayoutConstraint?
     private var iconSizeConstraints: [NSLayoutConstraint] = []
     private var contentConstraints: [NSLayoutConstraint] = []
@@ -207,7 +212,7 @@ private extension AIChatQuickActionChipView {
     func applyHorizontalPadding(leading: CGFloat, iconToLabel: CGFloat, trailing: CGFloat) {
         iconLeadingConstraint?.constant = leading
         iconLabelSpacingConstraint?.constant = iconToLabel
-        labelTrailingConstraint?.constant = -trailing
+        labelTrailingConstraint?.constant = -(trailingPadding ?? trailing)
     }
 
     func applyCornerRadius(_ radius: CGFloat) {

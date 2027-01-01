@@ -438,8 +438,13 @@ public class DefaultFeatureFlagger: FeatureFlagger {
         guard let enrolledExperiments = experimentManager?.experiments else { return [:] }
         var activeExperiments = [String: ExperimentData]()
         let config = privacyConfigManager.privacyConfig
+        let forcedSubfeatureIDs = allowOverrides() ? localOverrides?.forcedExperimentSubfeatureIDs ?? [] : []
 
         for (subfeatureID, experimentData) in enrolledExperiments {
+            if forcedSubfeatureIDs.contains(subfeatureID) {
+                activeExperiments[subfeatureID] = experimentData
+                continue
+            }
             let state = config.stateFor(subfeatureID: subfeatureID, parentFeatureID: experimentData.parentID)
             guard state == .enabled || state == .disabled(.targetDoesNotMatch) else { continue }
             let cohorts = config.cohorts(subfeatureID: subfeatureID, parentFeatureID: experimentData.parentID) ?? []
@@ -454,7 +459,7 @@ public class DefaultFeatureFlagger: FeatureFlagger {
 
     public func resolveCohort<Flag: FeatureFlagDescribing>(for featureFlag: Flag, allowOverride: Bool) -> (any FeatureFlagCohortDescribing)? {
         // Check for local overrides
-        if allowOverride, allowOverrides(), let localOverride = localOverrides?.experimentOverride(for: featureFlag) {
+        if allowOverride, allowOverrides(), let localOverride = localOverrides?.enrollExperimentOverride(for: featureFlag) {
             return featureFlag.cohortType?.cohorts.first { $0.rawValue == localOverride }
         }
 
@@ -465,7 +470,7 @@ public class DefaultFeatureFlagger: FeatureFlagger {
     public func assignedCohort<Flag: FeatureFlagDescribing>(for featureFlag: Flag,
                                                             allowOverride: Bool) -> (any FeatureFlagCohortDescribing)? {
         // Check for local overrides
-        if allowOverride, allowOverrides(), let localOverride = localOverrides?.experimentOverride(for: featureFlag) {
+        if allowOverride, allowOverrides(), let localOverride = localOverrides?.assignedExperimentOverride(for: featureFlag) {
             return featureFlag.cohortType?.cohorts.first { $0.rawValue == localOverride }
         }
         return handleCohortResolutionBasedOnSources(for: featureFlag, allowCohortAssignment: false)

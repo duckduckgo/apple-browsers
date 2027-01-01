@@ -27,6 +27,9 @@ struct ExperimentCohortView: View {
 
     var body: some View {
         List {
+#if DEBUG
+            enrollmentSections
+#else
             Section(header: Text(verbatim: "Default cohort: \(viewModel.defaultExperimentCohort(for: experiment) ?? "None")")) {
                 ForEach(viewModel.getCohorts(for: experiment), id: \.self) { cohort in
                     Button {
@@ -53,7 +56,37 @@ struct ExperimentCohortView: View {
 
 
             }
+#endif
         }
         .navigationTitle(Text(verbatim: "Cohort Selection"))
     }
 }
+
+#if DEBUG
+private extension ExperimentDebugAction {
+    var isDestructive: Bool { self == .removeEnrollment || self == .removeForcedCohort }
+}
+
+extension ExperimentCohortView {
+
+    @ViewBuilder
+    private var enrollmentSections: some View {
+        Section {
+            Text(verbatim: "Forced cohort: \(viewModel.forcedCohort(for: experiment) ?? "None")")
+            Text(verbatim: "Enrolled cohort: \(viewModel.enrolledCohort(for: experiment) ?? "None")")
+        }
+
+        ForEach(viewModel.debugActions(for: experiment), id: \.self) { group in
+            Section {
+                ForEach(group, id: \.self) { action in
+                    Button(role: action.isDestructive ? .destructive : nil) {
+                        viewModel.perform(action, for: experiment)
+                    } label: {
+                        Text(verbatim: action.title)
+                    }
+                }
+            }
+        }
+    }
+}
+#endif

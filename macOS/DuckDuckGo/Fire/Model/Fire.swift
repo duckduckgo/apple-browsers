@@ -869,11 +869,7 @@ final class Fire: FireProtocol {
     @MainActor
     private func reloadWebExtensions() async {
         if #available(macOS 15.4, *), let coordinator = NSApp.delegateTyped.webExtensionLifecycleCoordinator {
-            if NSApp.delegateTyped.featureFlagger.isFeatureOn(.webExtensionLightweightReload) {
-                await coordinator.reload().value
-            } else {
-                await coordinator.load().value
-            }
+            await coordinator.load().value
         }
     }
 

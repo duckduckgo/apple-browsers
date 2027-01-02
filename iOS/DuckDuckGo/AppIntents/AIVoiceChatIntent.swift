@@ -26,14 +26,17 @@ import PixelKit
 
 @available(iOS 17.0, *)
 struct AIVoiceChatIntent: AppIntent {
-    static var title: LocalizedStringResource = "Start a voice chat with Duck.ai in DuckDuckGo"
-    static let description: LocalizedStringResource = "Start a private voice chat with Duck.ai"
+    static var title = LocalizedStringResource(
+        "intent.duck-ai-voice.title",
+        defaultValue: "Start a voice chat with Duck.ai in DuckDuckGo",
+        comment: "Title of the action that starts a Duck.ai voice chat. Shown in the Shortcuts app")
+    static let description = IntentDescription(LocalizedStringResource("intent.duck-ai-voice.description"))
     static let openAppWhenRun: Bool = true
     static let isDiscoverable: Bool = true
     static var authenticationPolicy: IntentAuthenticationPolicy = .alwaysAllowed
 
     public static var parameterSummary: some ParameterSummary {
-        Summary("Start a private voice chat with Duck.ai")
+        Summary("intent.duck-ai-voice.description")
     }
 
     @MainActor

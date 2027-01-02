@@ -195,7 +195,7 @@ struct VPNStatusView_Previews: PreviewProvider {
                 .previewContext(WidgetPreviewContext(family: .systemSmall))
                 .environment(\.colorScheme, .dark)
         } else {
-            Text("iOS 17 required")
+            Text(verbatim: "iOS 17 required")
         }
     }
 }

@@ -292,7 +292,7 @@ struct AutofillLoginDetailsView: View {
     private func privateEmailCell() -> some View {
         HStack {
             VStack(alignment: .leading, spacing: 3) {
-                Text("Duck Address").label4Style()
+                Text(UserText.autofillLoginDetailsDuckAddress).label4Style()
                 Text(viewModel.privateEmailMessage)
                     .font(.footnote)
                     .modifier(Label4SubtitleStyle())

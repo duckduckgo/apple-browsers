@@ -1,382 +1,258 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
-    "Cancel Snooze" : {
-      "comment" : "Title of the Live Activity action that ends a VPN snooze early.",
-      "extractionState" : "manual",
+    "control.widget.duck-address.description" : {
+      "comment" : "Description of the action behind the Duck Address control. Shown in the Shortcuts app",
+      "extractionState" : "extracted_with_value",
       "localizations" : {
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cancel Snooze"
+            "state" : "new",
+            "value" : "Instantly generate a new private Duck Address from the Control Center."
           }
         }
-      },
-      "shouldTranslate" : false
+      }
     },
-    "Disable DuckDuckGo VPN" : {
-      "comment" : "Title of the shortcut action that turns the VPN off. Shown in the Shortcuts app.",
-      "extractionState" : "manual",
+    "control.widget.duck-address.title" : {
+      "comment" : "Name of the control that generates a private Duck Address (email protection). Duck Address is a feature name. Shown in Control Center, its controls gallery and the Shortcuts app",
+      "extractionState" : "extracted_with_value",
       "localizations" : {
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
-            "value" : "Disable DuckDuckGo VPN"
-          }
-        }
-      },
-      "shouldTranslate" : false
-    },
-    "Disables the DuckDuckGo VPN" : {
-      "comment" : "Description of the shortcut action that turns the VPN off. Shown in the Shortcuts app.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Disables the DuckDuckGo VPN"
-          }
-        }
-      },
-      "shouldTranslate" : false
-    },
-    "Duck Address" : {
-      "comment" : "Name of the control that generates a private Duck Address (email protection). Shown in the Control Center controls gallery.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Duck Address"
           }
         }
-      },
-      "shouldTranslate" : false
+      }
     },
-    "Duck.ai" : {
-      "comment" : "Name of the control that opens Duck.ai. Shown in the Control Center controls gallery.",
-      "extractionState" : "manual",
+    "control.widget.duck-ai-voice.description" : {
+      "comment" : "Description of the action behind the Duck.ai Voice control. Shown in the Shortcuts app",
+      "extractionState" : "extracted_with_value",
       "localizations" : {
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
-            "value" : "Duck.ai"
+            "state" : "new",
+            "value" : "Start a voice chat in Duck.ai from the Control Center."
           }
         }
-      },
-      "shouldTranslate" : false
+      }
     },
-    "Duck.ai Voice" : {
-      "comment" : "Name of the control that starts a Duck.ai voice chat. Shown in the Control Center controls gallery.",
-      "extractionState" : "manual",
+    "control.widget.duck-ai-voice.title" : {
+      "comment" : "Name of the control that starts a Duck.ai voice chat. Shown in Control Center, its controls gallery and the Shortcuts app",
+      "extractionState" : "extracted_with_value",
       "localizations" : {
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Duck.ai Voice"
           }
         }
-      },
-      "shouldTranslate" : false
+      }
     },
-    "DuckDuckGo\nVPN" : {
-      "comment" : "Name of the VPN control, on two lines. Shown in the Control Center controls gallery.",
-      "extractionState" : "manual",
+    "control.widget.duck-ai.description" : {
+      "comment" : "Description of the action behind the Duck.ai control. Shown in the Shortcuts app",
+      "extractionState" : "extracted_with_value",
       "localizations" : {
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
-            "value" : "DuckDuckGo\nVPN"
+            "state" : "new",
+            "value" : "Launches Duck.ai from the Control Center."
           }
         }
-      },
-      "shouldTranslate" : false
+      }
     },
-    "Enable DuckDuckGo VPN" : {
-      "comment" : "Title of the shortcut action that turns the VPN on. Shown in the Shortcuts app.",
-      "extractionState" : "manual",
+    "control.widget.duck-ai.title" : {
+      "comment" : "Name of the control that opens Duck.ai. Duck.ai is a product name. Shown in Control Center, its controls gallery and the Shortcuts app",
+      "extractionState" : "extracted_with_value",
       "localizations" : {
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
-            "value" : "Enable DuckDuckGo VPN"
+            "state" : "new",
+            "value" : "Duck.ai"
           }
         }
-      },
-      "shouldTranslate" : false
+      }
     },
-    "Enabled" : {
-      "comment" : "Name of the on/off parameter of the VPN toggle shortcut action. Shown in the Shortcuts app.",
-      "extractionState" : "manual",
+    "control.widget.favorites.description" : {
+      "comment" : "Description of the action behind the Favorites control. Shown in the Shortcuts app",
+      "extractionState" : "extracted_with_value",
       "localizations" : {
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
-            "value" : "Enabled"
+            "state" : "new",
+            "value" : "Open your favorites from the Control Center."
           }
         }
-      },
-      "shouldTranslate" : false
+      }
     },
-    "Enables the DuckDuckGo VPN" : {
-      "comment" : "Description of the shortcut action that turns the VPN on. Shown in the Shortcuts app.",
-      "extractionState" : "manual",
+    "control.widget.favorites.title" : {
+      "comment" : "Name of the control that opens favorites. Shown in Control Center, its controls gallery and the Shortcuts app",
+      "extractionState" : "extracted_with_value",
       "localizations" : {
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
-            "value" : "Enables the DuckDuckGo VPN"
-          }
-        }
-      },
-      "shouldTranslate" : false
-    },
-    "Favorites" : {
-      "comment" : "Name of the control that opens favorites. Shown in the Control Center controls gallery.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Favorites"
           }
         }
-      },
-      "shouldTranslate" : false
+      }
     },
-    "Fire Button" : {
-      "comment" : "Name of the control that clears browsing data. Shown in the Control Center controls gallery.",
-      "extractionState" : "manual",
+    "control.widget.fire-button.description" : {
+      "comment" : "Description of the action behind the Fire Button control. Shown in the Shortcuts app",
+      "extractionState" : "extracted_with_value",
       "localizations" : {
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
+            "value" : "Instantly delete your browsing history and start a new private search in DuckDuckGo."
+          }
+        }
+      }
+    },
+    "control.widget.fire-button.title" : {
+      "comment" : "Name of the control that clears browsing data. Fire Button is a feature name that stays in English. Shown in Control Center, its controls gallery and the Shortcuts app",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
             "value" : "Fire Button"
           }
         }
       },
       "shouldTranslate" : false
     },
-    "Instantly delete your browsing history and start a new private search in DuckDuckGo." : {
-      "comment" : "Description of the Fire Button control. Shown in the Control Center controls gallery.",
-      "extractionState" : "manual",
+    "control.widget.passwords.description" : {
+      "comment" : "Description of the action behind the Passwords control. Shown in the Shortcuts app",
+      "extractionState" : "extracted_with_value",
       "localizations" : {
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
-            "value" : "Instantly delete your browsing history and start a new private search in DuckDuckGo."
-          }
-        }
-      },
-      "shouldTranslate" : false
-    },
-    "Instantly generate a new private Duck Address from the Control Center." : {
-      "comment" : "Description of the Duck Address control. Shown in the Control Center controls gallery.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Instantly generate a new private Duck Address from the Control Center."
-          }
-        }
-      },
-      "shouldTranslate" : false
-    },
-    "Launches Duck.ai from the Control Center." : {
-      "comment" : "Description of the Duck.ai control. Shown in the Control Center controls gallery.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Launches Duck.ai from the Control Center."
-          }
-        }
-      },
-      "shouldTranslate" : false
-    },
-    "Open your favorites from the Control Center." : {
-      "comment" : "Description of the Favorites control. Shown in the Control Center controls gallery.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Open your favorites from the Control Center."
-          }
-        }
-      },
-      "shouldTranslate" : false
-    },
-    "Open your passwords from the Control Center." : {
-      "comment" : "Description of the Passwords control. Shown in the Control Center controls gallery.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Open your passwords from the Control Center."
           }
         }
-      },
-      "shouldTranslate" : false
+      }
     },
-    "Passwords" : {
-      "comment" : "Name of the control that opens saved passwords. Shown in the Control Center controls gallery.",
-      "extractionState" : "manual",
+    "control.widget.passwords.title" : {
+      "comment" : "Name of the control that opens saved passwords. Shown in Control Center, its controls gallery and the Shortcuts app",
+      "extractionState" : "extracted_with_value",
       "localizations" : {
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Passwords"
           }
         }
-      },
-      "shouldTranslate" : false
+      }
     },
-    "Resume VPN" : {
-      "comment" : "Title of the action that resumes a snoozed VPN connection.",
-      "extractionState" : "manual",
+    "control.widget.search.description" : {
+      "comment" : "Description of the action behind the Search control. Shown in the Shortcuts app",
+      "extractionState" : "extracted_with_value",
       "localizations" : {
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
-            "value" : "Resume VPN"
-          }
-        }
-      },
-      "shouldTranslate" : false
-    },
-    "Resumes the DuckDuckGo VPN" : {
-      "comment" : "Description of the action that resumes a snoozed VPN connection.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Resumes the DuckDuckGo VPN"
-          }
-        }
-      },
-      "shouldTranslate" : false
-    },
-    "Search" : {
-      "comment" : "Name of the control that starts a new search. Shown in the Control Center controls gallery.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Search"
-          }
-        }
-      },
-      "shouldTranslate" : false
-    },
-    "Start a new search from the Control Center." : {
-      "comment" : "Description of the Search control. Shown in the Control Center controls gallery.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Start a new search from the Control Center."
           }
         }
-      },
-      "shouldTranslate" : false
+      }
     },
-    "Start a new voice search from the Control Center." : {
-      "comment" : "Description of the Voice Search control. Shown in the Control Center controls gallery.",
-      "extractionState" : "manual",
+    "control.widget.search.title" : {
+      "comment" : "Name of the control that starts a new search. Shown in Control Center, its controls gallery and the Shortcuts app",
+      "extractionState" : "extracted_with_value",
       "localizations" : {
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
+            "value" : "Search"
+          }
+        }
+      }
+    },
+    "control.widget.voice-search.description" : {
+      "comment" : "Description of the action behind the Voice Search control. Shown in the Shortcuts app",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
             "value" : "Start a new voice search from the Control Center."
           }
         }
-      },
-      "shouldTranslate" : false
+      }
     },
-    "Start a voice chat in Duck.ai from the Control Center." : {
-      "comment" : "Description of the Duck.ai Voice control. Shown in the Control Center controls gallery.",
-      "extractionState" : "manual",
+    "control.widget.voice-search.title" : {
+      "comment" : "Name of the control that starts a voice search. Shown in Control Center, its controls gallery and the Shortcuts app",
+      "extractionState" : "extracted_with_value",
       "localizations" : {
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
-            "value" : "Start a voice chat in Duck.ai from the Control Center."
-          }
-        }
-      },
-      "shouldTranslate" : false
-    },
-    "Toggle DuckDuckGo VPN from the Control Center Widget" : {
-      "comment" : "Title of the shortcut action behind the VPN control. Shown in the Shortcuts app.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Toggle DuckDuckGo VPN from the Control Center Widget"
-          }
-        }
-      },
-      "shouldTranslate" : false
-    },
-    "Toggles the DuckDuckGo VPN from the Control Center widget" : {
-      "comment" : "Description of the shortcut action behind the VPN control. Shown in the Shortcuts app.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Toggles the DuckDuckGo VPN from the Control Center widget"
-          }
-        }
-      },
-      "shouldTranslate" : false
-    },
-    "View and manage your VPN connection. Requires a DuckDuckGo subscription." : {
-      "comment" : "Description of the VPN control. Shown in the Control Center controls gallery.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "View and manage your VPN connection. Requires a DuckDuckGo subscription."
-          }
-        }
-      },
-      "shouldTranslate" : false
-    },
-    "Voice Search" : {
-      "comment" : "Name of the control that starts a voice search. Shown in the Control Center controls gallery.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Voice Search"
           }
         }
-      },
-      "shouldTranslate" : false
+      }
     },
-    "iOS 17 required" : {
-      "comment" : "Shown in the VPN widget on devices older than iOS 17.",
-      "extractionState" : "manual",
+    "intent.vpn.cancel-snooze.title" : {
+      "comment" : "Title of the Live Activity action that ends a VPN snooze early",
+      "extractionState" : "extracted_with_value",
       "localizations" : {
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
-            "value" : "iOS 17 required"
+            "state" : "new",
+            "value" : "Cancel Snooze"
           }
         }
-      },
-      "shouldTranslate" : false
+      }
+    },
+    "intent.vpn.disable.description" : {
+      "comment" : "Description of the action that turns the VPN off",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Disables the DuckDuckGo VPN"
+          }
+        }
+      }
+    },
+    "intent.vpn.disable.title" : {
+      "comment" : "Title of the action that turns the VPN off. Shown in the Shortcuts app",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Disable DuckDuckGo VPN"
+          }
+        }
+      }
+    },
+    "intent.vpn.enable.description" : {
+      "comment" : "Description of the action that turns the VPN on",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Enables the DuckDuckGo VPN"
+          }
+        }
+      }
+    },
+    "intent.vpn.enable.title" : {
+      "comment" : "Title of the action that turns the VPN on. Shown in the Shortcuts app",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Enable DuckDuckGo VPN"
+          }
+        }
+      }
     },
     "intent.vpn.needs.to.be.enabled.from.app" : {
       "comment" : "Message that comes up when trying to enable the VPN from intents, asking the user to enable it from the app so it's configured",
@@ -536,6 +412,66 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "VPN'i DuckDuckGo Uygulamasından etkinleştirmeniz gerekir."
+          }
+        }
+      }
+    },
+    "intent.vpn.resume.description" : {
+      "comment" : "Description of the action that resumes a snoozed VPN connection",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Resumes the DuckDuckGo VPN"
+          }
+        }
+      }
+    },
+    "intent.vpn.resume.title" : {
+      "comment" : "Title of the action that resumes a snoozed VPN connection",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Resume VPN"
+          }
+        }
+      }
+    },
+    "intent.vpn.toggle.description" : {
+      "comment" : "Description of the action behind the VPN control in Control Center",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Toggles the DuckDuckGo VPN from the Control Center widget"
+          }
+        }
+      }
+    },
+    "intent.vpn.toggle.parameter.enabled" : {
+      "comment" : "Name of the on/off parameter of the action that turns the VPN on or off",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Enabled"
+          }
+        }
+      }
+    },
+    "intent.vpn.toggle.title" : {
+      "comment" : "Title of the action behind the VPN control in Control Center",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Toggle DuckDuckGo VPN from the Control Center Widget"
           }
         }
       }
@@ -3294,6 +3230,18 @@
         }
       }
     },
+    "vpn.control.widget.description" : {
+      "comment" : "Description of the VPN control. Shown in the Control Center controls gallery",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "View and manage your VPN connection. Requires a DuckDuckGo subscription."
+          }
+        }
+      }
+    },
     "vpn.control.widget.disconnecting" : {
       "comment" : "Description for the control widget when disconnecting",
       "extractionState" : "extracted_with_value",
@@ -3452,6 +3400,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Bağlantı kesiliyor..."
+          }
+        }
+      }
+    },
+    "vpn.control.widget.display-name" : {
+      "comment" : "Name of the VPN control, on two lines. Keep the line break. Shown in the Control Center controls gallery",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "DuckDuckGo\nVPN"
           }
         }
       }

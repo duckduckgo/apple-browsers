@@ -43,11 +43,20 @@ struct ControlWidgetToggleVPNIntent: SetValueIntent {
         }
     }
 
-    static let title: LocalizedStringResource = "Toggle DuckDuckGo VPN from the Control Center Widget"
-    static let description: LocalizedStringResource = "Toggles the DuckDuckGo VPN from the Control Center widget"
+    static let title = LocalizedStringResource(
+        "intent.vpn.toggle.title",
+        defaultValue: "Toggle DuckDuckGo VPN from the Control Center Widget",
+        comment: "Title of the action behind the VPN control in Control Center")
+    static let description = IntentDescription(LocalizedStringResource(
+        "intent.vpn.toggle.description",
+        defaultValue: "Toggles the DuckDuckGo VPN from the Control Center widget",
+        comment: "Description of the action behind the VPN control in Control Center"))
     static let isDiscoverable = false
 
-    @Parameter(title: "Enabled")
+    @Parameter(title: LocalizedStringResource(
+        "intent.vpn.toggle.parameter.enabled",
+        defaultValue: "Enabled",
+        comment: "Name of the on/off parameter of the action that turns the VPN on or off"))
     var value: Bool
 
     @MainActor

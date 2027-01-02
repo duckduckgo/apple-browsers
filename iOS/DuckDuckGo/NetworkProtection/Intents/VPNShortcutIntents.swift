@@ -43,8 +43,14 @@ struct DisableVPNIntent: AppIntent {
         case cancelled
     }
 
-    static let title: LocalizedStringResource = "Disable DuckDuckGo VPN"
-    static let description: LocalizedStringResource = "Disable DuckDuckGo VPN"
+    static let title = LocalizedStringResource(
+        "intent.vpn.disable.title",
+        defaultValue: "Disable DuckDuckGo VPN",
+        comment: "Title of the action that turns the VPN off. Shown in the Shortcuts app")
+    static let description = IntentDescription(LocalizedStringResource(
+        "intent.vpn.disable.title",
+        defaultValue: "Disable DuckDuckGo VPN",
+        comment: "Title of the action that turns the VPN off. Shown in the Shortcuts app"))
     static let openAppWhenRun: Bool = false
     static let isDiscoverable: Bool = true
     static var authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
@@ -80,8 +86,14 @@ struct DisableVPNIntent: AppIntent {
 ///
 @available(iOS 17.0, *)
 struct EnableVPNIntent: ForegroundContinuableIntent {
-    static let title: LocalizedStringResource = "Enable DuckDuckGo VPN"
-    static let description: LocalizedStringResource = "Enable DuckDuckGo VPN"
+    static let title = LocalizedStringResource(
+        "intent.vpn.enable.title",
+        defaultValue: "Enable DuckDuckGo VPN",
+        comment: "Title of the action that turns the VPN on. Shown in the Shortcuts app")
+    static let description = IntentDescription(LocalizedStringResource(
+        "intent.vpn.enable.title",
+        defaultValue: "Enable DuckDuckGo VPN",
+        comment: "Title of the action that turns the VPN on. Shown in the Shortcuts app"))
     static let openAppWhenRun: Bool = false
     static let isDiscoverable: Bool = true
     static var authenticationPolicy: IntentAuthenticationPolicy = .alwaysAllowed

@@ -36,7 +36,7 @@ final class DuckAIVoiceControlWidgetTests: XCTestCase {
         let widget = DuckAIVoiceChatControlWidget()
 
         XCTAssertEqual(widget.kind, .voiceChat)
-        XCTAssertEqual(widget.labelText, "Duck.ai Voice")
+        XCTAssertEqual(DuckAIVoiceChatControlWidget.IntentType.title.key, "control.widget.duck-ai-voice.title")
         XCTAssertEqual(widget.imageName, "AIVoiceChat-Symbol")
     }
 

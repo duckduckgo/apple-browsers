@@ -1182,6 +1182,7 @@ public struct UserText {
     public static let autofillLoginDetailsLoginName = NSLocalizedString("autofill.logins.details.login-name", value: "Title", comment: "Login name label for login details on autofill")
     public static let autofillLoginDetailsUsername = NSLocalizedString("autofill.logins.details.username", value: "Username", comment: "Username label for login details on autofill")
     public static let autofillLoginDetailsPassword = NSLocalizedString("autofill.logins.details.password", value: "Password", comment: "Password label for login details on autofill")
+    public static let autofillLoginDetailsDuckAddress = NSLocalizedString("autofill.logins.details.duck-address", value: "Duck Address", comment: "Label of the Duck Address (email protection) of a saved login. Duck Address is a feature name")
 
     public static let autofillLoginDetailsAddress = NSLocalizedString("autofill.logins.details.address", value: "Website URL", comment: "Address label for login details on autofill")
     public static let autofillLoginDetailsNotes = NSLocalizedString("autofill.logins.details.notes", value: "Notes", comment: "Notes label for login details on autofill")
@@ -1684,6 +1685,7 @@ public struct UserText {
     public static let emailProtectionSigningOutAlert = NSLocalizedString("settings.email.protection.signing.out.alert", value: "Signing out of your Email Protection account will disable Duck Address autofill in this browser. You can still use these addresses and receive forwarded email as usual.", comment: "Alert presented to user after clicking on 'Sign out' in Email Protection Settings")
     public static let defaultBrowser = NSLocalizedString("settings.default.browser", value: "Default Browser", comment: "The name of Settings category in Privacy Features related to configuration of the default browser")
     public static let privateSearch = NSLocalizedString("settings.private.search", value: "Private Search", comment: "The name of Settings category in Privacy Features related to configuration of the search")
+    public static let settingsPrivacyProtectionsHeader = NSLocalizedString("settings.privacy-protections.header", value: "Privacy Protections", comment: "Header of the settings section that lists the privacy protections")
     public static let privateSearchAndChat = NotLocalizedString("settings.private.search.and.chat", value: "Private Search & Chat", comment: "The name of Settings category when both search suggestions and Duck.ai chat suggestions are available")
     public static let searchSettings = NSLocalizedString("settings.search.settings", value: "Search Settings", comment: "Header of settings related to search")
     public static let moreSearchSettings = NSLocalizedString("settings.more.search.settings", value: "More Search Settings", comment: "Button navigating to other settings related to search")
@@ -2096,6 +2098,7 @@ public struct UserText {
 
     public static let settingsAboutDDG = NSLocalizedString("settings.about.ddg", value: "About DuckDuckGo", comment: "Settings cell for About DDG")
     public static let settingsVersion = NSLocalizedString("settings.version", value: "Version", comment: "Settings cell for Version")
+    public static let settingsAboutAppHeader = NSLocalizedString("settings.about.app.header", value: "DuckDuckGo for iOS", comment: "Header of the settings section that shows the app version")
     public static let settingsSendCrashReports = NSLocalizedString("settings.send.crash.reports", value: "Send Crash Reports", comment: "Settings cell for Send Crash Reports")
     public static let settingsSendCrashReportsDescription = NSLocalizedString("settings.send.crash.reports.description", value: "Automatically send crash reports to DuckDuckGo.", comment: "Explanation of Send Crash Reports settings option")
 
@@ -2491,6 +2494,10 @@ public struct UserText {
     // Opt-in mode - Welcome message
     public static let duckPlayerOptInWelcomeMessageTitle = NSLocalizedString("duckplayer.opt-in.message.title", value: "YouTube, but with fewer ads and more privacy", comment: "Title for Duck Player opt-in message")
     public static let duckPlayerOptInWelcomeMessageContent = NSLocalizedString("duckplayer.opt-in.message.content", value: "Duck Player blocks targeted ads and keeps your viewing history protected.", comment: "Content for Duck Player opt-in message")
+    public static let duckPlayerOptInWelcomeMessageWatchLabel = NSLocalizedString("duckplayer.opt-in.message.watch.accessibility-label", value: "Watch in DuckPlayer", comment: "Accessibility label of the button in the Duck Player opt-in message that opens the video in Duck Player")
+    public static let duckPlayerOptInWelcomeMessageWatchHint = NSLocalizedString("duckplayer.opt-in.message.watch.accessibility-hint", value: "Opens the video in DuckPlayer for privacy protection", comment: "Accessibility hint of the button in the Duck Player opt-in message that opens the video in Duck Player")
+    public static let duckPlayerOptInWelcomeMessageCloseLabel = NSLocalizedString("duckplayer.opt-in.message.close.accessibility-label", value: "Close", comment: "Accessibility label of the button that closes the Duck Player opt-in message")
+    public static let duckPlayerOptInWelcomeMessageCloseHint = NSLocalizedString("duckplayer.opt-in.message.close.accessibility-hint", value: "Dismisses the DuckPlayer welcome message", comment: "Accessibility hint of the button that closes the Duck Player opt-in message")
 
     // Toast
     public static let duckPlayerToastTurnOffAnytime = NSLocalizedString("duckplayer.toast.turn.off.anytime", value: "You can turn off Duck Player anytime", comment: "Toast message informing user they can disable Duck Player in settings")
@@ -2882,6 +2889,17 @@ public struct UserText {
     static let settingsBrowserAccessSearchHistory = NSLocalizedString("browser-tool.settings.search-history.title", value: "Search Browsing History", comment: "Name of Duck.ai's browser tool for searching browsing history")
     static let settingsBrowserAccessSearchHistoryDetail = NSLocalizedString("browser-tool.settings.search-history.detail", value: "Search your entire browsing history.", comment: "Description of Duck.ai's Search Browsing History browser tool")
     static let settingsBrowserAccessSwitchToTabPrompt = NSLocalizedString("browser-tool.permission.title.switch-to-tab", value: "Allow Duck.ai to switch to another tab?", comment: "Title of the prompt asking to let Duck.ai switch tabs")
+    static let browserToolPermissionTitleReadThisTab = NSLocalizedString("browser-tool.permission.title.read-this-tab", value: "Allow Duck.ai to read the content of this tab?", comment: "Title of the prompt asking to let Duck.ai read the current tab")
+    static let browserToolPermissionTitleReadOtherTab = NSLocalizedString("browser-tool.permission.title.read-other-tab", value: "Allow Duck.ai to read the content of another tab?", comment: "Title of the prompt asking to let Duck.ai read a tab other than the current one")
+    static let browserToolPermissionTitleSearchHistory = NSLocalizedString("browser-tool.permission.title.search-history", value: "Allow Duck.ai to search your browsing history?", comment: "Title of the prompt asking to let Duck.ai search the browsing history")
+    static let browserToolPermissionTitleListOpenTabs = NSLocalizedString("browser-tool.permission.title.list-open-tabs", value: "Allow Duck.ai to see your open tabs?", comment: "Title of the prompt asking to let Duck.ai see the list of open tabs")
+    static let browserToolPermissionTitleFindInThisTab = NSLocalizedString("browser-tool.permission.title.find-in-this-tab", value: "Allow Duck.ai to use Find in Page on this tab?", comment: "Title of the prompt asking to let Duck.ai find text in the current tab. Find in Page is a browser feature")
+    static let browserToolPermissionTitleFindInOtherTab = NSLocalizedString("browser-tool.permission.title.find-in-other-tab", value: "Allow Duck.ai to use Find in Page on another tab?", comment: "Title of the prompt asking to let Duck.ai find text in a tab other than the current one. Find in Page is a browser feature")
+    static let browserToolPermissionTitleMultipleTools = NSLocalizedString("browser-tool.permission.title.multiple-tools", value: "Allow Duck.ai to do the following:", comment: "Title of the prompt asking to let Duck.ai use several browser tools, followed by the list of tools")
+    static let browserToolPermissionDetailMultipleTools = NSLocalizedString("browser-tool.permission.detail.multiple-tools", value: "Duck.ai can take these actions without asking again in this chat.", comment: "Message under the title of the prompt asking to let Duck.ai use several browser tools")
+    static let browserToolPermissionAllowOnce = NSLocalizedString("browser-tool.permission.allow-once", value: "Allow Once", comment: "Button that lets Duck.ai use a browser tool this one time")
+    static let browserToolPermissionAllowInThisChat = NSLocalizedString("browser-tool.permission.allow-in-this-chat", value: "Allow in This Chat", comment: "Button that lets Duck.ai use a browser tool for the rest of the current chat")
+    static let browserToolPermissionDontAllow = NSLocalizedString("browser-tool.permission.dont-allow", value: "Don’t Allow", comment: "Button that stops Duck.ai from using a browser tool")
 
     public static let settingsAiChatSearchInputFooter = NSLocalizedString("settings.aichat.shortcuts.input.footer", value: "Search the web or ask Duck.ai directly from the Address Bar", comment: "Settings screen footer text for showing AI Chat in the input box")
 

@@ -41,10 +41,11 @@ SEARCH_PATHS = {
 }
 
 PATH_SEPARATOR = '~'
-POSITIONAL = re.compile(r'%(\d+)\$')
 INCOMPLETE_EXIT_CODE = 3
 SUBSTITUTION_NAME = re.compile(r'%(?:(\d+)\$)?#@([^@]*)@')
-SPECIFIER = re.compile(r'%(?:(\d+)\$)?([-+ #0\'.\d]*(?:hh|h|ll|l|q|L|z|t|j)?[@dDiuUxXoOfFeEgGcCsSpaA%])')
+CONVERSION = r'[-+ #0\'.\d]*(?:hh|h|ll|l|q|L|z|t|j)?[@dDiuUxXoOfFeEgGcCsSpaA%]'
+SPECIFIER = re.compile(r'%(?:(\d+)\$)?(' + CONVERSION + ')')
+IMPORT_TOKEN = re.compile(r'%%|%arg|%(?:\([^)%]+\))?' + CONVERSION + r'|%')
 SUBSTITUTION = re.compile(r'%(?:\d+\$)?#@[^@]*@')
 
 
@@ -347,29 +348,54 @@ def with_explicit_forms(localization: Dict, existing: Optional[Dict], source: Di
     return merged
 
 
-def sequential_positions(value: str) -> bool:
-    numbers = [int(n) for n in POSITIONAL.findall(value)]
-    return numbers == list(range(1, len(numbers) + 1))
+def only_added_positions(old: str, new: str, first_argument: int, substitutions: Dict) -> bool:
+    """Smartling may number an unnumbered string. Keep %% and Xcode's %arg literal."""
+    if not isinstance(old, str) or type(first_argument) is not int or first_argument < 1:
+        return False
+    expected, offset = [], 0
+    for match in IMPORT_TOKEN.finditer(old):
+        token = match.group()
+        if token != '%%' and token.endswith('%'):
+            return False  # A bare % also catches unsupported and already numbered specifiers.
+        if token == '%#@':
+            ref = SUBSTITUTION_NAME.match(old, match.start())
+            if not ref or substitutions.get(ref[2], {}).get('argNum', 1) != first_argument:
+                return False  # A named substitution can use a different argument than its order suggests.
+        expected.append(old[offset:match.start()])
+        if token not in ('%%', '%arg'):
+            token = f'%{first_argument}${token[1:]}'
+            first_argument += 1
+        expected.append(token)
+        offset = match.end()
+    return ''.join(expected) + old[offset:] == new
 
 
-def same_format(old: Dict, new: Dict) -> bool:
-    """Whether two localizations format the same, ignoring positions Smartling adds in order (%d → %1$d)."""
+def same_format(old: Dict, new: Dict, first_argument: int = 1) -> bool:
+    """Ignore only added positions, starting each substitution at its own argument."""
     if old == new:
         return True
-    old_units, new_units = list(string_units(sorted_keys(old))), list(string_units(sorted_keys(new)))
-    if len(old_units) != len(new_units) or json.dumps(strip_values(old)) != json.dumps(strip_values(new)):
+    if old.keys() != new.keys():
         return False
-    for o, n in zip(old_units, new_units):
-        o_value, n_value = o.get('value', ''), n.get('value', '')
-        if o_value != n_value and not (sequential_positions(n_value) and POSITIONAL.sub('%', n_value) == o_value):
+    for key, value in old.items():
+        other = new[key]
+        if value == other:
+            continue
+        if not isinstance(value, dict) or not isinstance(other, dict):
+            return False
+        if key == 'stringUnit':
+            if {**value, 'value': other.get('value')} != other:
+                return False
+            if not only_added_positions(value.get('value'), other.get('value'), first_argument,
+                                        old.get('substitutions', {})):
+                return False
+        elif key == 'substitutions':
+            if value.keys() != other.keys() or any(
+                not same_format(sub, other[name], sub.get('argNum', 1)) for name, sub in value.items()
+            ):
+                return False
+        elif not same_format(value, other, first_argument):
             return False
     return True
-
-
-def strip_values(localization):
-    if isinstance(localization, dict):
-        return {k: (None if k == 'value' else strip_values(v)) for k, v in sorted(localization.items())}
-    return localization
 
 
 def sorted_keys(value):

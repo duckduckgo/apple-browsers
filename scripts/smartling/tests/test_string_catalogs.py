@@ -212,6 +212,52 @@ class ImportTests(RepoTestCase):
         self.assertEqual((self.root / self.PATH).read_bytes(), before)
         self.assertEqual(stats['imported'], 0)
 
+    def test_keeps_a_plural_numbered_from_its_second_argument(self):
+        def items(specifier, text):
+            return {'stringUnit': unit('%1$@, %2$#@items@')['stringUnit'], 'substitutions': {
+                'items': {'argNum': 2, 'formatSpecifier': 'd',
+                          **plural({'one': specifier + text, 'other': specifier + text})}}}
+
+        self.write(self.PATH, catalog({'x': {'localizations': {
+            'en': items('%d', ' new'), 'de': items('%d', ' neu')}}}))
+        before = (self.root / self.PATH).read_bytes()
+        folder = self.downloaded('de-DE', {'x': {'localizations': {'de-DE': items('%2$d', ' neu')}}})
+
+        stats = string_catalogs.import_dir(self.root, folder)
+
+        self.assertEqual(stats['imported'], 0)
+        self.assertEqual((self.root / self.PATH).read_bytes(), before)
+        self.assertFalse(string_catalogs.same_format(items('%d', ' neu'), items('%1$d', ' neu')))
+
+        unnumbered, wrong = items('%d', ' neu'), items('%d', ' neu')
+        unnumbered.update(unit('%#@items@ %@'))
+        wrong.update(unit('%1$#@items@ %2$@'))
+        self.assertFalse(string_catalogs.same_format(unnumbered, wrong))
+
+    def test_imports_changed_literal_text_after_an_escaped_percent(self):
+        self.write(self.PATH, catalog({'x': {'localizations': {
+            'en': unit('Example: %%1$d'), 'de': unit('Beispiel: %%d')}}}))
+        changed = unit('Beispiel: %%1$d')
+        folder = self.downloaded('de-DE', {'x': {'localizations': {'de-DE': changed}}})
+
+        stats = string_catalogs.import_dir(self.root, folder)
+
+        self.assertEqual(stats['imported'], 1)
+        self.assertEqual(self.read(self.PATH)['strings']['x']['localizations']['de'], changed)
+
+    def test_ignores_only_complete_numbering_in_the_original_order(self):
+        self.assertTrue(string_catalogs.same_format(unit('%arg %%%d'), unit('%arg %%%1$d')))
+        self.assertTrue(string_catalogs.same_format(unit('%(count)lld'), unit('%1$(count)lld')))
+        for prefix in ('%*d', '%.*f', '%2$*3$d', '%V'):
+            with self.subTest(prefix=prefix):
+                self.assertFalse(string_catalogs.same_format(unit(prefix + ' %@'), unit(prefix + ' %1$@')))
+        self.assertFalse(string_catalogs.same_format(unit('%arg'), unit('%1$arg')))
+        self.assertFalse(string_catalogs.same_format(unit('%1$d'), unit('%d')))
+        self.assertFalse(string_catalogs.same_format(unit('%@ %d'), unit('%2$@ %1$d')))
+        self.assertFalse(string_catalogs.same_format(unit('%@ %d'), unit('%1$@ %d')))
+        self.assertFalse(string_catalogs.same_format(unit('%1$@ %d'), unit('%1$@ %1$d')))
+        self.assertFalse(string_catalogs.same_format(unit('%d', 'needs_review'), unit('%1$d')))
+
     def test_takes_a_plural_correction_listed_in_another_order(self):
         self.write(self.PATH, catalog({'x': {'localizations': {
             'en': plural({'one': '%d tab', 'other': '%d tabs'}),
